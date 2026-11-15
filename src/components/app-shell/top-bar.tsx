@@ -1,6 +1,7 @@
 "use client";
 
-import { Building2, ChevronDown, LogOut, Menu } from "lucide-react";
+import { Building2, ChevronDown, KeyRound, LogOut, Menu } from "lucide-react";
+import Link from "next/link";
 
 import {
   DropdownMenu,
@@ -75,6 +76,12 @@ export function TopBar({
             <span className="font-mono">Org ID {orgId}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/change-password">
+              <KeyRound />
+              Change password
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
               void signOut();
