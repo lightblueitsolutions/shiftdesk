@@ -212,7 +212,7 @@ export async function createUserAction(
     }
   }
 
-  revalidatePath("/app/users");
+  revalidatePath("/app/users", "layout");
   redirect(`/app/users?created=${encodeURIComponent(v.username)}`);
 }
 
@@ -286,7 +286,7 @@ export async function updateUserAction(
     if (addError) return { ok: false, error: `Saved, but branches could not be updated: ${addError.message}`, values: echo };
   }
 
-  revalidatePath("/app/users");
+  revalidatePath("/app/users", "layout");
   redirect("/app/users");
 }
 
@@ -418,6 +418,6 @@ export async function saveRoleAction(
     if (error) return { ok: false, error: explain(error, "Could not update the permissions"), values: echo };
   }
 
-  revalidatePath("/app/users/roles");
+  revalidatePath("/app/users", "layout");
   redirect("/app/users/roles");
 }

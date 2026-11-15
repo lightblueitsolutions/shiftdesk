@@ -168,6 +168,6 @@ export async function saveBranchAction(
     };
   }
 
-  revalidatePath("/app/branches");
+  revalidatePath("/app", "layout");
   redirect("/app/branches");
 }
