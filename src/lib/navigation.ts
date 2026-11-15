@@ -115,9 +115,26 @@ export const NAV_MENU: readonly NavMenu[] = [
     href: "/app/wage",
     permission: "wage.view",
     matches: ["/app/wage"],
-    children: [{ label: "Monthly Fee Report", href: "/app/wage", permission: "wage.view" }],
+    children: [
+      { label: "Monthly Fee Report", href: "/app/wage", permission: "wage.view" },
+      { label: "Payroll Export", href: "/app/wage/payroll", permission: "wage.view" },
+      { label: "YTD Summary", href: "/app/wage/ytd", permission: "wage.view" },
+    ],
   },
-  { label: "Reports", href: "/app/reports", permission: "reports.view", matches: ["/app/reports"] },
+  {
+    label: "Reports",
+    href: "/app/reports",
+    permission: "reports.view",
+    matches: ["/app/reports"],
+    children: [
+      { label: "Scheduled Hours", href: "/app/reports?report=scheduled-hours", permission: "reports.view" },
+      { label: "Attendance", href: "/app/reports?report=attendance", permission: "reports.view" },
+      { label: "Schedule vs. Actual", href: "/app/reports?report=schedule-vs-actual", permission: "reports.view" },
+      { label: "Time-Off Summary", href: "/app/reports?report=leave", permission: "reports.view" },
+      { label: "Overtime", href: "/app/reports?report=ot-weekly", permission: "reports.view" },
+      { label: "7th Consecutive Day", href: "/app/reports?report=seventh-day", permission: "reports.view" },
+    ],
+  },
 ];
 
 /** The settings gear's menu: set up once, visited rarely. */

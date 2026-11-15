@@ -94,7 +94,7 @@ export type FeeSlip = FeeRow & {
 };
 
 /** Indian financial year, April to March. */
-function financialYear(month: string): { start: string; end: string; label: string } {
+export function financialYear(month: string): { start: string; end: string; label: string } {
   const [y, m] = month.split("-").map(Number);
   const startYear = m >= 4 ? y : y - 1;
   return {
@@ -150,4 +150,63 @@ export async function getSlip(feeId: string): Promise<FeeSlip | null> {
     items: (r.fee_line_items ?? []).map((i) => ({ id: i.id, label: i.label, amount: n(i.amount), kind: i.kind as LineItem["kind"] })),
     ytd: { ...ytd, fyLabel: fy.label },
   };
+}
+
+export type YtdRow = {
+  doctorId: string;
+  doctorName: string;
+  months: number;
+  professional: number;
+  otherHeads: number;
+  tds: number;
+  net: number;
+};
+
+/**
+ * Year-to-date per doctor for one financial year (spec section 9): only locked
+ * months count, and free-text heads plus bonus are one "Other heads" lump.
+ */
+export async function ytdSummary(month: string, branchId: string | null): Promise<YtdRow[]> {
+  const supabase = await createClient();
+  const fy = financialYear(month);
+  let query = supabase
+    .from("fee_calculations")
+    .select(
+      "doctor_id, gross_professional_fee, tds_amount, amount_credited, other_heads_total, bonus_amount, doctors(full_name), wage_periods!inner(period_month, status)",
+    )
+    .eq("wage_periods.status", "locked")
+    .gte("wage_periods.period_month", fy.start)
+    .lte("wage_periods.period_month", fy.end)
+    .limit(5000);
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load the YTD summary: ${error.message}`);
+
+  const by = new Map<string, YtdRow & { periods: Set<string> }>();
+  for (const x of (data ?? []) as unknown as (Record<string, unknown> & {
+    doctor_id: string;
+    doctors: { full_name: string } | null;
+    wage_periods: { period_month: string };
+  })[]) {
+    const row = by.get(x.doctor_id) ?? {
+      doctorId: x.doctor_id,
+      doctorName: x.doctors?.full_name ?? "—",
+      months: 0,
+      professional: 0,
+      otherHeads: 0,
+      tds: 0,
+      net: 0,
+      periods: new Set<string>(),
+    };
+    row.periods.add(x.wage_periods.period_month);
+    row.months = row.periods.size;
+    row.professional += n(x.gross_professional_fee);
+    row.otherHeads += n(x.other_heads_total) + n(x.bonus_amount);
+    row.tds += n(x.tds_amount);
+    row.net += n(x.amount_credited);
+    by.set(x.doctor_id, row);
+  }
+  return [...by.values()]
+    .map((r) => ({ doctorId: r.doctorId, doctorName: r.doctorName, months: r.months, professional: r.professional, otherHeads: r.otherHeads, tds: r.tds, net: r.net }))
+    .sort((a, b) => a.doctorName.localeCompare(b.doctorName));
 }
