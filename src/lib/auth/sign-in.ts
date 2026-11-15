@@ -1,9 +1,13 @@
 "use server";
 
+import { redirect } from "next/navigation";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInResult = { ok: true } | { ok: false; error: string };
+
+const GENERIC_SIGN_IN_FAILURE = "Incorrect username or password.";
 
 /**
  * ShiftDesk signs in with a username, not an email address.
@@ -24,7 +28,7 @@ export async function signInWithUsername(
 ): Promise<SignInResult> {
   const genericFailure: SignInResult = {
     ok: false,
-    error: "Incorrect username or password.",
+    error: GENERIC_SIGN_IN_FAILURE,
   };
 
   const trimmedUsername = username.trim();
@@ -60,4 +64,43 @@ export async function signInWithUsername(
   }
 
   return { ok: true };
+}
+
+/**
+ * Form-action wrapper for the sign-in page.
+ *
+ * On success this redirects rather than returning, so the browser lands on
+ * the app with the session cookie already set. `redirect()` works by throwing,
+ * which is why the call sits outside the result handling rather than inside a
+ * try block that would swallow it.
+ */
+export type SignInFormState = {
+  error: string;
+  /** Whether the credentials were rejected, as opposed to sign-in being down. */
+  invalidCredentials: boolean;
+  /** Echoed back so a failed attempt does not make the user retype it. */
+  username: string;
+};
+
+export async function signInFormAction(
+  _previous: SignInFormState | null,
+  formData: FormData,
+): Promise<SignInFormState> {
+  const username = String(formData.get("username") ?? "");
+  const result = await signInWithUsername(
+    username,
+    String(formData.get("password") ?? ""),
+  );
+
+  if (!result.ok) {
+    return {
+      error: result.error,
+      // A service fault is not the user's input being wrong, so only a
+      // rejected credential marks the fields invalid.
+      invalidCredentials: result.error === GENERIC_SIGN_IN_FAILURE,
+      username,
+    };
+  }
+
+  redirect("/app");
 }
