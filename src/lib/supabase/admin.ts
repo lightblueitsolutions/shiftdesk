@@ -15,6 +15,9 @@ import type { Database } from "@/types/database";
  *   - resolving a username to an email at sign-in, before any session exists
  *   - platform-admin provisioning of a new Entity
  *   - scheduled jobs that legitimately run across tenants
+ *   - a doctor's own check-in, after the server has checked the shift and
+ *     the geofence (doctors cannot write attendance rows themselves)
+ *   - creating a doctor's sign-in account
  *
  * Everything else belongs on `createClient` from ./server, which runs as the
  * signed-in user and is subject to RLS.

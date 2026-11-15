@@ -6,10 +6,12 @@ import { Building2, ScrollText, ShieldCheck, Stethoscope, UsersRound } from "luc
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { listApprovalRules, listApproverChoices } from "@/lib/settings/approvals";
 import { getOrgSettings } from "@/lib/settings/data";
 import { timeZones } from "@/lib/settings/zones";
 import { cn } from "@/lib/utils";
 
+import { ApprovalRules } from "./approvals";
 import { OrganisationForm, RequestsForm, WageForm } from "./forms";
 
 export const instant = false;
@@ -20,6 +22,7 @@ const TABS = [
   { value: "organisation", label: "Organisation" },
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
+  { value: "approvals", label: "Approvals" },
   { value: "masters", label: "Masters" },
 ] as const;
 
@@ -41,6 +44,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const notice = typeof params.notice === "string" ? params.notice : null;
   const s = await getOrgSettings(user.entity.id);
   if (!s) notFound();
+  const approvals =
+    tab === "approvals" ? await Promise.all([listApprovalRules(), listApproverChoices()]) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -75,6 +80,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
       ) : null}
       {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
       {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
+      {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
       {tab === "masters" ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {MASTERS.filter((m) => can(user, m.permission)).map((m) => (

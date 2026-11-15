@@ -90,19 +90,22 @@ export async function approveRegularisationAction(id: string, formData: FormData
     .eq("id", id)
     .maybeSingle();
   let error: string | null = null;
+  let firstStage = false;
   if (!r) error = "That request no longer exists.";
   else if (r.status !== "pending") error = "This request has already been decided.";
   else {
-    // Check the caller may decide before touching attendance.
-    const { data: allowed } = await supabase.rpc("can_decide_regularisation", { p_request_id: id });
-    if (!allowed) error = "You cannot decide regularisations for this doctor.";
+    // What the caller may do at this stage, checked before touching attendance.
+    const { data: step } = await supabase.rpc("regularisation_step", { p_request_id: id });
+    if (step !== "first" && step !== "final") error = "You are not the approver for this request at this stage.";
     else {
-      error = await record(user, r.shift_id, {
-        actualIn: new Date(r.submitted_in_at),
-        actualOut: new Date(r.submitted_out_at),
-        status: "regularised",
-        payAsSubmitted: true,
-      });
+      // Attendance is written only on the final approval.
+      if (step === "final") {
+        error = await record(user, r.shift_id, {
+          actualIn: new Date(r.submitted_in_at),
+          actualOut: new Date(r.submitted_out_at),
+          status: "regularised",
+        });
+      }
       if (!error) {
         const res = await supabase.rpc("decide_regularisation", {
           p_request_id: id,
@@ -111,10 +114,13 @@ export async function approveRegularisationAction(id: string, formData: FormData
         });
         error = res.error?.message ?? null;
       }
+      firstStage = step === "first";
     }
   }
   done();
-  redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not approve: ${error}` : "Approved. The shift is now paid on the submitted times.")}`);
+  redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not approve: ${error}` : firstStage
+          ? "First approval recorded. It now goes to the second approver."
+          : "Approved. The submitted times are now the actual times, and the usual round-off applies.")}`);
 }
 
 export async function rejectRegularisationAction(id: string, formData: FormData) {

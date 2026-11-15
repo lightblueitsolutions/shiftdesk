@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { addDays, isIsoDate } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 async function requireUser() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "leave.view") && !can(user, "leave.approve")) redirect("/app");
+  if (!canSelf(user, "self.leave")) redirect("/app");
   return user;
 }
 
@@ -73,10 +73,13 @@ async function act(id: string, run: () => PromiseLike<{ error: { message: string
 export async function approveLeaveAction(id: string, formData: FormData) {
   await requireUser();
   const supabase = await createClient();
+  const { data: step } = await supabase.rpc("leave_step", { p_request_id: id });
   await act(
     id,
     () => supabase.rpc("decide_leave", { p_request_id: id, p_approve: true, p_note: String(formData.get("note") ?? "") }),
-    "Approved. The roster now shows these days as leave.",
+    step === "first"
+      ? "First approval recorded. It now goes to the second approver."
+      : "Approved. The roster now shows these days as leave.",
   );
 }
 

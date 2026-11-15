@@ -40,7 +40,7 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title="Regularisation"
-        description="A missed check-in is unpaid until it is regularised. The doctor submits the times worked; once an approver accepts, the shift is paid on those times."
+        description="A missed check-in is unpaid until it is regularised. The doctor submits the times worked; once approved, those become the actual times and the usual round-off applies."
         actions={
           user.doctorId || can(user, "timesheets.manage") ? (
             <Button asChild>

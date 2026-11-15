@@ -32,7 +32,8 @@ export default async function RegularisationDetailPage({ params, searchParams }:
   if (!r) notFound();
 
   const supabase = await createClient();
-  const { data: canDecide } = await supabase.rpc("can_decide_regularisation", { p_request_id: r.id });
+  const { data: step } = await supabase.rpc("regularisation_step", { p_request_id: r.id });
+  const canDecide = step === "first" || step === "final";
   const own = r.doctorId === user.doctorId;
   const tz = user.entity.timezone;
   const fmt = (iso: string) =>
@@ -75,6 +76,16 @@ export default async function RegularisationDetailPage({ params, searchParams }:
             <div className="text-muted-foreground">Reason</div>
             <div className="mt-1">{r.reason}</div>
           </div>
+          {r.firstApprovedAt ? (
+            <div className="sm:col-span-2">
+              <div className="text-muted-foreground">First approval</div>
+              <div className="mt-1">
+                {fmt(r.firstApprovedAt)}
+                {r.firstApproverName ? ` by ${r.firstApproverName}` : ""}
+                {r.status === "pending" ? " · waiting for the second approver" : ""}
+              </div>
+            </div>
+          ) : null}
           {r.decidedAt ? (
             <div className="sm:col-span-2">
               <div className="text-muted-foreground">Decided</div>
@@ -95,7 +106,9 @@ export default async function RegularisationDetailPage({ params, searchParams }:
           </label>
           <Textarea id="note" name="note" rows={2} maxLength={500} />
           <p className="text-sm text-muted-foreground">
-            Approving records the shift as regularised and pays it on the submitted times, without the round-off bands.
+            {step === "first"
+              ? "This branch uses two approvers. Your approval passes the request to the second approver; nothing is paid until they approve."
+              : "Approving makes the submitted times the actual check-in and check-out. Pay is then worked out with the usual round-off bands and late waiver."}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button formAction={rejectRegularisationAction.bind(null, r.id)} variant="outline" className="text-destructive hover:text-destructive">
@@ -104,7 +117,7 @@ export default async function RegularisationDetailPage({ params, searchParams }:
             </Button>
             <Button formAction={approveRegularisationAction.bind(null, r.id)}>
               <Check />
-              Approve
+              {step === "first" ? "Approve (1 of 2)" : "Approve"}
             </Button>
           </div>
         </form>
@@ -119,7 +132,9 @@ export default async function RegularisationDetailPage({ params, searchParams }:
         </form>
       ) : null}
       {r.status === "pending" && !own && !canDecide && can(user, "timesheets.view") ? (
-        <p className="text-sm text-muted-foreground">An approver for this doctor&rsquo;s branch decides this request.</p>
+        <p className="text-sm text-muted-foreground">
+          {r.firstApprovedAt ? "Waiting for the second approver." : "An approver for this doctor\u2019s branch decides this request."}
+        </p>
       ) : null}
     </div>
   );
