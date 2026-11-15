@@ -86,6 +86,11 @@ export function Adjustments({ slip }: { slip: FeeSlip }) {
           ) : (
             <p className="text-sm text-muted-foreground">None yet, for example a home visit fee or a procedure fee.</p>
           )}
+          {item?.ok ? (
+            <p role="status" className="text-sm text-primary">
+              {item.message}
+            </p>
+          ) : null}
           <form
             action={itemAction}
             key={item?.ok ? `added-${slip.items.length}` : "form"}
