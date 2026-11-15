@@ -2168,6 +2168,38 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: undefined
       }
+      request_swap: {
+        Args: { p_requester_shift_id: string; p_counterparty_doctor_id: string; p_counterparty_shift_id: string | null; p_note: string }
+        Returns: string
+      }
+      respond_swap: {
+        Args: { p_swap_id: string; p_accept: boolean; p_reason?: string }
+        Returns: undefined
+      }
+      decide_swap: {
+        Args: { p_swap_id: string; p_approve: boolean; p_reason?: string }
+        Returns: undefined
+      }
+      withdraw_swap: {
+        Args: { p_swap_id: string }
+        Returns: undefined
+      }
+      post_offer: {
+        Args: { p_shift_id: string; p_note: string }
+        Returns: string
+      }
+      claim_offer: {
+        Args: { p_offer_id: string; p_doctor_id: string }
+        Returns: undefined
+      }
+      confirm_offer: {
+        Args: { p_offer_id: string; p_approve: boolean }
+        Returns: undefined
+      }
+      withdraw_offer: {
+        Args: { p_offer_id: string }
+        Returns: undefined
+      }
       refresh_fee_totals: {
         Args: { p_wage_period_id: string }
         Returns: undefined
