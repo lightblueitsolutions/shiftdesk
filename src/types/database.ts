@@ -723,6 +723,8 @@ export type Database = {
           is_active: boolean
           legal_name: string
           mfa_required: boolean
+          onboarding_dismissed_at: string | null
+          org_id: number
           pan: string | null
           session_timeout_minutes: number
           shift_drop_enabled: boolean
@@ -755,6 +757,8 @@ export type Database = {
           is_active?: boolean
           legal_name: string
           mfa_required?: boolean
+          onboarding_dismissed_at?: string | null
+          org_id?: number
           pan?: string | null
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
@@ -787,6 +791,8 @@ export type Database = {
           is_active?: boolean
           legal_name?: string
           mfa_required?: boolean
+          onboarding_dismissed_at?: string | null
+          org_id?: number
           pan?: string | null
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
@@ -809,6 +815,49 @@ export type Database = {
           website?: string | null
         }
         Relationships: []
+      }
+      entity_onboarding_progress: {
+        Row: {
+          completed_at: string
+          completed_by_user_id: string | null
+          entity_id: string
+          step_key: string
+        }
+        Insert: {
+          completed_at?: string
+          completed_by_user_id?: string | null
+          entity_id: string
+          step_key: string
+        }
+        Update: {
+          completed_at?: string
+          completed_by_user_id?: string | null
+          entity_id?: string
+          step_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_onboarding_progress_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entity_onboarding_progress_step_key_fkey"
+            columns: ["step_key"]
+            isOneToOne: false
+            referencedRelation: "onboarding_steps"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "entity_onboarding_progress_user_fkey"
+            columns: ["entity_id", "completed_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
       }
       fee_calculations: {
         Row: {
@@ -1134,6 +1183,30 @@ export type Database = {
           name?: string
           sort_order?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      onboarding_steps: {
+        Row: {
+          created_at: string
+          description: string | null
+          key: string
+          label: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          key: string
+          label: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          key?: string
+          label?: string
+          sort_order?: number
         }
         Relationships: []
       }
@@ -1911,6 +1984,8 @@ export type Database = {
           is_active: boolean
           is_approver: boolean
           is_entity_admin: boolean
+          must_change_password: boolean
+          password_changed_at: string | null
           phone: string | null
           role_id: string | null
           updated_at: string
@@ -1926,6 +2001,8 @@ export type Database = {
           is_active?: boolean
           is_approver?: boolean
           is_entity_admin?: boolean
+          must_change_password?: boolean
+          password_changed_at?: string | null
           phone?: string | null
           role_id?: string | null
           updated_at?: string
@@ -1941,6 +2018,8 @@ export type Database = {
           is_active?: boolean
           is_approver?: boolean
           is_entity_admin?: boolean
+          must_change_password?: boolean
+          password_changed_at?: string | null
           phone?: string | null
           role_id?: string | null
           updated_at?: string
