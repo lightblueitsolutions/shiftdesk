@@ -95,7 +95,7 @@ export default async function RegularisationDetailPage({ params, searchParams }:
           </label>
           <Textarea id="note" name="note" rows={2} maxLength={500} />
           <p className="text-sm text-muted-foreground">
-            Approving records the shift as regularised and pays it on the submitted times, without the round-off bands.
+            Approving makes the submitted times the actual check-in and check-out. Pay is then worked out with the usual round-off bands and late waiver.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button formAction={rejectRegularisationAction.bind(null, r.id)} variant="outline" className="text-destructive hover:text-destructive">

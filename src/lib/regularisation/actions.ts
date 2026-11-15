@@ -101,7 +101,6 @@ export async function approveRegularisationAction(id: string, formData: FormData
         actualIn: new Date(r.submitted_in_at),
         actualOut: new Date(r.submitted_out_at),
         status: "regularised",
-        payAsSubmitted: true,
       });
       if (!error) {
         const res = await supabase.rpc("decide_regularisation", {
@@ -114,7 +113,7 @@ export async function approveRegularisationAction(id: string, formData: FormData
     }
   }
   done();
-  redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not approve: ${error}` : "Approved. The shift is now paid on the submitted times.")}`);
+  redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not approve: ${error}` : "Approved. The submitted times are now the actual times, and the usual round-off applies.")}`);
 }
 
 export async function rejectRegularisationAction(id: string, formData: FormData) {
