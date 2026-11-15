@@ -39,7 +39,7 @@ export default async function EditBranchPage({ params }: PageProps<"/app/branche
         backLabel="Branches"
       />
       {canManage ? (
-        <BranchForm branch={branch} managers={managers} />
+        <BranchForm key={JSON.stringify(branch)} branch={branch} managers={managers} />
       ) : (
         <dl className="grid gap-4 rounded-lg border p-6 text-sm sm:grid-cols-2">
           {[

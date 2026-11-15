@@ -21,7 +21,7 @@ export default async function NewUserPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Add user" backTo="/app/users" backLabel="Users" />
-      <UserForm user={null} roles={roles} branches={branches} actorIsEntityAdmin={user.isEntityAdmin} isSelf={false} />
+      <UserForm key={crypto.randomUUID()} user={null} roles={roles} branches={branches} actorIsEntityAdmin={user.isEntityAdmin} isSelf={false} />
     </div>
   );
 }

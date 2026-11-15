@@ -21,7 +21,7 @@ export default async function NewBranchPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Add branch" backTo="/app/branches" backLabel="Branches" />
-      <BranchForm branch={null} managers={managers} />
+      <BranchForm key={crypto.randomUUID()} branch={null} managers={managers} />
     </div>
   );
 }

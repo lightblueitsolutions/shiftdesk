@@ -21,7 +21,7 @@ export default async function NewRolePage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Add role" backTo="/app/users/roles" backLabel="Roles" />
-      <RoleForm role={null} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]} />
+      <RoleForm key={crypto.randomUUID()} role={null} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]} />
     </div>
   );
 }
