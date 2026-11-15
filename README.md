@@ -73,6 +73,26 @@ Both failure paths — unknown username and wrong password — return the same
 message on purpose. Distinguishing them would tell an attacker which usernames
 exist across every clinic on the platform.
 
+### Never create an auth user with raw SQL
+
+Create accounts through the Supabase Auth admin API, never with an
+`INSERT` into `auth.users`.
+
+Several of GoTrue's columns have no database default and are scanned into a Go
+`string`, which cannot hold NULL: `confirmation_token`, `recovery_token`,
+`email_change` and `email_change_token_new`. An insert that omits them leaves
+them NULL, the row looks completely healthy from SQL, the password hash
+verifies — and every sign-in returns
+
+```
+500 {"error_code":"unexpected_failure","msg":"Database error querying schema"}
+```
+
+which names neither the column nor the table. The first ShiftDesk account was
+created this way and could not sign in until the four were set to `''`. If you
+ever have to repair a row by hand, `coalesce` all eight of the token and
+email-change columns to the empty string.
+
 ## The schema
 
 31 tables, all under `public`. A second schema, `app`, holds the authorisation
