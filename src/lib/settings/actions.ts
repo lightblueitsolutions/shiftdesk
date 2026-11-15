@@ -7,6 +7,7 @@ import { z } from "zod";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { fieldErrors, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
+import { timeZones } from "@/lib/settings/zones";
 import type { Database } from "@/types/database";
 
 type EntityUpdate = Database["public"]["Tables"]["entities"]["Update"];
@@ -25,7 +26,7 @@ const text = (max: number) =>
     .max(max, `Keep it under ${max} characters.`)
     .transform((v) => (v === "" ? null : v));
 
-const ZONES = new Set(Intl.supportedValuesOf("timeZone").concat("UTC"));
+const ZONES = new Set(timeZones());
 
 const orgSchema = z.object({
   legalName: z.string().trim().min(2, "Enter the legal name.").max(200),
