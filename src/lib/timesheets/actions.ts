@@ -8,7 +8,7 @@ import { addDays, zonedInstant } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
-import { computeAttendance } from "./engine";
+import { record } from "./record";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -21,87 +21,10 @@ async function requireManager(): Promise<CurrentUser> {
 
 function backTo(formData: FormData, notice: string): string {
   const raw = String(formData.get("returnTo") ?? "");
-  const base = raw.startsWith("/app/timesheets") && !raw.startsWith("//") ? raw : "/app/timesheets";
+  const base = (raw.startsWith("/app/timesheets") || raw.startsWith("/app/time-clock")) && !raw.startsWith("//") ? raw : "/app/timesheets";
   const url = new URL(base, "http://x");
   url.searchParams.set("notice", notice);
   return url.pathname + url.search;
-}
-
-/**
- * Recomputes and stores one shift's attendance from its actual times.
- *
- * The waiver decision is made here, against the doctor's monthly quota: a
- * record that already used a waiver keeps it, so editing a time never spends
- * a second one.
- */
-async function record(
-  user: CurrentUser,
-  shiftId: string,
-  times: { actualIn: Date | null; actualOut: Date | null; status?: "present" | "missed" | "scheduled" },
-): Promise<string | null> {
-  const supabase = await createClient();
-  const { data: shift } = await supabase
-    .from("shifts")
-    .select("id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, doctors(late_waiver_quota, full_name)")
-    .eq("id", shiftId)
-    .maybeSingle();
-  if (!shift || shift.day_type !== "working" || !shift.start_time || !shift.end_time || !shift.branch_id) {
-    return "That shift no longer exists.";
-  }
-
-  const tz = user.entity.timezone;
-  const scheduledIn = zonedInstant(shift.shift_date, shift.start_time, tz);
-  let scheduledOut = zonedInstant(shift.shift_date, shift.end_time, tz);
-  if (scheduledOut <= scheduledIn) scheduledOut = zonedInstant(addDays(shift.shift_date, 1), shift.end_time, tz);
-
-  const monthStart = `${shift.shift_date.slice(0, 7)}-01`;
-  const nextMonth = new Date(`${monthStart}T00:00:00Z`);
-  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-  const [{ data: existing }, { count: waivedElsewhere }] = await Promise.all([
-    supabase.from("attendance_records").select("id, late_treatment").eq("shift_id", shiftId).maybeSingle(),
-    supabase
-      .from("attendance_records")
-      .select("id", { count: "exact", head: true })
-      .eq("doctor_id", shift.doctor_id)
-      .eq("late_treatment", "waived")
-      .neq("shift_id", shiftId)
-      .gte("work_date", monthStart)
-      .lt("work_date", nextMonth.toISOString().slice(0, 10)),
-  ]);
-  const quota = shift.doctors?.late_waiver_quota ?? 0;
-
-  const c = computeAttendance({
-    scheduledIn,
-    scheduledOut,
-    actualIn: times.actualIn,
-    actualOut: times.actualOut,
-    waiverAvailable: existing?.late_treatment === "waived" || (waivedElsewhere ?? 0) < quota,
-  });
-
-  const row = {
-    shift_id: shiftId,
-    // The stamp trigger overwrites these from the shift; sent to satisfy the types.
-    entity_id: user.entity.id,
-    doctor_id: shift.doctor_id,
-    branch_id: shift.branch_id,
-    work_date: shift.shift_date,
-    scheduled_in_at: scheduledIn.toISOString(),
-    scheduled_out_at: scheduledOut.toISOString(),
-    actual_in_at: times.actualIn?.toISOString() ?? null,
-    actual_out_at: times.actualOut?.toISOString() ?? null,
-    effective_in_at: c.effectiveIn?.toISOString() ?? null,
-    effective_out_at: c.effectiveOut?.toISOString() ?? null,
-    late_minutes: c.lateMinutes,
-    late_treatment: c.lateTreatment,
-    regular_minutes: c.regularMinutes,
-    ot_minutes: c.otMinutes,
-    checkin_mode_used: "counter" as const,
-    recorded_by_user_id: user.userId,
-    status: times.status ?? (times.actualIn ? "present" : "scheduled"),
-  };
-
-  const { error } = await supabase.from("attendance_records").upsert(row, { onConflict: "shift_id" });
-  return error ? error.message : null;
 }
 
 /** "HH:MM" on the shift's date, or now when blank. A time before `after` rolls to the next day. */
@@ -118,6 +41,7 @@ export async function checkInAction(shiftId: string, formData: FormData) {
   const user = await requireManager();
   const error = await record(user, shiftId, { actualIn: new Date(), actualOut: null });
   revalidatePath("/app/timesheets", "layout");
+  revalidatePath("/app/time-clock");
   redirect(backTo(formData, error ? `Could not check in: ${error}` : "Checked in."));
 }
 
@@ -132,6 +56,7 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
   if (!existing?.actual_in_at) redirect(backTo(formData, "Check the doctor in first."));
   const error = await record(user, shiftId, { actualIn: new Date(existing.actual_in_at), actualOut: new Date() });
   revalidatePath("/app/timesheets", "layout");
+  revalidatePath("/app/time-clock");
   redirect(backTo(formData, error ? `Could not check out: ${error}` : "Checked out."));
 }
 
