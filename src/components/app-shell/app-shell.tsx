@@ -1,12 +1,13 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import type { NavModule } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-import { Sidebar } from "./sidebar";
+import { DrawerNav, TopNav } from "./nav-list";
 import { TopBar } from "./top-bar";
 
 type AppShellProps = {
@@ -20,14 +21,24 @@ type AppShellProps = {
   children: React.ReactNode;
 };
 
-export function AppShell({
-  modules,
-  settings,
-  children,
-  ...bar
-}: AppShellProps) {
+/**
+ * Top-bar layout: brand, branch and account on the first row, the module tabs
+ * on the second. There is no sidebar — the product owner chose a top bar.
+ * Below the lg breakpoint the tabs give way to a drawer opened from the menu
+ * button.
+ */
+export function AppShell({ modules, settings, children, ...bar }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const navId = useId();
+  const pathname = usePathname();
+
+  // Close the drawer whenever the route changes, so following a link in it
+  // never leaves it covering the page that link opened.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setNavOpen(false);
+  }
 
   // Escape closes the drawer, which is what anyone who has used one expects.
   useEffect(() => {
@@ -40,15 +51,11 @@ export function AppShell({
   }, [navOpen]);
 
   return (
-    <div className="flex min-h-full flex-1">
-      {/* Permanent on desktop. */}
-      <div className="hidden lg:block">
-        <Sidebar
-          modules={modules}
-          settings={settings}
-          label="Main navigation"
-        />
-      </div>
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="sticky top-0 z-30">
+        <TopBar {...bar} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
+        <TopNav modules={modules} settings={settings} />
+      </header>
 
       {/*
         Off-canvas below lg. It stays mounted so the close transition runs,
@@ -79,28 +86,15 @@ export function AppShell({
             "absolute inset-y-0 left-0 transition-transform duration-200",
             navOpen ? "translate-x-0" : "-translate-x-full",
           )}
-          onClick={() => setNavOpen(false)}
         >
-          <Sidebar
-            modules={modules}
-            settings={settings}
-            label="Main navigation"
-          />
+          <DrawerNav modules={modules} settings={settings} />
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          {...bar}
-          navOpen={navOpen}
-          navId={navId}
-          onOpenNav={() => setNavOpen(true)}
-        />
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
-        <footer className="border-t px-4 py-4">
-          <LightBlueFooter />
-        </footer>
-      </div>
+      <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      <footer className="border-t px-4 py-4">
+        <LightBlueFooter />
+      </footer>
     </div>
   );
 }
