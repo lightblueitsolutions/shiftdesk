@@ -166,7 +166,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                 <TableCell className="text-right tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
                 {canManage ? (
                   <TableCell className="text-right">
-                    <RowAction row={r} returnTo={here} />
+                    <RowAction row={r} returnTo={here} live={r.date === today || r.date === addDays(today, -1)} />
                   </TableCell>
                 ) : null}
               </TableRow>
@@ -199,10 +199,19 @@ function LateBadge({ row }: { row: TimesheetRow }) {
   }
 }
 
-function RowAction({ row, returnTo }: { row: TimesheetRow; returnTo: string }) {
+function RowAction({ row, returnTo, live }: { row: TimesheetRow; returnTo: string; live: boolean }) {
   const r = row.record;
   if (r?.actualIn && r.actualOut) return <span className="text-xs text-muted-foreground">Done</span>;
   if (r?.status === "missed") return null;
+  // "Now" only makes sense on the shift's own day (or the morning after a
+  // night shift). Any other day is a correction with typed times.
+  if (!live) {
+    return (
+      <Button asChild size="sm" variant="outline">
+        <Link href={`/app/timesheets/${row.shiftId}?returnTo=${encodeURIComponent(returnTo)}`}>Enter times</Link>
+      </Button>
+    );
+  }
   const action = r?.actualIn ? checkOutAction.bind(null, row.shiftId) : checkInAction.bind(null, row.shiftId);
   return (
     <form action={action} className="inline">
