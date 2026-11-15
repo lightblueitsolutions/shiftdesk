@@ -6,21 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { computeAttendance } from "./engine";
 
-/** Effective times equal to the submitted ones; overtime is whatever runs past the scheduled end. */
-function asSubmitted(scheduledIn: Date, scheduledOut: Date, actualIn: Date, actualOut: Date) {
-  const minutes = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
-  const total = minutes(actualIn, actualOut);
-  const ot = Math.min(total, minutes(scheduledOut, actualOut));
-  return {
-    effectiveIn: actualIn,
-    effectiveOut: actualOut,
-    lateMinutes: minutes(scheduledIn, actualIn),
-    lateTreatment: "not_late" as const,
-    regularMinutes: total - ot,
-    otMinutes: ot,
-  };
-}
-
 /**
  * Recomputes and stores one shift's attendance from its actual times.
  *
@@ -41,11 +26,6 @@ export async function record(
     position?: { latitude: number; longitude: number; accuracy: number | null; locationId: string | null; within: boolean } | null;
     /** Device position at check-out. */
     outPosition?: { latitude: number; longitude: number; accuracy: number | null } | null;
-    /**
-     * Spec §8: an approved regularisation is paid on the doctor's submitted
-     * times, so the round-off bands and the waiver quota do not apply.
-     */
-    payAsSubmitted?: boolean;
   },
 ): Promise<string | null> {
   const supabase = await createClient();
@@ -79,17 +59,15 @@ export async function record(
   ]);
   const quota = shift.doctors?.late_waiver_quota ?? 0;
 
-  const computed = computeAttendance({
+  // An approved regularisation arrives here as ordinary actual times, so the
+  // round-off bands and the waiver quota apply to it like any other shift.
+  const c = computeAttendance({
     scheduledIn,
     scheduledOut,
     actualIn: times.actualIn,
     actualOut: times.actualOut,
     waiverAvailable: existing?.late_treatment === "waived" || (waivedElsewhere ?? 0) < quota,
   });
-  const c = times.payAsSubmitted && times.actualIn && times.actualOut
-    ? asSubmitted(scheduledIn, scheduledOut, times.actualIn, times.actualOut)
-    : computed;
-
   const row = {
     shift_id: shiftId,
     // The stamp trigger overwrites these from the shift; sent to satisfy the types.
