@@ -1,0 +1,181 @@
+"use client";
+
+import { useActionState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Field, FormError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import type { FormState } from "@/lib/forms";
+import { saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
+import type { OrgSettings } from "@/lib/settings/data";
+
+function useForm(action: (p: FormState | null, f: FormData) => Promise<FormState>) {
+  const [state, formAction, isPending] = useActionState<FormState | null, FormData>(action, null);
+  const failed = state && !state.ok ? state : null;
+  return { formAction, isPending, failed, err: (n: string) => failed?.fields?.[n], v: failed?.values ?? {} };
+}
+
+function Save({ pending }: { pending: boolean }) {
+  return (
+    <div className="flex justify-end">
+      <Button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save changes"}
+      </Button>
+    </div>
+  );
+}
+
+export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[] }) {
+  const { formAction, isPending, failed, err, v } = useForm(saveOrganisationAction);
+  const text = (name: keyof OrgSettings & string, label: string, opts: { required?: boolean; type?: string; hint?: string } = {}) => (
+    <Field label={label} required={opts.required} hint={opts.hint} error={err(name)}>
+      {(p) => (
+        <Input
+          {...p}
+          name={name}
+          type={opts.type ?? "text"}
+          defaultValue={v[name] ?? String(s[name] ?? "")}
+          disabled={isPending}
+        />
+      )}
+    </Field>
+  );
+  return (
+    <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
+      {failed ? <FormError>{failed.error}</FormError> : null}
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <h2 className="text-base font-semibold sm:col-span-2">Legal identity</h2>
+          {text("legalName", "Company name", { required: true })}
+          {text("tradeName", "Trade name")}
+          {text("entityType", "Entity type", { hint: "e.g. Private Limited, LLP, Proprietorship" })}
+          {text("cinLlpin", "CIN / LLPIN")}
+          {text("incorporationDate", "Incorporation date", { type: "date" })}
+          {text("pan", "PAN")}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <h2 className="text-base font-semibold sm:col-span-2">Contact</h2>
+          {text("superAdminEmail", "Super admin email", { required: true, type: "email" })}
+          {text("superAdminPhone", "Super admin phone")}
+          {text("supportEmail", "Support email", { type: "email" })}
+          {text("supportPhone", "Support phone")}
+          {text("website", "Website")}
+          <Field label="Time zone" required error={err("timezone")} hint="Every date in ShiftDesk is read in this zone.">
+            {(p) => (
+              <Select {...p} name="timezone" defaultValue={v.timezone ?? s.timezone} disabled={isPending}>
+                {zones.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </CardContent>
+      </Card>
+      <Save pending={isPending} />
+    </form>
+  );
+}
+
+export function WageForm({ s }: { s: OrgSettings }) {
+  const { formAction, isPending, failed, err, v } = useForm(saveWageAction);
+  return (
+    <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
+      {failed ? <FormError>{failed.error}</FormError> : null}
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <Field
+            label="Default TDS rate (%)"
+            required
+            error={err("defaultTdsRate")}
+            hint="Section 194J. Applied to every doctor without their own rate, from the next calculation."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                name="defaultTdsRate"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                defaultValue={v.defaultTdsRate ?? String(s.defaultTdsRate)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            Hourly rates are set per doctor and branch on each doctor&apos;s profile. A locked month keeps the rate it was calculated with.
+          </p>
+        </CardContent>
+      </Card>
+      <Save pending={isPending} />
+    </form>
+  );
+}
+
+function Toggle({ name, label, hint, defaultChecked, disabled }: { name: string; label: string; hint: string; defaultChecked: boolean; disabled: boolean }) {
+  return (
+    <label className="flex items-start gap-3 text-sm">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} disabled={disabled} className="mt-0.5 size-4 accent-[var(--primary)]" />
+      <span>
+        <span className="font-medium">{label}</span>
+        <span className="block text-muted-foreground">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
+export function RequestsForm({ s }: { s: OrgSettings }) {
+  const { formAction, isPending, failed } = useForm(saveRequestsAction);
+  return (
+    <form action={formAction} className="flex flex-col gap-6">
+      {failed ? <FormError>{failed.error}</FormError> : null}
+      <Card>
+        <CardContent className="flex flex-col gap-5 pt-6">
+          <h2 className="text-base font-semibold">Shift swap</h2>
+          <Toggle name="swapEnabled" label="Allow shift swaps" hint="Two doctors exchange shifts." defaultChecked={s.swapEnabled} disabled={isPending} />
+          <Toggle
+            name="swapNeedsCounterparty"
+            label="The other doctor must accept"
+            hint="The swap waits for the doctor being asked."
+            defaultChecked={s.swapNeedsCounterparty}
+            disabled={isPending}
+          />
+          <Toggle
+            name="swapNeedsApprover"
+            label="An approver must sign off"
+            hint="The roster only changes after an approver approves."
+            defaultChecked={s.swapNeedsApprover}
+            disabled={isPending}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="flex flex-col gap-5 pt-6">
+          <h2 className="text-base font-semibold">Open shift offers</h2>
+          <Toggle
+            name="offerEnabled"
+            label="Allow open shift offers"
+            hint="A shift is posted for eligible doctors to claim; the first valid claim wins."
+            defaultChecked={s.offerEnabled}
+            disabled={isPending}
+          />
+          <label className="flex max-w-sm flex-col gap-1.5 text-sm">
+            <span className="font-medium">Who may post an offer</span>
+            <Select name="offerInitiator" defaultValue={s.offerInitiator} disabled={isPending}>
+              <option value="both">Doctors and staff</option>
+              <option value="staff_only">Staff only</option>
+              <option value="doctor_only">Doctors only</option>
+            </Select>
+          </label>
+        </CardContent>
+      </Card>
+      <Save pending={isPending} />
+    </form>
+  );
+}

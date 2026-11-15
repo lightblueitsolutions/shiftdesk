@@ -34,13 +34,13 @@ export function LeaveForm({
   const t = types.find((x) => x.code === type);
 
   return (
-    <form action={formAction} className="flex flex-col gap-6">
+    <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
       {failed ? <FormError>{failed.error}</FormError> : null}
       <Card>
         <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
           <Field label="Doctor" required error={err("doctorId")} className="sm:col-span-2">
             {(p) => (
-              <Select {...p} name="doctorId" value={doctor} onChange={(e) => setDoctor(e.target.value)} disabled={isPending}>
+              <Select {...p} name="doctorId" defaultValue={doctor} onChange={(e) => setDoctor(e.target.value)} disabled={isPending}>
                 <option value="">Choose a doctor</option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -58,7 +58,7 @@ export function LeaveForm({
             className="sm:col-span-2"
           >
             {(p) => (
-              <Select {...p} name="type" value={type} onChange={(e) => setType(e.target.value)} disabled={isPending}>
+              <Select {...p} name="type" defaultValue={type} onChange={(e) => setType(e.target.value)} disabled={isPending}>
                 {types.map((x) => (
                   <option key={x.code} value={x.code}>
                     {x.name}
