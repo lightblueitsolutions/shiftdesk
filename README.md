@@ -118,6 +118,27 @@ application code, so a bug in a form or a direct API call cannot break them:
   edits to the attendance and fee rows inside it.
 - **Audit logs are append-only**, and submitted feedback is immutable.
 
+### A trap: citext comparisons inside these functions
+
+Every function here pins `search_path = ''`. Operator resolution goes through
+`search_path` too, and `citext` lives in the `extensions` schema — so inside
+these functions `citext`'s own `=` is invisible and Postgres silently falls
+back to text equality through `citext`'s implicit cast. No error, no warning,
+just a case-sensitive comparison where a case-insensitive one was intended.
+
+That shipped once, in the username lookup: the unique index on
+`users.username` is case-insensitive, so the database refused a duplicate
+`demo` alongside `Demo` — while the sign-in lookup refused to match `demo` at
+all. Fixed in migration 19 by qualifying the operator:
+
+```sql
+where u.username operator(extensions.=) lookup_username   -- not `=`
+```
+
+Built-in types are unaffected, because `pg_catalog` is always searched. Any
+comparison of `citext` values — usernames or email addresses — inside a
+function with a pinned `search_path` needs the qualified operator.
+
 ### Authorisation helpers
 
 The RLS policies call small `SECURITY DEFINER`, `STABLE` functions in `app`
@@ -160,6 +181,9 @@ expensive to reconstruct later.
 | 16 | `harden_anon_access`          | Removes every grant to the anonymous role               |
 | 17 | `harden_function_search_paths`| Pins `search_path` on all functions                     |
 | 18 | `login_email_rpc`             | The service-role-only sign-in wrapper                   |
+| 19 | `fix_username_lookup_case_insensitivity` | Makes username sign-in case-insensitive      |
+| 20 | `entity_org_id`               | The public-facing 10-digit Organization ID              |
+| 21 | `first_login_and_onboarding`  | Forced first-login password change, onboarding checklist |
 
 ### Regenerating the types
 
@@ -170,6 +194,50 @@ any migration:
 ```bash
 npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
 ```
+
+## Light Blue standards
+
+ShiftDesk follows the Light Blue Product Blueprint, the pattern document
+shared across the company's products. What it asks for at the database layer
+is in place:
+
+- **Organization ID** (§2) — `entities.org_id`, ten random digits, unique,
+  assigned once and enforced immutable by a trigger. Random rather than
+  sequential so the client count is not public. `entities.id` remains the
+  internal key that foreign keys point at. Collisions are retried inside
+  `app.new_org_id()` rather than in application code, so a collision cannot
+  surface as a failed signup and no future caller has to remember to handle it.
+- **Multi-tenant architecture** (§7) — client → branches → users → operational
+  data, with the tenant key on every operational table and isolation enforced
+  by RLS rather than by application code.
+- **RBAC** (§9) — roles per client, granular permissions, a role-permission
+  junction, and a Super Admin role holding all of them.
+- **Forced first-login password change** (§6) — `users.must_change_password`,
+  defaulting true because every account is admin-created.
+- **Onboarding checklist** (§10) — `onboarding_steps` and
+  `entity_onboarding_progress`, with the steps as data rather than code.
+- **Session timeout, configurable per product** (§6) —
+  `entities.session_timeout_minutes`.
+
+Two deliberate deviations, both worth knowing about:
+
+- **`entity_id`, not `client_id`.** §7 illustrates the tenant key as
+  `client_id`. ShiftDesk uses `entity_id` throughout, matching the product
+  spec's own language, which calls a client an entity. The substance of §7 —
+  a tenant key on every operational table, enforced by RLS — is what is
+  implemented. Renaming the column across 31 tables, every composite foreign
+  key, every policy and every helper would be a large change with no
+  functional effect.
+- **Next.js, not React + Vite.** §8 names React + Vite as the house stack.
+  ShiftDesk's username sign-in resolves the username to an email on the
+  server, so that the publishable key cannot be used to enumerate usernames,
+  and that depends on server-side rendering a Vite SPA does not have. The
+  spec and the Phase 1 brief both specified Next.js.
+
+Two items from §6 are Supabase Auth project settings rather than schema, and
+are not set by any migration: **login lockout after 5 failed attempts** and
+the **leaked-password check**. Both are toggles in the Supabase dashboard
+under Authentication.
 
 ## Status
 
