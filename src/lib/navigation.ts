@@ -77,6 +77,7 @@ export const NAV_MENU: readonly NavMenu[] = [
       { label: "On-Call Doctors", href: "/app/doctors?category=on_call", permission: "doctors.view" },
       { label: "Add Doctor", href: "/app/doctors/new", permission: "doctors.manage" },
       { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
+      { label: "My Feedback", href: "/app/feedback/mine", permission: "self.feedback" },
     ],
   },
   {
@@ -108,11 +109,11 @@ export const NAV_MENU: readonly NavMenu[] = [
   {
     label: "Leave",
     href: "/app/leave",
-    permission: "leave.view",
+    permission: "self.leave",
     matches: ["/app/leave"],
     children: [
-      { label: "Leave Requests", href: "/app/leave", permission: "leave.view" },
-      { label: "Apply for Leave", href: "/app/leave/new", permission: "leave.approve" },
+      { label: "Leave Requests", href: "/app/leave", permission: "self.leave" },
+      { label: "Apply for Leave", href: "/app/leave/new", permission: "self.leave.apply" },
       { label: "Leave Policy", href: "/app/leave/policy", permission: "leave.view" },
     ],
   },
@@ -122,6 +123,7 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "wage.view",
     matches: ["/app/wage"],
     children: [
+      { label: "My Payslips", href: "/app/wage/mine", permission: "self.pay" },
       { label: "Monthly Fee Report", href: "/app/wage", permission: "wage.view" },
       { label: "Payroll Export", href: "/app/wage/payroll", permission: "wage.view" },
       { label: "YTD Summary", href: "/app/wage/ytd", permission: "wage.view" },

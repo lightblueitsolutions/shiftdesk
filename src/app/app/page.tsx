@@ -30,6 +30,8 @@ type Tile = { label: string; value: number; hint: string; href: string; alert?: 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
+  // A doctor's own login has no dashboard; their day starts at their schedule.
+  if (user.doctorId && !can(user, "dashboard.view")) redirect("/app/my-schedule");
 
   const supabase = await createClient();
   const today = todayIn(user.entity.timezone);

@@ -17,11 +17,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "wage.view")) notFound();
+  const staff = can(user, "wage.view");
+  if (!staff && !user.doctorId) notFound();
   const { feeId } = await params;
   if (!UUID.test(feeId)) notFound();
   const slip = await getSlip(feeId);
   if (!slip) notFound();
+  // A doctor sees their own slip once the month is final, never a draft.
+  if (!staff && (slip.doctorId !== user.doctorId || !slip.locked)) notFound();
 
   const editable = can(user, "wage.manage") && !slip.locked;
   const line = (label: string, value: string, strong = false) => (
@@ -37,8 +40,8 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
         <PageHeader
           title={`Fee slip: ${slip.doctorName}`}
           description={`${slip.branchName}, ${monthLabel(slip.month)}`}
-          backTo={`/app/wage?branch=${slip.branchId}&month=${slip.month}`}
-          backLabel="Wage & Fee"
+          backTo={staff ? `/app/wage?branch=${slip.branchId}&month=${slip.month}` : "/app/wage/mine"}
+          backLabel={staff ? "Wage & Fee" : "My Payslips"}
           actions={<PrintButton />}
         />
       </div>

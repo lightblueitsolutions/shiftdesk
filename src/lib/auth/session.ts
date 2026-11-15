@@ -111,6 +111,14 @@ export function canSelf(user: CurrentUser, code: string): boolean {
       return user.doctorId !== null || can(user, "schedule.view");
     case "self.clock":
       return user.doctorId !== null || can(user, "timesheets.manage");
+    case "self.leave":
+      return user.doctorId !== null || user.isApprover || can(user, "leave.view") || can(user, "leave.approve");
+    case "self.leave.apply":
+      return user.doctorId !== null || can(user, "leave.approve");
+    case "self.pay":
+      return user.doctorId !== null;
+    case "self.feedback":
+      return user.doctorId !== null;
     case "self.regularise":
       return user.doctorId !== null || user.isApprover || can(user, "timesheets.view");
     default:

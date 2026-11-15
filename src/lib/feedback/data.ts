@@ -90,3 +90,32 @@ export async function doctorBranchOptions(): Promise<{ doctorId: string; doctorN
     })),
   );
 }
+
+export type MyFeedbackRow = {
+  id: string;
+  kind: FeedbackKind;
+  rating: number;
+  category: string;
+  comment: string | null;
+  branchName: string;
+  createdAt: string;
+};
+
+/**
+ * What a doctor sees about themself: reviews, and complaints a manager chose
+ * to show. Nothing about who logged it or who chose to show it.
+ */
+export async function myFeedback(): Promise<MyFeedbackRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_feedback");
+  if (error) throw new Error(`Could not load feedback: ${error.message}`);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    kind: r.kind as FeedbackKind,
+    rating: r.rating,
+    category: r.category === "Other" && r.category_other ? r.category_other : r.category,
+    comment: r.comment,
+    branchName: r.branch_name,
+    createdAt: r.created_at,
+  }));
+}

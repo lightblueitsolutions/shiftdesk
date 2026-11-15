@@ -210,3 +210,33 @@ export async function ytdSummary(month: string, branchId: string | null): Promis
     .map((r) => ({ doctorId: r.doctorId, doctorName: r.doctorName, months: r.months, professional: r.professional, otherHeads: r.otherHeads, tds: r.tds, net: r.net }))
     .sort((a, b) => a.doctorName.localeCompare(b.doctorName));
 }
+
+export type MySlip = { id: string; month: string; branchName: string; net: number; gross: number };
+
+/** A doctor's own finalised slips, newest first. Drafts stay with the office. */
+export async function mySlips(doctorId: string): Promise<MySlip[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("fee_calculations")
+    .select("id, gross_total, amount_credited, branches(short_name), wage_periods!inner(period_month, status)")
+    .eq("doctor_id", doctorId)
+    .eq("wage_periods.status", "locked")
+    .limit(60);
+  if (error) throw new Error(`Could not load payslips: ${error.message}`);
+  type R = {
+    id: string;
+    gross_total: number | string;
+    amount_credited: number | string;
+    branches: { short_name: string } | null;
+    wage_periods: { period_month: string } | null;
+  };
+  return ((data ?? []) as unknown as R[])
+    .map((r) => ({
+      id: r.id,
+      month: (r.wage_periods?.period_month ?? "").slice(0, 7),
+      branchName: r.branches?.short_name ?? "—",
+      gross: n(r.gross_total),
+      net: n(r.amount_credited),
+    }))
+    .sort((a, b) => b.month.localeCompare(a.month));
+}
