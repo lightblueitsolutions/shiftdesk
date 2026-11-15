@@ -1,20 +1,18 @@
+import { redirect } from "next/navigation";
+
+import { getCurrentUser } from "@/lib/auth/session";
+
 /**
- * Placeholder root route.
- *
- * Phase 1 is the database and the auth plumbing — no screens yet. This exists
- * so the app builds and deploys; it is replaced by the real marketing page and
- * the `/sign-in` → `/app` split in Phase 2.
+ * Session-dependent: this route reads the auth cookie, so it cannot be
+ * prerendered. Everything it renders is specific to the signed-in user.
  */
-export default function Home() {
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-      <h1 className="font-heading text-4xl font-semibold tracking-tight text-primary">
-        ShiftDesk
-      </h1>
-      <p className="max-w-md text-muted-foreground">
-        Duty rostering, attendance, leave and fee calculation for clinics and
-        hospitals.
-      </p>
-    </main>
-  );
+export const instant = false;
+
+/**
+ * There is no public marketing site yet, so the root sends people where they
+ * can actually do something. When the public pages land this becomes the
+ * homepage and the redirect moves behind them.
+ */
+export default async function RootPage() {
+  redirect((await getCurrentUser()) ? "/app" : "/sign-in");
 }
