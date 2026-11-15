@@ -1,0 +1,117 @@
+"use client";
+
+import { Printer, X } from "lucide-react";
+import { useActionState, useTransition } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FormError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import type { FormState } from "@/lib/forms";
+import { addLineItemAction, removeLineItemAction, saveAdjustmentsAction } from "@/lib/wage/actions";
+import type { FeeSlip } from "@/lib/wage/data";
+import { rupees } from "@/lib/wage/format";
+
+export function PrintButton() {
+  return (
+    <Button type="button" variant="outline" onClick={() => window.print()}>
+      <Printer />
+      Print or save PDF
+    </Button>
+  );
+}
+
+export function Adjustments({ slip }: { slip: FeeSlip }) {
+  const [adj, adjAction, adjPending] = useActionState<FormState | null, FormData>(
+    saveAdjustmentsAction.bind(null, slip.id),
+    null,
+  );
+  const [item, itemAction, itemPending] = useActionState<FormState | null, FormData>(
+    addLineItemAction.bind(null, slip.id),
+    null,
+  );
+  const [removing, startRemove] = useTransition();
+  const adjErr = adj && !adj.ok ? adj : null;
+  const itemErr = item && !item.ok ? item : null;
+
+  return (
+    <Card data-print="hide">
+      <CardHeader>
+        <CardTitle as="h2">Adjustments</CardTitle>
+        <CardDescription>Allowed until the month&apos;s report is generated.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-8">
+        <form action={adjAction} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          {adjErr ? <div className="sm:col-span-3"><FormError>{adjErr.error}</FormError></div> : null}
+          {adj?.ok ? <p role="status" className="text-sm text-primary sm:col-span-3">{adj.message}</p> : null}
+          <Field label="Bonus (₹)" error={adjErr?.fields?.bonus}>
+            {(p) => <Input {...p} name="bonus" type="number" min={0} step="0.01" defaultValue={slip.bonus || ""} />}
+          </Field>
+          <Field label="Ad hoc deduction (₹)" hint="e.g. advance recovery" error={adjErr?.fields?.adhocDeduction}>
+            {(p) => <Input {...p} name="adhocDeduction" type="number" min={0} step="0.01" defaultValue={slip.adhocDeduction || ""} />}
+          </Field>
+          <Button type="submit" disabled={adjPending}>
+            {adjPending ? "Saving…" : "Save"}
+          </Button>
+        </form>
+
+        <div className="flex flex-col gap-3">
+          <h3 className="text-sm font-medium">Other fee heads</h3>
+          {slip.items.length ? (
+            <ul className="divide-y rounded-md border text-sm">
+              {slip.items.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>
+                    {i.label}
+                    <span className="ml-2 text-xs text-muted-foreground">{i.kind === "earning" ? "Earning" : "Deduction"}</span>
+                  </span>
+                  <span className="flex items-center gap-2 tabular-nums">
+                    {i.kind === "deduction" ? "− " : ""}
+                    {rupees(i.amount)}
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Remove ${i.label}`}
+                      disabled={removing}
+                      onClick={() => startRemove(() => removeLineItemAction(i.id, slip.id))}
+                    >
+                      <X />
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">None yet, for example a home visit fee or a procedure fee.</p>
+          )}
+          <form
+            action={itemAction}
+            key={item?.ok ? `added-${slip.items.length}` : "form"}
+            className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end"
+          >
+            {itemErr ? <div className="sm:col-span-4"><FormError>{itemErr.error}</FormError></div> : null}
+            <Field label="Fee head" error={itemErr?.fields?.label}>
+              {(p) => <Input {...p} name="label" maxLength={80} defaultValue={itemErr?.values?.label ?? ""} />}
+            </Field>
+            <Field label="Amount (₹)" error={itemErr?.fields?.amount}>
+              {(p) => <Input {...p} name="amount" type="number" min={0} step="0.01" defaultValue={itemErr?.values?.amount ?? ""} />}
+            </Field>
+            <Field label="Type">
+              {(p) => (
+                <Select {...p} name="kind" defaultValue={itemErr?.values?.kind ?? "earning"}>
+                  <option value="earning">Earning</option>
+                  <option value="deduction">Deduction</option>
+                </Select>
+              )}
+            </Field>
+            <Button type="submit" variant="outline" disabled={itemPending}>
+              {itemPending ? "Adding…" : "Add"}
+            </Button>
+          </form>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
