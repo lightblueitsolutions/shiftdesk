@@ -1,0 +1,173 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { fieldErrors, formValues, type FormState } from "@/lib/forms";
+
+/**
+ * `entity_id` is never read from the form.
+ *
+ * It comes from the signed-in user's own row, so a crafted post cannot create
+ * a branch inside somebody else's organisation. RLS would reject it anyway;
+ * this makes the attempt impossible to express in the first place.
+ */
+const branchSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Enter the branch's full name.")
+    .max(120, "Keep the full name under 120 characters."),
+  shortName: z
+    .string()
+    .trim()
+    .min(1, "Enter a short name.")
+    .max(30, "Keep the short name under 30 characters."),
+  branchCode: z
+    .string()
+    .trim()
+    .max(20, "Keep the code under 20 characters.")
+    .optional()
+    .transform((v) => v || null),
+  address: z
+    .string()
+    .trim()
+    .max(400, "Keep the address under 400 characters.")
+    .optional()
+    .transform((v) => v || null),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Keep the phone number under 20 characters.")
+    .optional()
+    .transform((v) => v || null),
+  email: z
+    .union([z.literal(""), z.email("Enter a valid email address.")])
+    .optional()
+    .transform((v) => v || null),
+  branchManagerUserId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || null),
+  isActive: z.coerce.boolean(),
+  roundOffStepMinutes: z.coerce
+    .number()
+    .int("Use a whole number of minutes.")
+    .min(1, "Round-off must be at least 1 minute.")
+    .max(60, "Round-off cannot exceed 60 minutes."),
+  minWeeklyOffDays: z.coerce
+    .number()
+    .int("Use a whole number of days.")
+    .min(0, "Cannot be negative.")
+    .max(7, "A week has 7 days."),
+  minRestMinutes: z
+    .union([z.literal(""), z.coerce.number().int().min(0).max(2880)])
+    .optional()
+    .transform((v) => (v === "" || v === undefined ? null : Number(v))),
+  maxHoursPerDay: z
+    .union([z.literal(""), z.coerce.number().int().min(1).max(24)])
+    .optional()
+    .transform((v) => (v === "" || v === undefined ? null : Number(v))),
+  defaultCasualLeaveQuota: z.coerce
+    .number()
+    .int("Use a whole number of days.")
+    .min(0, "Cannot be negative.")
+    .max(365, "That is more than a year."),
+  defaultLateWaiverQuota: z.coerce
+    .number()
+    .int("Use a whole number.")
+    .min(0, "Cannot be negative.")
+    .max(100, "That is unusually high."),
+});
+
+function readForm(formData: FormData) {
+  return {
+    fullName: String(formData.get("fullName") ?? ""),
+    shortName: String(formData.get("shortName") ?? ""),
+    branchCode: String(formData.get("branchCode") ?? ""),
+    address: String(formData.get("address") ?? ""),
+    phone: String(formData.get("phone") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    branchManagerUserId: String(formData.get("branchManagerUserId") ?? ""),
+    isActive: formData.get("isActive") === "on",
+    roundOffStepMinutes: String(formData.get("roundOffStepMinutes") ?? ""),
+    minWeeklyOffDays: String(formData.get("minWeeklyOffDays") ?? ""),
+    minRestMinutes: String(formData.get("minRestMinutes") ?? ""),
+    maxHoursPerDay: String(formData.get("maxHoursPerDay") ?? ""),
+    defaultCasualLeaveQuota: String(formData.get("defaultCasualLeaveQuota") ?? ""),
+    defaultLateWaiverQuota: String(formData.get("defaultLateWaiverQuota") ?? ""),
+  };
+}
+
+export async function saveBranchAction(
+  branchId: string | null,
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "branches.manage")) {
+    return { ok: false, error: "You do not have permission to edit branches." };
+  }
+
+  const parsed = branchSchema.safeParse(readForm(formData));
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      fields: fieldErrors(parsed.error),
+      values: formValues(formData),
+    };
+  }
+
+  const v = parsed.data;
+  const row = {
+    full_name: v.fullName,
+    short_name: v.shortName,
+    branch_code: v.branchCode,
+    address: v.address,
+    phone: v.phone,
+    email: v.email,
+    branch_manager_user_id: v.branchManagerUserId,
+    is_active: v.isActive,
+    round_off_step_minutes: v.roundOffStepMinutes,
+    min_weekly_off_days: v.minWeeklyOffDays,
+    min_rest_minutes: v.minRestMinutes,
+    max_hours_per_day: v.maxHoursPerDay,
+    default_casual_leave_quota: v.defaultCasualLeaveQuota,
+    default_late_waiver_quota: v.defaultLateWaiverQuota,
+  };
+
+  const supabase = await createClient();
+
+  const { error } = branchId
+    ? await supabase.from("branches").update(row).eq("id", branchId)
+    : await supabase
+        .from("branches")
+        .insert({ ...row, entity_id: user.entity.id });
+
+  if (error) {
+    // 23505 is a unique violation; the only unique key a user can collide on
+    // here is the branch code, so name it rather than showing raw SQL.
+    if (error.code === "23505") {
+      return {
+        ok: false,
+        error: "That branch code is already used by another branch.",
+        fields: { branchCode: "Already in use." },
+        values: formValues(formData),
+      };
+    }
+    return {
+      ok: false,
+      error: `Could not save the branch: ${error.message}`,
+      values: formValues(formData),
+    };
+  }
+
+  revalidatePath("/app/branches");
+  redirect("/app/branches");
+}
