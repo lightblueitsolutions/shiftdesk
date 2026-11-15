@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +36,7 @@ export default async function AppLayout({
   const branchLabel =
     visible.length === 1 ? visible[0].short_name : `${visible.length} branches`;
 
-  const allowed = (permission: string) => can(user, permission);
+  const allowed = (permission: string) => canSelf(user, permission);
 
   return (
     <AppShell

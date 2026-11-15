@@ -83,9 +83,11 @@ export const NAV_MENU: readonly NavMenu[] = [
     label: "Schedule",
     href: "/app/schedule",
     permission: "schedule.view",
-    matches: ["/app/schedule", "/app/requests"],
+    matches: ["/app/schedule", "/app/requests", "/app/my-schedule", "/app/availability"],
     children: [
       { label: "Schedule Editor", href: "/app/schedule", permission: "schedule.view" },
+      { label: "My Schedule", href: "/app/my-schedule", permission: "self.schedule" },
+      { label: "On-Call Availability", href: "/app/availability", permission: "schedule.view" },
       { label: "Shift Swaps", href: "/app/requests", permission: "requests.view" },
       { label: "Open Shifts", href: "/app/requests?view=offers", permission: "requests.view" },
       { label: "Raise a Swap", href: "/app/requests/swap/new", permission: "requests.manage" },
@@ -96,8 +98,12 @@ export const NAV_MENU: readonly NavMenu[] = [
     label: "Timesheets",
     href: "/app/timesheets",
     permission: "timesheets.view",
-    matches: ["/app/timesheets"],
-    children: [{ label: "Attendance Log", href: "/app/timesheets", permission: "timesheets.view" }],
+    matches: ["/app/timesheets", "/app/time-clock", "/app/regularisation"],
+    children: [
+      { label: "Attendance Log", href: "/app/timesheets", permission: "timesheets.view" },
+      { label: "Time Clock", href: "/app/time-clock", permission: "self.clock" },
+      { label: "Regularisation", href: "/app/regularisation", permission: "self.regularise" },
+    ],
   },
   {
     label: "Leave",
