@@ -2148,9 +2148,17 @@ export type Database = {
         Args: never
         Returns: undefined
       }
+      calculate_wage_period: {
+        Args: { p_branch_id: string; p_month: string; p_lock?: boolean }
+        Returns: number
+      }
       copy_week: {
         Args: { p_source_monday: string; p_target_monday: string }
         Returns: number
+      }
+      refresh_fee_totals: {
+        Args: { p_wage_period_id: string }
+        Returns: undefined
       }
       generate_shifts: {
         Args: { p_from: string; p_to: string }

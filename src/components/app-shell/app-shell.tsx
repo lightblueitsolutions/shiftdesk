@@ -52,7 +52,7 @@ export function AppShell({ modules, settings, children, ...bar }: AppShellProps)
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-30">
+      <header className="sticky top-0 z-30" data-print="hide">
         <TopBar {...bar} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
         <TopNav modules={modules} settings={settings} />
       </header>
@@ -92,7 +92,7 @@ export function AppShell({ modules, settings, children, ...bar }: AppShellProps)
       </div>
 
       <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
-      <footer className="border-t px-4 py-4">
+      <footer className="border-t px-4 py-4" data-print="hide">
         <LightBlueFooter />
       </footer>
     </div>

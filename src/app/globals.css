@@ -150,3 +150,17 @@
     font-family: var(--font-heading), var(--font-sans), system-ui, sans-serif;
   }
 }
+
+/* Printing a fee slip: only the slip, on white. The browser's "Save as PDF"
+   is the PDF export, so no PDF library ships to every page. */
+@media print {
+  [data-print="hide"] {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
