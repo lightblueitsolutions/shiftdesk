@@ -2160,6 +2160,18 @@ export type Database = {
         Args: { p_doctor_id: string; p_leave_type: string; p_dates: string[]; p_reason: string }
         Returns: string
       }
+      can_decide_regularisation: {
+        Args: { p_request_id: string }
+        Returns: boolean
+      }
+      decide_regularisation: {
+        Args: { p_request_id: string; p_approve: boolean; p_note?: string }
+        Returns: undefined
+      }
+      withdraw_regularisation: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
       decide_leave: {
         Args: { p_request_id: string; p_approve: boolean; p_note?: string }
         Returns: undefined

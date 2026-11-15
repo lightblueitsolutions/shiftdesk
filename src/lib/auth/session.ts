@@ -9,6 +9,10 @@ export type CurrentUser = {
   username: string;
   fullName: string;
   isEntityAdmin: boolean;
+  /** Spec §4: may approve leave, swaps, offers and regularisations, whatever the role. */
+  isApprover: boolean;
+  /** The doctor record this login belongs to, when the user is a doctor. */
+  doctorId: string | null;
   mustChangePassword: boolean;
   /** Permission codes the user's role holds. Empty for an entity admin, who bypasses them. */
   permissions: ReadonlySet<string>;
@@ -46,7 +50,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, is_entity_admin, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
+      "id, username, full_name, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
     )
     .eq("auth_user_id", user.id)
     .eq("is_active", true)
@@ -66,8 +70,17 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     permissions = new Set((granted ?? []).map((row) => row.permission_code));
   }
 
+  const { data: doctor } = await supabase
+    .from("doctors")
+    .select("id")
+    .eq("user_id", data.id)
+    .eq("is_active", true)
+    .maybeSingle();
+
   return {
     userId: data.id,
+    isApprover: data.is_approver,
+    doctorId: doctor?.id ?? null,
     username: data.username,
     fullName: data.full_name,
     isEntityAdmin: data.is_entity_admin,
@@ -85,4 +98,22 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 /** Whether the user may see something gated by `code`. */
 export function can(user: CurrentUser, code: string): boolean {
   return user.isEntityAdmin || user.permissions.has(code);
+}
+
+/**
+ * Menu entries that belong to a doctor's own login as much as to staff. They
+ * are not permissions in the catalogue: each one resolves to "is a doctor, or
+ * holds the staff permission that covers the same screen".
+ */
+export function canSelf(user: CurrentUser, code: string): boolean {
+  switch (code) {
+    case "self.schedule":
+      return user.doctorId !== null || can(user, "schedule.view");
+    case "self.clock":
+      return user.doctorId !== null || can(user, "timesheets.manage");
+    case "self.regularise":
+      return user.doctorId !== null || user.isApprover || can(user, "timesheets.view");
+    default:
+      return can(user, code);
+  }
 }
