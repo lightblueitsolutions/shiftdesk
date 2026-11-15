@@ -16,6 +16,8 @@ export type CurrentUser = {
     id: string;
     name: string;
     orgId: number;
+    /** IANA zone, e.g. "Asia/Kolkata". Every calendar date is read in it. */
+    timezone: string;
   };
 };
 
@@ -44,7 +46,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, is_entity_admin, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id)",
+      "id, username, full_name, is_entity_admin, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
     )
     .eq("auth_user_id", user.id)
     .eq("is_active", true)
@@ -75,6 +77,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       id: data.entity_id,
       name: data.entities.trade_name ?? data.entities.legal_name,
       orgId: data.entities.org_id,
+      timezone: data.entities.timezone || "Asia/Kolkata",
     },
   };
 }
