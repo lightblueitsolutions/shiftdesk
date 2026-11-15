@@ -3,6 +3,8 @@
 import { Building2, ChevronDown, KeyRound, LogOut, Menu } from "lucide-react";
 import Link from "next/link";
 
+import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,7 +37,7 @@ export function TopBar({
   onOpenNav,
 }: TopBarProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
+    <div className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4 lg:px-6">
       <button
         type="button"
         onClick={onOpenNav}
@@ -47,7 +49,13 @@ export function TopBar({
         <Menu className="size-5" />
       </button>
 
-      <span className="flex min-w-0 items-center gap-2 rounded-md bg-secondary px-2.5 py-1.5 text-sm font-medium text-secondary-foreground">
+      <Link href="/app" aria-label="ShiftDesk home" className="shrink-0">
+        <ShiftDeskWordmark />
+      </Link>
+
+      <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
+
+      <span className="hidden min-w-0 items-center gap-2 rounded-md bg-secondary px-2.5 py-1.5 text-sm font-medium text-secondary-foreground sm:flex">
         <Building2 className="size-4 shrink-0" />
         <span className="truncate">{branchLabel}</span>
       </span>
@@ -92,6 +100,6 @@ export function TopBar({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </header>
+    </div>
   );
 }

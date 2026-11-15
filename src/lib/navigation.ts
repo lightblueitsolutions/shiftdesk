@@ -1,5 +1,5 @@
 /**
- * The application's thirteen modules, in sidebar order.
+ * The application's thirteen modules, in menu order.
  *
  * These mirror the `module` values in the `permissions` catalogue rather than
  * being a second list to keep in step with it: a module exists because there
@@ -30,7 +30,7 @@ export const NAV_MODULES: readonly NavModule[] = [
   { label: "Activity Log", href: "/app/activity", segment: "activity", permission: "activity_log.view", icon: "ScrollText" },
 ] as const;
 
-/** Pinned to the bottom of the sidebar, away from the day-to-day modules. */
+/** Kept apart from the day-to-day modules; always last in the menu. */
 export const SETTINGS_MODULE: NavModule = {
   label: "Settings",
   href: "/app/settings",
@@ -43,3 +43,20 @@ export const ALL_MODULES: readonly NavModule[] = [
   ...NAV_MODULES,
   SETTINGS_MODULE,
 ];
+
+
+/**
+ * Modules shown as tabs in the top bar. Everything else, Settings included,
+ * goes under "More": these are the screens used every day, the rest are
+ * set up once and visited rarely.
+ */
+export const PRIMARY_SEGMENTS: ReadonlySet<string> = new Set([
+  "",
+  "schedule",
+  "doctors",
+  "timesheets",
+  "leave",
+  "requests",
+  "wage",
+  "reports",
+]);
