@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Check, ChevronLeft, Undo2, X } from "lucide-react";
+
+import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge, PageHeader } from "@/components/ui/page-header";
+import { Textarea } from "@/components/ui/textarea";
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { approveLeaveAction, rejectLeaveAction, withdrawLeaveAction } from "@/lib/leave/actions";
+import { casualDaysUsed, getLeave, listLeaveDoctors } from "@/lib/leave/data";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Leave request" };
+
+export default async function LeaveDetailPage({ params, searchParams }: PageProps<"/app/leave/[id]">) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "leave.view") && !can(user, "leave.approve")) notFound();
+
+  const [{ id }, { notice }] = await Promise.all([params, searchParams]);
+  const leave = await getLeave(id);
+  if (!leave) notFound();
+
+  const canDecide = can(user, "leave.approve");
+  const months = [...new Set(leave.dates.map((d) => d.slice(0, 7)))];
+  const [doctors, used] = await Promise.all([
+    listLeaveDoctors(),
+    leave.typeCode === "casual"
+      ? Promise.all(months.map(async (m) => [m, await casualDaysUsed(leave.doctorId, m)] as const))
+      : Promise.resolve([] as (readonly [string, number])[]),
+  ]);
+  const quota = doctors.find((d) => d.id === leave.doctorId)?.quota ?? 0;
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+  const monthName = (m: string) =>
+    new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <Link href="/app/leave" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ChevronLeft className="size-4" />
+        Leave Requests
+      </Link>
+      <PageHeader title={leave.doctorName} description={`${leave.typeName} · ${leave.daysCount} day${leave.daysCount === 1 ? "" : "s"}`} />
+
+      {typeof notice === "string" ? (
+        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+          {notice}
+        </p>
+      ) : null}
+
+      <Card>
+        <CardContent className="grid gap-4 pt-6 text-sm sm:grid-cols-2">
+          <div>
+            <div className="text-muted-foreground">Status</div>
+            <div className="mt-1 flex items-center gap-2">
+              <LeaveStatusBadge status={leave.status} />
+              {leave.overQuota ? <Badge tone="danger">Over quota</Badge> : null}
+              {leave.autoApproved ? <Badge>Auto-approved</Badge> : null}
+            </div>
+          </div>
+          <div>
+            <div className="text-muted-foreground">Dates</div>
+            <div className="mt-1 font-medium">{leaveDates(leave.dates)}</div>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="text-muted-foreground">Reason</div>
+            <div className="mt-1">{leave.reason ?? "—"}</div>
+          </div>
+          {used.length ? (
+            <div className="sm:col-span-2">
+              <div className="text-muted-foreground">Casual Leave quota</div>
+              <ul className="mt-1">
+                {used.map(([m, n]) => (
+                  <li key={m}>
+                    {monthName(m)}: {n} of {quota} day{quota === 1 ? "" : "s"} pending or approved
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div>
+            <div className="text-muted-foreground">Filed</div>
+            <div className="mt-1">{fmt(leave.createdAt)}</div>
+          </div>
+          {leave.decidedAt ? (
+            <div>
+              <div className="text-muted-foreground">Decided</div>
+              <div className="mt-1">
+                {fmt(leave.decidedAt)}
+                {leave.approverName ? ` by ${leave.approverName}` : leave.autoApproved ? " automatically" : ""}
+              </div>
+            </div>
+          ) : null}
+          {leave.decisionNote ? (
+            <div className="sm:col-span-2">
+              <div className="text-muted-foreground">Note</div>
+              <div className="mt-1">{leave.decisionNote}</div>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {canDecide && leave.status === "pending" ? (
+        <form className="flex flex-col gap-3">
+          <label htmlFor="note" className="text-sm font-medium">
+            Note to the doctor (optional)
+          </label>
+          <Textarea id="note" name="note" rows={2} maxLength={500} />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button formAction={withdrawLeaveAction.bind(null, leave.id)} variant="ghost" className="sm:mr-auto">
+              <Undo2 />
+              Withdraw
+            </Button>
+            <Button formAction={rejectLeaveAction.bind(null, leave.id)} variant="outline" className="text-destructive hover:text-destructive">
+              <X />
+              Reject
+            </Button>
+            <Button formAction={approveLeaveAction.bind(null, leave.id)}>
+              <Check />
+              Approve
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {canDecide && leave.status === "approved" ? (
+        <form action={withdrawLeaveAction.bind(null, leave.id)} className="flex justify-end">
+          <Button type="submit" variant="outline">
+            <Undo2 />
+            Withdraw approved leave
+          </Button>
+        </form>
+      ) : null}
+    </div>
+  );
+}
