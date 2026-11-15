@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+
+import { Badge, PageHeader } from "@/components/ui/page-header";
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { getUser, listBranchOptions, listRoleOptions } from "@/lib/users/data";
+
+import { UserForm } from "../user-form";
+import { ResetPassword } from "./reset-password";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Edit user" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function EditUserPage({ params }: PageProps<"/app/users/[id]">) {
+  const actor = await getCurrentUser();
+  if (!actor) redirect("/sign-in");
+  if (!can(actor, "users.view")) notFound();
+
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+
+  const user = await getUser(id);
+  if (!user) notFound();
+
+  const isSelf = user.id === actor.userId;
+  // Mirrors the database guard: only an entity admin may edit an entity admin.
+  const canEdit = can(actor, "users.manage") && (!user.isEntityAdmin || actor.isEntityAdmin);
+  const [roles, branches] = canEdit
+    ? await Promise.all([listRoleOptions(), listBranchOptions()])
+    : [[], []];
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PageHeader
+        title={user.fullName}
+        description={canEdit ? undefined : "You can view this user but not edit them."}
+        backTo="/app/users"
+        backLabel="Users"
+      />
+      {canEdit ? (
+        <>
+          <UserForm user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} isSelf={isSelf} />
+          {isSelf ? null : <ResetPassword userId={user.id} />}
+        </>
+      ) : (
+        <dl className="grid gap-4 rounded-lg border p-6 text-sm sm:grid-cols-2">
+          <div><dt className="text-muted-foreground">Username</dt><dd className="font-mono">@{user.username}</dd></div>
+          <div><dt className="text-muted-foreground">Phone</dt><dd>{user.phone ?? "—"}</dd></div>
+          <div className="flex gap-1.5 sm:col-span-2">
+            {user.isEntityAdmin ? <Badge tone="positive">Entity admin</Badge> : null}
+            {user.isApprover ? <Badge>Approver</Badge> : null}
+            {user.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+          </div>
+        </dl>
+      )}
+    </div>
+  );
+}
