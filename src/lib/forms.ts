@@ -26,11 +26,23 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   return out;
 }
 
-/** Every string field of a submission, for echoing back on failure. */
+/**
+ * Every string field of a submission, for echoing back on failure.
+ *
+ * A field submitted more than once — a group of checkboxes — is joined with
+ * commas; read it back with `echoedList`.
+ */
 export function formValues(formData: FormData): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of formData.entries()) {
-    if (typeof value === "string" && !key.startsWith("$")) out[key] = value;
+    if (typeof value !== "string" || key.startsWith("$")) continue;
+    out[key] = key in out ? `${out[key]},${value}` : value;
   }
   return out;
+}
+
+/** The values of a repeated field from an echoed submission. */
+export function echoedList(values: Record<string, string> | undefined, key: string): string[] {
+  const raw = values?.[key];
+  return raw ? raw.split(",") : [];
 }

@@ -1,0 +1,204 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+
+export type UserListRow = {
+  id: string;
+  username: string;
+  fullName: string;
+  phone: string | null;
+  roleName: string | null;
+  isEntityAdmin: boolean;
+  isApprover: boolean;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  branchNames: string[];
+};
+
+export type UserDetail = {
+  id: string;
+  username: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  roleId: string | null;
+  isEntityAdmin: boolean;
+  isApprover: boolean;
+  isActive: boolean;
+  branchIds: string[];
+};
+
+export type RoleOption = { id: string; name: string };
+export type BranchOption = { id: string; name: string; isActive: boolean };
+
+/**
+ * As with branches, no entity filter is written here: RLS scopes `users`,
+ * `roles` and `user_branches` to the caller's entity.
+ */
+export async function listUsers(): Promise<UserListRow[]> {
+  const supabase = await createClient();
+
+  const [{ data: users, error }, { data: roles }, { data: links }, { data: branches }] =
+    await Promise.all([
+      supabase
+        .from("users")
+        .select("id, username, full_name, phone, role_id, is_entity_admin, is_approver, is_active, must_change_password")
+        .order("is_active", { ascending: false })
+        .order("full_name"),
+      supabase.from("roles").select("id, name"),
+      supabase.from("user_branches").select("user_id, branch_id"),
+      supabase.from("branches").select("id, short_name"),
+    ]);
+
+  if (error) throw new Error(`Could not load users: ${error.message}`);
+
+  const roleName = new Map((roles ?? []).map((r) => [r.id, r.name]));
+  const branchName = new Map((branches ?? []).map((b) => [b.id, b.short_name]));
+  const branchesOf = new Map<string, string[]>();
+  for (const link of links ?? []) {
+    const name = branchName.get(link.branch_id);
+    if (!name) continue;
+    branchesOf.set(link.user_id, [...(branchesOf.get(link.user_id) ?? []), name]);
+  }
+
+  return (users ?? []).map((u) => ({
+    id: u.id,
+    username: u.username,
+    fullName: u.full_name,
+    phone: u.phone,
+    roleName: u.role_id ? (roleName.get(u.role_id) ?? null) : null,
+    isEntityAdmin: u.is_entity_admin,
+    isApprover: u.is_approver,
+    isActive: u.is_active,
+    mustChangePassword: u.must_change_password,
+    branchNames: (branchesOf.get(u.id) ?? []).sort(),
+  }));
+}
+
+export async function getUser(id: string): Promise<UserDetail | null> {
+  const supabase = await createClient();
+
+  const [{ data: user }, { data: links }] = await Promise.all([
+    supabase
+      .from("users")
+      .select("id, username, email, full_name, phone, role_id, is_entity_admin, is_approver, is_active")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase.from("user_branches").select("branch_id").eq("user_id", id),
+  ]);
+
+  if (!user) return null;
+
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    fullName: user.full_name,
+    phone: user.phone,
+    roleId: user.role_id,
+    isEntityAdmin: user.is_entity_admin,
+    isApprover: user.is_approver,
+    isActive: user.is_active,
+    branchIds: (links ?? []).map((l) => l.branch_id),
+  };
+}
+
+export async function listRoleOptions(): Promise<RoleOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("roles").select("id, name").order("name");
+  return data ?? [];
+}
+
+export async function listBranchOptions(): Promise<BranchOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("branches")
+    .select("id, full_name, is_active")
+    .order("full_name");
+  return (data ?? []).map((b) => ({ id: b.id, name: b.full_name, isActive: b.is_active }));
+}
+
+// ---------------------------------------------------------------- roles
+
+export type RoleListRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissionCount: number;
+  userCount: number;
+};
+
+export type RoleDetail = {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissionCodes: string[];
+};
+
+export type PermissionGroup = {
+  module: string;
+  permissions: { code: string; label: string }[];
+};
+
+export async function listRoles(): Promise<RoleListRow[]> {
+  const supabase = await createClient();
+
+  const [{ data: roles, error }, { data: grants }, { data: users }] = await Promise.all([
+    supabase.from("roles").select("id, name, description, is_system").order("name"),
+    supabase.from("role_permissions").select("role_id"),
+    supabase.from("users").select("role_id").eq("is_active", true),
+  ]);
+
+  if (error) throw new Error(`Could not load roles: ${error.message}`);
+
+  const count = (rows: { role_id: string | null }[] | null, id: string) =>
+    (rows ?? []).filter((r) => r.role_id === id).length;
+
+  return (roles ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    isSystem: r.is_system,
+    permissionCount: count(grants, r.id),
+    userCount: count(users, r.id),
+  }));
+}
+
+export async function getRole(id: string): Promise<RoleDetail | null> {
+  const supabase = await createClient();
+
+  const [{ data: role }, { data: grants }] = await Promise.all([
+    supabase.from("roles").select("id, name, description, is_system").eq("id", id).maybeSingle(),
+    supabase.from("role_permissions").select("permission_code").eq("role_id", id),
+  ]);
+
+  if (!role) return null;
+
+  return {
+    id: role.id,
+    name: role.name,
+    description: role.description,
+    isSystem: role.is_system,
+    permissionCodes: (grants ?? []).map((g) => g.permission_code),
+  };
+}
+
+/** The permission catalogue, grouped by module in a stable order. */
+export async function listPermissionGroups(): Promise<PermissionGroup[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("permissions")
+    .select("code, module, label")
+    .order("module")
+    .order("code");
+
+  const groups = new Map<string, PermissionGroup>();
+  for (const p of data ?? []) {
+    const group = groups.get(p.module) ?? { module: p.module, permissions: [] };
+    group.permissions.push({ code: p.code, label: p.label });
+    groups.set(p.module, group);
+  }
+  return [...groups.values()];
+}

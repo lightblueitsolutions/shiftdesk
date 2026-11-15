@@ -18,6 +18,10 @@ export default async function AppLayout({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
+  // Blueprint §6: an administrator-issued password must be replaced before
+  // anything else. Enforced here, in the layout, so no module page can be
+  // reached around it.
+  if (user.mustChangePassword) redirect("/change-password");
 
   // RLS already limits this to the branches the user may see, so the count is
   // theirs rather than the entity's.

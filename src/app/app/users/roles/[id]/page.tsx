@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { getRole, listPermissionGroups } from "@/lib/users/data";
+import { createClient } from "@/lib/supabase/server";
+
+import { RoleForm } from "../role-form";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Edit role" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function EditRolePage({ params }: PageProps<"/app/users/roles/[id]">) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "roles.manage")) notFound();
+
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+
+  const [role, groups] = await Promise.all([getRole(id), listPermissionGroups()]);
+  if (!role) notFound();
+
+  // Mirrors the database guard: you cannot edit the role you hold yourself.
+  let ownRole = false;
+  if (!user.isEntityAdmin) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("users").select("role_id").eq("id", user.userId).maybeSingle();
+    ownRole = data?.role_id === role.id;
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PageHeader
+        title={role.name}
+        description={ownRole ? "This is your own role, so you cannot change its permissions." : undefined}
+        backTo="/app/users/roles"
+        backLabel="Roles"
+      />
+      <RoleForm
+        role={role}
+        groups={groups}
+        grantable={user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions]}
+      />
+    </div>
+  );
+}
