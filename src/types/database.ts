@@ -2156,6 +2156,18 @@ export type Database = {
         Args: { p_source_monday: string; p_target_monday: string }
         Returns: number
       }
+      apply_leave: {
+        Args: { p_doctor_id: string; p_leave_type: string; p_dates: string[]; p_reason: string }
+        Returns: string
+      }
+      decide_leave: {
+        Args: { p_request_id: string; p_approve: boolean; p_note?: string }
+        Returns: undefined
+      }
+      withdraw_leave: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
       refresh_fee_totals: {
         Args: { p_wage_period_id: string }
         Returns: undefined
