@@ -227,7 +227,7 @@ export async function saveDoctorAction(
     if (rateError) return fail(`Saved the doctor, but could not save the rates: ${rateError}`);
   }
 
-  revalidatePath("/app/doctors");
+  revalidatePath("/app/doctors", "layout");
   redirect(`/app/doctors?saved=${encodeURIComponent(v.fullName)}`);
 }
 
