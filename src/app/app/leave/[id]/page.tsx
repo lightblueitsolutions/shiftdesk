@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
 import { approveLeaveAction, rejectLeaveAction, withdrawLeaveAction } from "@/lib/leave/actions";
 import { casualDaysUsed, getLeave, listLeaveDoctors } from "@/lib/leave/data";
+import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
 
@@ -19,13 +20,17 @@ export const metadata: Metadata = { title: "Leave request" };
 export default async function LeaveDetailPage({ params, searchParams }: PageProps<"/app/leave/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "leave.view") && !can(user, "leave.approve")) notFound();
+  if (!canSelf(user, "self.leave")) notFound();
 
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const leave = await getLeave(id);
   if (!leave) notFound();
 
-  const canDecide = can(user, "leave.approve");
+  const supabase = await createClient();
+  const { data: step } = await supabase.rpc("leave_step", { p_request_id: leave.id });
+  const canDecide = step === "first" || step === "final";
+  // withdraw_leave lets the doctor and leave managers withdraw; it re-checks.
+  const canWithdraw = leave.doctorId === user.doctorId || can(user, "leave.approve");
   const months = [...new Set(leave.dates.map((d) => d.slice(0, 7)))];
   const [doctors, used] = await Promise.all([
     listLeaveDoctors(),
@@ -87,6 +92,16 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
             <div className="text-muted-foreground">Filed</div>
             <div className="mt-1">{fmt(leave.createdAt)}</div>
           </div>
+          {leave.firstApprovedAt ? (
+            <div className="sm:col-span-2">
+              <div className="text-muted-foreground">First approval</div>
+              <div className="mt-1">
+                {fmt(leave.firstApprovedAt)}
+                {leave.firstApproverName ? ` by ${leave.firstApproverName}` : ""}
+                {leave.status === "pending" ? " · waiting for the second approver" : ""}
+              </div>
+            </div>
+          ) : null}
           {leave.decidedAt ? (
             <div>
               <div className="text-muted-foreground">Decided</div>
@@ -105,30 +120,46 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
         </CardContent>
       </Card>
 
-      {canDecide && leave.status === "pending" ? (
+      {canDecide ? (
         <form className="flex flex-col gap-3">
           <label htmlFor="note" className="text-sm font-medium">
             Note to the doctor (optional)
           </label>
           <Textarea id="note" name="note" rows={2} maxLength={500} />
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button formAction={withdrawLeaveAction.bind(null, leave.id)} variant="ghost" className="sm:mr-auto">
-              <Undo2 />
-              Withdraw
-            </Button>
+            {canWithdraw ? (
+              <Button formAction={withdrawLeaveAction.bind(null, leave.id)} variant="ghost" className="sm:mr-auto">
+                <Undo2 />
+                Withdraw
+              </Button>
+            ) : null}
             <Button formAction={rejectLeaveAction.bind(null, leave.id)} variant="outline" className="text-destructive hover:text-destructive">
               <X />
               Reject
             </Button>
             <Button formAction={approveLeaveAction.bind(null, leave.id)}>
               <Check />
-              Approve
+              {step === "first" ? "Approve (1 of 2)" : "Approve"}
             </Button>
           </div>
+          {step === "first" ? (
+            <p className="text-sm text-muted-foreground">
+              This branch uses two approvers. Your approval passes the request to the second approver.
+            </p>
+          ) : null}
         </form>
       ) : null}
 
-      {canDecide && leave.status === "approved" ? (
+      {!canDecide && canWithdraw && leave.status === "pending" ? (
+        <form action={withdrawLeaveAction.bind(null, leave.id)} className="flex justify-end">
+          <Button type="submit" variant="outline">
+            <Undo2 />
+            Withdraw
+          </Button>
+        </form>
+      ) : null}
+
+      {canWithdraw && leave.status === "approved" ? (
         <form action={withdrawLeaveAction.bind(null, leave.id)} className="flex justify-end">
           <Button type="submit" variant="outline">
             <Undo2 />
