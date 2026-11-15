@@ -100,7 +100,9 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
         </div>
       </article>
 
-      {editable ? <Adjustments key={JSON.stringify(slip)} slip={slip} /> : null}
+      {/* Keyed on the slip only: the save itself changes the figures, and a
+          data key would remount the form and swallow its confirmation. */}
+      {editable ? <Adjustments key={slip.id} slip={slip} /> : null}
     </div>
   );
 }
