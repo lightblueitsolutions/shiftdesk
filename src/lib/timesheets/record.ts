@@ -2,6 +2,7 @@ import "server-only";
 
 import type { CurrentUser } from "@/lib/auth/session";
 import { addDays, zonedInstant } from "@/lib/dates";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { computeAttendance } from "./engine";
@@ -12,6 +13,12 @@ import { computeAttendance } from "./engine";
  * The waiver decision is made here, against the doctor's monthly quota: a
  * record that already used a waiver keeps it, so editing a time never spends
  * a second one.
+ *
+ * A doctor's own check-in (mode "self") is written with the service role:
+ * doctors have no direct write access to attendance, because the minutes on
+ * the row are computed here and a browser could otherwise send its own. The
+ * caller must already have checked that the shift is the doctor's own; every
+ * query below is still pinned to the caller's entity.
  */
 export async function record(
   user: CurrentUser,
@@ -28,11 +35,12 @@ export async function record(
     outPosition?: { latitude: number; longitude: number; accuracy: number | null } | null;
   },
 ): Promise<string | null> {
-  const supabase = await createClient();
+  const supabase = times.mode === "self" ? createAdminClient() : await createClient();
   const { data: shift } = await supabase
     .from("shifts")
     .select("id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, doctors(late_waiver_quota, full_name)")
     .eq("id", shiftId)
+    .eq("entity_id", user.entity.id)
     .maybeSingle();
   if (!shift || shift.day_type !== "working" || !shift.start_time || !shift.end_time || !shift.branch_id) {
     return "That shift no longer exists.";
@@ -47,11 +55,17 @@ export async function record(
   const nextMonth = new Date(`${monthStart}T00:00:00Z`);
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
   const [{ data: existing }, { count: waivedElsewhere }] = await Promise.all([
-    supabase.from("attendance_records").select("id, late_treatment").eq("shift_id", shiftId).maybeSingle(),
+    supabase
+      .from("attendance_records")
+      .select("id, late_treatment")
+      .eq("shift_id", shiftId)
+      .eq("entity_id", user.entity.id)
+      .maybeSingle(),
     supabase
       .from("attendance_records")
       .select("id", { count: "exact", head: true })
       .eq("doctor_id", shift.doctor_id)
+      .eq("entity_id", user.entity.id)
       .eq("late_treatment", "waived")
       .neq("shift_id", shiftId)
       .gte("work_date", monthStart)
