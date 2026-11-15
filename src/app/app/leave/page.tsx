@@ -7,7 +7,7 @@ import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { listLeave, type LeaveStatus } from "@/lib/leave/data";
 import { cn } from "@/lib/utils";
 
@@ -26,12 +26,12 @@ const TABS: { value: LeaveStatus | "all"; label: string }[] = [
 export default async function LeavePage({ searchParams }: PageProps<"/app/leave">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "leave.view") && !can(user, "leave.approve")) notFound();
+  if (!canSelf(user, "self.leave")) notFound();
 
   const params = await searchParams;
   const status = TABS.some((t) => t.value === params.status) ? (params.status as LeaveStatus | "all") : "pending";
   const rows = await listLeave(status === "all" ? null : status, null);
-  const canFile = can(user, "leave.approve");
+  const canFile = canSelf(user, "self.leave.apply");
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
