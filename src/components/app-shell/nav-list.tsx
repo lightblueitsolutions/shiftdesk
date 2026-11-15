@@ -1,128 +1,109 @@
 "use client";
 
-import * as Icons from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { PRIMARY_SEGMENTS, type NavModule } from "@/lib/navigation";
+import type { NavLink, NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-function NavIcon({ name, className }: { name: string; className?: string }) {
-  const Icon = (Icons as unknown as Record<string, Icons.LucideIcon>)[name];
-  return Icon ? <Icon className={cn("size-4 shrink-0", className)} /> : null;
+/** The dashboard is "/app", which every path starts with, so it only matches exactly. */
+export function isMenuActive(menu: NavMenu, pathname: string) {
+  if (menu.href === "/app" && menu.matches.length === 0) return pathname === "/app";
+  return menu.matches.some((m) => pathname === m || pathname.startsWith(`${m}/`));
+}
+
+function isLinkActive(link: NavLink, pathname: string) {
+  return !link.href.includes("?") && link.href === pathname;
 }
 
 /**
- * "/app" would otherwise prefix-match every module, so the dashboard is only
- * current on an exact match.
+ * The panel under a heading. It opens on hover, as in the approved mockup,
+ * and also on keyboard focus so the menu works without a mouse. `top-full`
+ * with no gap keeps the pointer inside the item while it travels down.
  */
-function useIsActive() {
-  const pathname = usePathname();
-  return (item: NavModule) =>
-    item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
-}
-
-/**
- * The desktop menu: a row of tabs for the everyday modules and a "More" menu
- * for the ones set up once and visited rarely. Only the modules the user's
- * role can reach are passed in, so both halves shrink with the role.
- */
-export function TopNav({
-  modules,
-  settings,
+export function HoverPanel({
+  children,
+  align = "left",
+  className,
 }: {
-  modules: NavModule[];
-  settings: NavModule | null;
+  children: React.ReactNode;
+  align?: "left" | "right";
+  className?: string;
 }) {
-  const isActive = useIsActive();
-  const primary = modules.filter((m) => PRIMARY_SEGMENTS.has(m.segment));
-  const secondary = modules.filter((m) => !PRIMARY_SEGMENTS.has(m.segment));
-  const moreActive = [...secondary, ...(settings ? [settings] : [])].some(isActive);
-
   return (
-    <nav aria-label="Main navigation" className="hidden border-b bg-card lg:block">
-      <div className="mx-auto flex max-w-screen-2xl items-center gap-1 px-4 lg:px-6">
-        {primary.map((item) => (
-          <TabLink key={item.href} item={item} active={isActive(item)} />
-        ))}
-
-        {secondary.length > 0 || settings ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={cn(
-                "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                moreActive
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              More
-              <Icons.ChevronDown className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-56">
-              {secondary.map((item) => (
-                <DropdownMenuItem key={item.href} asChild>
-                  <Link href={item.href} aria-current={isActive(item) ? "page" : undefined}>
-                    <NavIcon name={item.icon} />
-                    {item.label}
-                  </Link>
-                </DropdownMenuItem>
-              ))}
-              {settings ? (
-                <>
-                  {secondary.length > 0 ? <DropdownMenuSeparator /> : null}
-                  <DropdownMenuItem asChild>
-                    <Link href={settings.href} aria-current={isActive(settings) ? "page" : undefined}>
-                      <NavIcon name={settings.icon} />
-                      {settings.label}
-                    </Link>
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-      </div>
-    </nav>
+    <div
+      className={cn(
+        "invisible absolute top-full z-60 min-w-[210px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[0_14px_32px_rgba(20,30,50,0.10)] transition-[opacity,transform,visibility] duration-150",
+        "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
+        "group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
+        align === "right" ? "right-0" : "left-0",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
-function TabLink({ item, active }: { item: NavModule; active: boolean }) {
+export function PanelLink({ link, pathname }: { link: NavLink; pathname: string }) {
+  const active = isLinkActive(link, pathname);
   return (
     <Link
-      href={item.href}
+      href={link.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-3 text-sm font-medium transition-colors xl:px-3",
-        active
-          ? "border-primary text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
+        "block whitespace-nowrap rounded-[7px] px-3 py-[9px] text-[13.5px] text-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted focus-visible:text-primary",
+        active && "font-semibold text-primary",
       )}
     >
-      {/* Icons only from xl up: at 1024px the eight labels need the room. */}
-      <NavIcon name={item.icon} className={cn("hidden xl:block", active && "text-primary")} />
-      {item.label}
+      {link.label}
     </Link>
   );
 }
 
-/** The full list, for the drawer on screens too narrow for the tab row. */
-export function DrawerNav({
-  modules,
-  settings,
-}: {
-  modules: NavModule[];
-  settings: NavModule | null;
-}) {
-  const isActive = useIsActive();
+/** The desktop menu: headings in the top bar, each dropping its screens on hover. */
+export function TopNav({ menu }: { menu: NavMenu[] }) {
+  const pathname = usePathname();
+
+  return (
+    <nav aria-label="Main navigation" className="hidden h-full items-stretch lg:flex">
+      {menu.map((item) => {
+        const active = isMenuActive(item, pathname);
+        const hasPanel = (item.children?.length ?? 0) > 0;
+        return (
+          <div key={item.label} className="group relative flex">
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              aria-haspopup={hasPanel ? "true" : undefined}
+              className={cn(
+                "flex h-[63px] items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium outline-none transition-colors xl:px-3",
+                "group-hover:text-primary focus-visible:text-primary",
+                active ? "border-accent font-semibold text-primary" : "border-transparent text-muted-foreground",
+              )}
+            >
+              {item.label}
+              {hasPanel ? <ChevronDown className="size-2.5 stroke-3 opacity-70" /> : null}
+            </Link>
+            {hasPanel ? (
+              <HoverPanel>
+                {item.children!.map((link) => (
+                  <PanelLink key={link.href} link={link} pathname={pathname} />
+                ))}
+              </HoverPanel>
+            ) : null}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The full menu, for the drawer on screens too narrow for the top bar. */
+export function DrawerNav({ menu, admin }: { menu: NavMenu[]; admin: NavMenu | null }) {
+  const pathname = usePathname();
 
   return (
     <nav
@@ -133,24 +114,39 @@ export function DrawerNav({
         <ShiftDeskWordmark />
       </Link>
 
-      <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
-        {[...modules, ...(settings ? [settings] : [])].map((item) => {
-          const active = isActive(item);
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto">
+        {[...menu, ...(admin ? [admin] : [])].map((item) => {
+          const active = isMenuActive(item, pathname);
+          const links = item.children ?? [];
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground",
-              )}
-            >
-              <NavIcon name={item.icon} />
-              <span className="truncate">{item.label}</span>
-            </Link>
+            <div key={item.label} className="flex flex-col gap-0.5">
+              <Link
+                href={item.href}
+                aria-current={active && links.length === 0 ? "page" : undefined}
+                className={cn(
+                  "rounded-md px-3 py-2 text-sm font-semibold transition-colors hover:bg-muted",
+                  active ? "text-primary" : "text-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+              {links.map((link) => {
+                const current = isLinkActive(link, pathname);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "rounded-md py-1.5 pl-6 pr-3 text-sm transition-colors hover:bg-muted hover:text-primary",
+                      current ? "font-medium text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </div>

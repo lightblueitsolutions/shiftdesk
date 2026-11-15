@@ -4,15 +4,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import { LightBlueFooter } from "@/components/brand/light-blue-footer";
-import type { NavModule } from "@/lib/navigation";
+import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-import { DrawerNav, TopNav } from "./nav-list";
+import { DrawerNav } from "./nav-list";
 import { TopBar } from "./top-bar";
 
 type AppShellProps = {
-  modules: NavModule[];
-  settings: NavModule | null;
+  menu: NavMenu[];
+  admin: NavMenu | null;
   fullName: string;
   username: string;
   entityName: string;
@@ -22,12 +22,12 @@ type AppShellProps = {
 };
 
 /**
- * Top-bar layout: brand, branch and account on the first row, the module tabs
- * on the second. There is no sidebar — the product owner chose a top bar.
- * Below the lg breakpoint the tabs give way to a drawer opened from the menu
- * button.
+ * Top-bar layout: one row holding brand, branch, the module menu with its
+ * hover drop-downs, settings and account. There is no sidebar — the product
+ * owner chose a top bar. Below the lg breakpoint the menu gives way to a
+ * drawer opened from the menu button.
  */
-export function AppShell({ modules, settings, children, ...bar }: AppShellProps) {
+export function AppShell({ menu, admin, children, ...bar }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const navId = useId();
   const pathname = usePathname();
@@ -39,6 +39,13 @@ export function AppShell({ modules, settings, children, ...bar }: AppShellProps)
     setLastPath(pathname);
     setNavOpen(false);
   }
+
+  // A drop-down opened by focus stays open while its link keeps focus, so a
+  // finished navigation lets go of it.
+  useEffect(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el.closest("header")) el.blur();
+  }, [pathname]);
 
   // Escape closes the drawer, which is what anyone who has used one expects.
   useEffect(() => {
@@ -53,8 +60,7 @@ export function AppShell({ modules, settings, children, ...bar }: AppShellProps)
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30" data-print="hide">
-        <TopBar {...bar} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
-        <TopNav modules={modules} settings={settings} />
+        <TopBar {...bar} menu={menu} admin={admin} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
       </header>
 
       {/*
@@ -87,7 +93,7 @@ export function AppShell({ modules, settings, children, ...bar }: AppShellProps)
             navOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <DrawerNav modules={modules} settings={settings} />
+          <DrawerNav menu={menu} admin={admin} />
         </div>
       </div>
 

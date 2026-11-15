@@ -46,17 +46,100 @@ export const ALL_MODULES: readonly NavModule[] = [
 
 
 /**
- * Modules shown as tabs in the top bar. Everything else, Settings included,
- * goes under "More": these are the screens used every day, the rest are
- * set up once and visited rarely.
+ * The top bar's menu, as in the approved mockup: a handful of headings, each
+ * opening on hover to the screens beneath it. A heading with no `children` is
+ * a plain link. Rarely visited admin screens sit under the settings gear.
+ *
+ * Every entry names the permission that decides whether the user sees it; a
+ * heading whose entries are all hidden is hidden with them.
  */
-export const PRIMARY_SEGMENTS: ReadonlySet<string> = new Set([
-  "",
-  "schedule",
-  "doctors",
-  "timesheets",
-  "leave",
-  "requests",
-  "wage",
-  "reports",
-]);
+export type NavLink = { label: string; href: string; permission: string };
+
+export type NavMenu = {
+  label: string;
+  href: string;
+  permission: string;
+  /** Path prefixes that mark this heading as the current one. */
+  matches: string[];
+  children?: NavLink[];
+};
+
+export const NAV_MENU: readonly NavMenu[] = [
+  { label: "Dashboard", href: "/app", permission: "dashboard.view", matches: [] },
+  {
+    label: "Doctors",
+    href: "/app/doctors",
+    permission: "doctors.view",
+    matches: ["/app/doctors", "/app/feedback"],
+    children: [
+      { label: "All Doctors", href: "/app/doctors", permission: "doctors.view" },
+      { label: "Permanent Doctors", href: "/app/doctors?category=permanent", permission: "doctors.view" },
+      { label: "On-Call Doctors", href: "/app/doctors?category=on_call", permission: "doctors.view" },
+      { label: "Add Doctor", href: "/app/doctors/new", permission: "doctors.manage" },
+      { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
+    ],
+  },
+  {
+    label: "Schedule",
+    href: "/app/schedule",
+    permission: "schedule.view",
+    matches: ["/app/schedule", "/app/requests"],
+    children: [
+      { label: "Schedule Editor", href: "/app/schedule", permission: "schedule.view" },
+      { label: "Shift Swap & Offer", href: "/app/requests", permission: "requests.view" },
+    ],
+  },
+  {
+    label: "Timesheets",
+    href: "/app/timesheets",
+    permission: "timesheets.view",
+    matches: ["/app/timesheets"],
+    children: [{ label: "Attendance Log", href: "/app/timesheets", permission: "timesheets.view" }],
+  },
+  {
+    label: "Leave",
+    href: "/app/leave",
+    permission: "leave.view",
+    matches: ["/app/leave"],
+    children: [{ label: "Leave Requests", href: "/app/leave", permission: "leave.view" }],
+  },
+  {
+    label: "Wage & Fee",
+    href: "/app/wage",
+    permission: "wage.view",
+    matches: ["/app/wage"],
+    children: [{ label: "Monthly Fee Report", href: "/app/wage", permission: "wage.view" }],
+  },
+  { label: "Reports", href: "/app/reports", permission: "reports.view", matches: ["/app/reports"] },
+];
+
+/** The settings gear's menu: set up once, visited rarely. */
+export const ADMIN_MENU: NavMenu = {
+  label: "Settings",
+  href: "/app/settings",
+  permission: "settings.organisation.manage",
+  matches: ["/app/settings", "/app/branches", "/app/users", "/app/activity"],
+  children: [
+    { label: "Organisation Settings", href: "/app/settings", permission: "settings.organisation.manage" },
+    { label: "Branches", href: "/app/branches", permission: "branches.view" },
+    { label: "Users", href: "/app/users", permission: "users.view" },
+    { label: "Roles & Permissions", href: "/app/users/roles", permission: "roles.manage" },
+    { label: "Activity Log", href: "/app/activity", permission: "activity_log.view" },
+  ],
+};
+
+/**
+ * Narrows a menu to what the user may open. A heading survives if its own
+ * page or any entry under it is allowed; its link falls to the first allowed
+ * entry when the heading's own page is not.
+ */
+export function visibleMenu(menu: NavMenu, allowed: (permission: string) => boolean): NavMenu | null {
+  const children = menu.children?.filter((c) => allowed(c.permission));
+  const own = allowed(menu.permission);
+  if (menu.children ? !children?.length && !own : !own) return null;
+  return {
+    ...menu,
+    href: own ? menu.href : (children?.[0]?.href ?? menu.href),
+    children,
+  };
+}

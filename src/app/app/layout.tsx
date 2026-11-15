@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { NAV_MODULES, SETTINGS_MODULE } from "@/lib/navigation";
+import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -36,10 +36,12 @@ export default async function AppLayout({
   const branchLabel =
     visible.length === 1 ? visible[0].short_name : `${visible.length} branches`;
 
+  const allowed = (permission: string) => can(user, permission);
+
   return (
     <AppShell
-      modules={NAV_MODULES.filter((item) => can(user, item.permission))}
-      settings={can(user, SETTINGS_MODULE.permission) ? SETTINGS_MODULE : null}
+      menu={NAV_MENU.map((m) => visibleMenu(m, allowed)).filter((m): m is NavMenu => m !== null)}
+      admin={visibleMenu(ADMIN_MENU, allowed)}
       fullName={user.fullName}
       username={user.username}
       entityName={user.entity.name}
