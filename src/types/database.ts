@@ -260,6 +260,61 @@ export type Database = {
           },
         ]
       }
+      branch_approval_rules: {
+        Row: {
+          branch_id: string
+          created_at: string
+          entity_id: string
+          first_approver_user_id: string
+          id: string
+          kind: string
+          second_approver_user_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          created_at?: string
+          entity_id: string
+          first_approver_user_id: string
+          id?: string
+          kind: string
+          second_approver_user_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          entity_id?: string
+          first_approver_user_id?: string
+          id?: string
+          kind?: string
+          second_approver_user_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_approval_rules_branch_fkey"
+            columns: ["entity_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "branch_approval_rules_first_fkey"
+            columns: ["entity_id", "first_approver_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "branch_approval_rules_second_fkey"
+            columns: ["entity_id", "second_approver_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           address: string | null
@@ -1070,6 +1125,8 @@ export type Database = {
       }
       leave_requests: {
         Row: {
+          first_approved_at: string | null
+          first_approver_user_id: string | null
           approver_user_id: string | null
           auto_approved: boolean
           created_at: string
@@ -1087,6 +1144,8 @@ export type Database = {
           withdrawn_at: string | null
         }
         Insert: {
+          first_approved_at?: string | null
+          first_approver_user_id?: string | null
           approver_user_id?: string | null
           auto_approved?: boolean
           created_at?: string
@@ -1104,6 +1163,8 @@ export type Database = {
           withdrawn_at?: string | null
         }
         Update: {
+          first_approved_at?: string | null
+          first_approver_user_id?: string | null
           approver_user_id?: string | null
           auto_approved?: boolean
           created_at?: string
@@ -1121,6 +1182,13 @@ export type Database = {
           withdrawn_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "leave_requests_first_approver_fkey"
+            columns: ["entity_id", "first_approver_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
           {
             foreignKeyName: "leave_requests_approver_fkey"
             columns: ["entity_id", "approver_user_id"]
@@ -1319,6 +1387,8 @@ export type Database = {
       }
       regularisation_requests: {
         Row: {
+          first_approved_at: string | null
+          first_approver_user_id: string | null
           approver_user_id: string | null
           attendance_record_id: string | null
           created_at: string
@@ -1335,6 +1405,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          first_approved_at?: string | null
+          first_approver_user_id?: string | null
           approver_user_id?: string | null
           attendance_record_id?: string | null
           created_at?: string
@@ -1351,6 +1423,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          first_approved_at?: string | null
+          first_approver_user_id?: string | null
           approver_user_id?: string | null
           attendance_record_id?: string | null
           created_at?: string
@@ -1367,6 +1441,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "regularisation_requests_first_approver_fkey"
+            columns: ["entity_id", "first_approver_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
           {
             foreignKeyName: "regularisation_requests_approver_fkey"
             columns: ["entity_id", "approver_user_id"]
@@ -2159,6 +2240,27 @@ export type Database = {
       apply_leave: {
         Args: { p_doctor_id: string; p_leave_type: string; p_dates: string[]; p_reason: string }
         Returns: string
+      }
+      my_feedback: {
+        Args: never
+        Returns: {
+          id: string
+          kind: Database["public"]["Enums"]["feedback_kind"]
+          rating: number
+          category: string
+          category_other: string | null
+          comment: string | null
+          branch_name: string
+          created_at: string
+        }[]
+      }
+      leave_step: {
+        Args: { p_request_id: string }
+        Returns: string | null
+      }
+      regularisation_step: {
+        Args: { p_request_id: string }
+        Returns: string | null
       }
       can_decide_regularisation: {
         Args: { p_request_id: string }

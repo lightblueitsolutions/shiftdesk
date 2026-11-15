@@ -29,6 +29,7 @@ export const TABLE_LABEL: Record<string, string> = {
   fee_calculations: "Fee calculation",
   fee_line_items: "Fee line",
   doctor_feedback: "Complaint / review",
+  branch_approval_rules: "Approval rule",
 };
 
 export type ActivityRow = {
