@@ -2144,6 +2144,10 @@ export type Database = {
       }
     }
     Functions: {
+      complete_password_change: {
+        Args: never
+        Returns: undefined
+      }
       resolve_login_email: {
         Args: { lookup_username: string }
         Returns: string
