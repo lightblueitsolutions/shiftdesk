@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getOrgSettings } from "@/lib/settings/data";
+import { timeZones } from "@/lib/settings/zones";
 import { cn } from "@/lib/utils";
 
 import { OrganisationForm, RequestsForm, WageForm } from "./forms";
@@ -70,7 +71,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
       ) : null}
 
       {tab === "organisation" ? (
-        <OrganisationForm key={JSON.stringify(s)} s={s} zones={Intl.supportedValuesOf("timeZone")} />
+        <OrganisationForm key={JSON.stringify(s)} s={s} zones={timeZones(s.timezone)} />
       ) : null}
       {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
       {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
