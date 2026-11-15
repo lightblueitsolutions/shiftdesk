@@ -44,7 +44,9 @@ export async function listUpcomingShifts(today: string, doctorId?: string): Prom
   const supabase = await createClient();
   let q = supabase
     .from("shifts")
-    .select("id, doctor_id, branch_id, shift_date, start_time, end_time, doctors!inner(full_name, category_code), branches(short_name)")
+    .select(
+      "id, doctor_id, branch_id, shift_date, start_time, end_time, doctors!inner(full_name, category_code), branches(short_name), attendance_records(actual_in_at)",
+    )
     .eq("day_type", "working")
     .eq("doctors.category_code", "permanent")
     .gte("shift_date", today)
@@ -55,7 +57,11 @@ export async function listUpcomingShifts(today: string, doctorId?: string): Prom
   if (doctorId) q = q.eq("doctor_id", doctorId);
   const { data, error } = await q;
   if (error) throw new Error(`Could not load shifts: ${error.message}`);
-  return ((data ?? []) as unknown as RawShift[]).map((s) => shiftRef(s)!);
+  // A shift with a check-in recorded can no longer change hands, so it is not offered.
+  type WithAttendance = RawShift & { attendance_records: { actual_in_at: string | null } | { actual_in_at: string | null }[] | null };
+  const checkedIn = (s: WithAttendance) =>
+    [s.attendance_records].flat().some((a) => a && a.actual_in_at);
+  return ((data ?? []) as unknown as WithAttendance[]).filter((s) => !checkedIn(s)).map((s) => shiftRef(s)!);
 }
 
 export async function getShiftRef(id: string): Promise<ShiftRef | null> {
