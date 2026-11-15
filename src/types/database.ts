@@ -2148,6 +2148,14 @@ export type Database = {
         Args: never
         Returns: undefined
       }
+      copy_week: {
+        Args: { p_source_monday: string; p_target_monday: string }
+        Returns: number
+      }
+      generate_shifts: {
+        Args: { p_from: string; p_to: string }
+        Returns: number
+      }
       resolve_login_email: {
         Args: { lookup_username: string }
         Returns: string

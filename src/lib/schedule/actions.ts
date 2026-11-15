@@ -1,0 +1,338 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
+import { addDays, isIsoDate, mondayOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
+import { formValues, type FormState } from "@/lib/forms";
+import { createClient } from "@/lib/supabase/server";
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+async function requireUser(permission: string): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, permission)) redirect("/app/schedule?notice=" + encodeURIComponent("You do not have permission to do that."));
+  return user;
+}
+
+/** Only ever return to a schedule URL, never wherever a crafted form points. */
+function backTo(formData: FormData, notice?: string): string {
+  const raw = String(formData.get("returnTo") ?? "");
+  const base = raw.startsWith("/app/schedule") && !raw.startsWith("//") ? raw : "/app/schedule";
+  if (!notice) return base;
+  const url = new URL(base, "http://x");
+  url.searchParams.set("notice", notice);
+  return url.pathname + url.search;
+}
+
+function explainDbError(error: { code?: string; message: string }): string {
+  if (error.code === "23P01") {
+    return "This overlaps another shift of the same doctor, possibly at another branch.";
+  }
+  if (error.code === "22023") return error.message;
+  return error.message;
+}
+
+/* ------------------------------------------------------------------ */
+/* Weekly template                                                     */
+/* ------------------------------------------------------------------ */
+
+export async function saveTemplateAction(
+  doctorId: string,
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser("schedule.manage");
+  const supabase = await createClient();
+
+  const { data: doctor } = await supabase
+    .from("doctors")
+    .select("id, full_name, home_branch_id, doctor_branches(branch_id)")
+    .eq("id", doctorId)
+    .maybeSingle();
+  if (!doctor) return { ok: false, error: "That doctor no longer exists." };
+  const allowed = new Set((doctor.doctor_branches ?? []).map((b) => b.branch_id));
+
+  const { data: branchRules } = await supabase
+    .from("branches")
+    .select("id, short_name, max_hours_per_day, min_weekly_off_days")
+    .in("id", [...allowed]);
+  const rules = new Map((branchRules ?? []).map((b) => [b.id, b]));
+
+  const fields: Record<string, string> = {};
+  const days = WEEKDAYS.map((_, dow) => {
+    const off = formData.get(`d${dow}_off`) === "on";
+    const branchId = String(formData.get(`d${dow}_branch`) ?? "");
+    const start = String(formData.get(`d${dow}_start`) ?? "");
+    const end = String(formData.get(`d${dow}_end`) ?? "");
+    if (off) return { day_of_week: dow, is_weekly_off: true, branch_id: null, start_time: null, end_time: null };
+
+    if (!allowed.has(branchId)) fields[`d${dow}_branch`] = "Choose one of the doctor's branches.";
+    if (!TIME.test(start)) fields[`d${dow}_start`] = "Enter a start time.";
+    if (!TIME.test(end)) fields[`d${dow}_end`] = "Enter an end time.";
+    else if (start === end) fields[`d${dow}_end`] = "End must differ from start.";
+    const rule = rules.get(branchId);
+    if (rule?.max_hours_per_day && TIME.test(start) && TIME.test(end) && shiftMinutes(start, end) > rule.max_hours_per_day * 60) {
+      fields[`d${dow}_end`] = `${rule.short_name} allows at most ${rule.max_hours_per_day} hours a day.`;
+    }
+    return { day_of_week: dow, is_weekly_off: false, branch_id: branchId, start_time: start, end_time: end };
+  });
+
+  const offs = days.filter((d) => d.is_weekly_off).length;
+  const home = doctor.home_branch_id ? rules.get(doctor.home_branch_id) : undefined;
+  if (home && offs < home.min_weekly_off_days) {
+    return {
+      ok: false,
+      error: `${home.short_name} requires at least ${home.min_weekly_off_days} weekly off day${home.min_weekly_off_days === 1 ? "" : "s"}.`,
+      fields,
+      values: formValues(formData),
+    };
+  }
+  if (Object.keys(fields).length) {
+    return { ok: false, error: "Check the highlighted days.", fields, values: formValues(formData) };
+  }
+
+  const { data: template, error } = await supabase
+    .from("shift_templates")
+    .upsert(
+      { entity_id: user.entity.id, doctor_id: doctorId, is_active: formData.get("isActive") === "on" },
+      { onConflict: "doctor_id" },
+    )
+    .select("id")
+    .single();
+  if (error || !template) {
+    return { ok: false, error: `Could not save the template: ${error?.message ?? "unknown error"}`, values: formValues(formData) };
+  }
+
+  const { error: dayError } = await supabase
+    .from("shift_template_days")
+    .upsert(
+      days.map((d) => ({ ...d, entity_id: user.entity.id, template_id: template.id })),
+      { onConflict: "template_id,day_of_week" },
+    );
+  if (dayError) {
+    return { ok: false, error: `Could not save the days: ${dayError.message}`, values: formValues(formData) };
+  }
+
+  revalidatePath("/app/schedule", "layout");
+  redirect(backTo(formData, `Saved the weekly template for ${doctor.full_name}. Generate the roster to apply it.`));
+}
+
+/* ------------------------------------------------------------------ */
+/* Week-level actions                                                  */
+/* ------------------------------------------------------------------ */
+
+function weekFrom(formData: FormData): string {
+  const raw = String(formData.get("week") ?? "");
+  if (!isIsoDate(raw)) throw new Error("Missing week");
+  return mondayOf(raw);
+}
+
+export async function generateAction(formData: FormData) {
+  await requireUser("schedule.manage");
+  const monday = weekFrom(formData);
+  let from = monday;
+  let to = addDays(monday, 6);
+  if (formData.get("scope") === "month") {
+    // The month the week mostly falls in: the one holding its Thursday.
+    const thursday = addDays(monday, 3);
+    from = `${thursday.slice(0, 7)}-01`;
+    const next = new Date(`${from}T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    to = addDays(next.toISOString().slice(0, 10), -1);
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("generate_shifts", { p_from: from, p_to: to });
+  revalidatePath("/app/schedule", "layout");
+  redirect(
+    backTo(
+      formData,
+      error
+        ? `Could not generate: ${explainDbError(error)}`
+        : data
+          ? `Added ${data} draft shift${data === 1 ? "" : "s"} from the weekly templates. Review, then publish.`
+          : "Nothing to add: every day already has a shift, or no doctor has a weekly template yet.",
+    ),
+  );
+}
+
+export async function copyPreviousWeekAction(formData: FormData) {
+  await requireUser("schedule.manage");
+  const monday = weekFrom(formData);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("copy_week", {
+    p_source_monday: addDays(monday, -7),
+    p_target_monday: monday,
+  });
+  revalidatePath("/app/schedule", "layout");
+  redirect(
+    backTo(
+      formData,
+      error
+        ? `Could not copy: ${explainDbError(error)}`
+        : data
+          ? `Copied ${data} shift${data === 1 ? "" : "s"} from last week as drafts.`
+          : "Nothing to copy: last week is empty, or these days already have shifts.",
+    ),
+  );
+}
+
+export async function publishWeekAction(formData: FormData) {
+  await requireUser("schedule.publish");
+  const monday = weekFrom(formData);
+  const branchId = String(formData.get("branch") ?? "");
+  const supabase = await createClient();
+
+  let query = supabase
+    .from("shifts")
+    .update({ publish_status: "published", published_at: new Date().toISOString() })
+    .eq("publish_status", "draft")
+    .gte("shift_date", monday)
+    .lte("shift_date", addDays(monday, 6));
+  if (branchId) query = query.or(`branch_id.eq.${branchId},branch_id.is.null`);
+  const { data, error } = await query.select("id");
+
+  revalidatePath("/app/schedule", "layout");
+  redirect(
+    backTo(
+      formData,
+      error
+        ? `Could not publish: ${error.message}`
+        : `Published ${data?.length ?? 0} shift${data?.length === 1 ? "" : "s"}.`,
+    ),
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* A single doctor-day                                                 */
+/* ------------------------------------------------------------------ */
+
+type Stamp = { start: number; end: number };
+
+function stamp(date: string, start: string, end: string): Stamp {
+  const s = Date.parse(`${date}T${start}:00Z`);
+  return { start: s, end: s + shiftMinutes(start, end) * 60_000 };
+}
+
+export async function saveShiftAction(
+  shiftId: string | null,
+  doctorId: string,
+  date: string,
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser("schedule.manage");
+  const fail = (error: string, fields?: Record<string, string>): FormState => ({
+    ok: false,
+    error,
+    fields,
+    values: formValues(formData),
+  });
+  if (!isIsoDate(date)) return fail("That date is not valid.");
+
+  const dayType = String(formData.get("dayType") ?? "working");
+  if (!["working", "off_day", "weekly_off"].includes(dayType)) return fail("Choose what this day is.");
+  const working = dayType === "working";
+  const branchId = String(formData.get("branchId") ?? "");
+  const start = String(formData.get("start") ?? "");
+  const end = String(formData.get("end") ?? "");
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+
+  const supabase = await createClient();
+  const { data: doctor } = await supabase
+    .from("doctors")
+    .select("id, is_active, doctor_branches(branch_id)")
+    .eq("id", doctorId)
+    .maybeSingle();
+  if (!doctor) return fail("That doctor no longer exists.");
+  if (!doctor.is_active) return fail("This doctor is inactive and cannot be rostered.");
+
+  if (working) {
+    const fields: Record<string, string> = {};
+    if (!(doctor.doctor_branches ?? []).some((b) => b.branch_id === branchId)) {
+      fields.branchId = "Choose one of the doctor's branches.";
+    }
+    if (!TIME.test(start)) fields.start = "Enter a start time.";
+    if (!TIME.test(end)) fields.end = "Enter an end time.";
+    else if (start === end) fields.end = "End must differ from start.";
+    if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
+
+    const { data: branch } = await supabase
+      .from("branches")
+      .select("short_name, max_hours_per_day, min_rest_minutes, is_active")
+      .eq("id", branchId)
+      .maybeSingle();
+    if (!branch?.is_active) return fail("That branch is inactive.", { branchId: "Choose an active branch." });
+    if (branch.max_hours_per_day && shiftMinutes(start, end) > branch.max_hours_per_day * 60) {
+      return fail(`${branch.short_name} allows at most ${branch.max_hours_per_day} hours a day.`, { end: "Too long." });
+    }
+
+    // Rest between shifts, checked against the doctor's shifts either side.
+    const mine = stamp(date, start, end);
+    const { data: nearby } = await supabase
+      .from("shifts")
+      .select("id, shift_date, start_time, end_time")
+      .eq("doctor_id", doctorId)
+      .eq("day_type", "working")
+      .gte("shift_date", addDays(date, -1))
+      .lte("shift_date", addDays(date, 1));
+    for (const other of nearby ?? []) {
+      if (other.id === shiftId || !other.start_time || !other.end_time) continue;
+      const o = stamp(other.shift_date, other.start_time.slice(0, 5), other.end_time.slice(0, 5));
+      if (o.start < mine.end && mine.start < o.end) {
+        return fail("This overlaps another shift of the same doctor, possibly at another branch.");
+      }
+      const gap = (o.end <= mine.start ? mine.start - o.end : o.start - mine.end) / 60_000;
+      if (branch.min_rest_minutes && gap < branch.min_rest_minutes) {
+        return fail(
+          `${branch.short_name} requires ${branch.min_rest_minutes} minutes of rest between shifts; this leaves ${Math.round(gap)}.`,
+        );
+      }
+    }
+  }
+
+  const row = {
+    branch_id: working ? branchId : null,
+    start_time: working ? start : null,
+    end_time: working ? end : null,
+    day_type: dayType as "working" | "off_day" | "weekly_off",
+    note,
+    // Any edit goes back to draft until the week is published again.
+    publish_status: "draft" as const,
+    published_at: null,
+  };
+
+  let error;
+  if (shiftId) {
+    const { data: existing } = await supabase.from("shifts").select("source").eq("id", shiftId).maybeSingle();
+    if (!existing) return fail("That shift no longer exists.");
+    ({ error } = await supabase
+      .from("shifts")
+      .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
+      .eq("id", shiftId));
+  } else {
+    ({ error } = await supabase.from("shifts").insert({
+      ...row,
+      entity_id: user.entity.id,
+      doctor_id: doctorId,
+      shift_date: date,
+      source: "one_off",
+      created_by_user_id: user.userId,
+    }));
+  }
+  if (error) return fail(`Could not save: ${explainDbError(error)}`);
+
+  revalidatePath("/app/schedule", "layout");
+  redirect(backTo(formData, "Saved as a draft. Publish the week when it is ready."));
+}
+
+export async function deleteShiftAction(shiftId: string, formData: FormData) {
+  await requireUser("schedule.manage");
+  const supabase = await createClient();
+  const { error } = await supabase.from("shifts").delete().eq("id", shiftId);
+  revalidatePath("/app/schedule", "layout");
+  redirect(backTo(formData, error ? `Could not remove: ${error.message}` : "Removed the shift."));
+}
