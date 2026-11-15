@@ -1,1 +1,178 @@
-#shiftdesk
+# ShiftDesk
+
+Multi-tenant duty rostering, attendance, leave and professional-fee calculation
+for clinics and hospitals.
+
+One ShiftDesk deployment serves many independent organisations. A clinic chain
+signs up as an **entity**, and each of its locations is a **branch** under it.
+Doctors, shifts, attendance and payouts all belong to exactly one entity, and
+nothing in the system lets one entity see another's data.
+
+## Stack
+
+| Layer      | Choice                                             |
+| ---------- | -------------------------------------------------- |
+| Framework  | Next.js 16 (App Router), React 19, TypeScript      |
+| Styling    | Tailwind CSS 4, shadcn/ui (new-york), Lucide icons |
+| Database   | Supabase — Postgres 17, Auth, Row Level Security   |
+| Deployment | Vercel                                             |
+
+Fonts: DM Sans for headings, Inter for body, JetBrains Mono for duty IDs,
+shift codes and amounts, which only line up in columns in a monospace face.
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env.local   # then fill it in
+npm run dev
+```
+
+`.env.example` documents every variable and says which ones are server-only.
+`SUPABASE_SERVICE_ROLE_KEY` bypasses Row Level Security, and therefore bypasses
+tenant isolation — it must never be given a `NEXT_PUBLIC_` name or imported
+into a client component. `src/lib/supabase/admin.ts` carries `import
+"server-only"` so that mistake fails the build rather than shipping.
+
+```bash
+npm run build      # production build
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
+```
+
+## How the code is laid out
+
+```
+src/
+  app/                  routes (App Router)
+  lib/
+    auth/sign-in.ts     username → email resolution, server-side only
+    supabase/
+      client.ts         browser client (publishable key)
+      server.ts         server-component / route-handler client
+      admin.ts          service-role client, server-only
+      session.ts        session refresh
+    utils.ts            cn()
+  proxy.ts              runs the session refresh on every matched request
+  types/database.ts     generated — see below
+supabase/migrations/    the schema, in order
+```
+
+## Authentication
+
+ShiftDesk signs in with a **username**, not an email address. Supabase Auth is
+email-native, so the username has to be resolved to the account's email before
+the password is checked.
+
+That resolution happens only on the server, with the service-role key, through
+`public.resolve_login_email`. `EXECUTE` on that function is granted to
+`service_role` alone, so a request carrying the publishable key gets a 403 and
+cannot be used to walk usernames and learn which email sits behind each one.
+
+Both failure paths — unknown username and wrong password — return the same
+message on purpose. Distinguishing them would tell an attacker which usernames
+exist across every clinic on the platform.
+
+## The schema
+
+31 tables, all under `public`. A second schema, `app`, holds the authorisation
+helper functions and is deliberately **not** exposed through the Supabase API,
+so none of those helpers is reachable over HTTP.
+
+### Tenant isolation
+
+Every tenant table carries `entity_id`, and the Row Level Security policy on it
+compares that column against the caller's entity. The five tables without
+`entity_id` are the platform catalogue — `doctor_categories`, `leave_types`,
+`permissions`, `platform_admins` — which are shared reference data, plus
+`entities` itself, whose own primary key *is* the tenant key.
+
+Foreign keys between tenant tables are **composite**, on `(entity_id, id)`
+rather than on `id` alone. A single-column key would let a crafted write point
+a row at another entity's record; a composite key makes that structurally
+impossible, because the referenced row has to share the entity.
+
+Branch-level visibility sits on top of entity isolation: a user sees the
+branches listed in `user_branches`, unless they hold an entity-wide
+administrative role.
+
+Every table has RLS enabled and at least one policy. A table with RLS on and no
+policy denies everything, so the failure mode is closed, not open.
+
+### Rules enforced in the database
+
+Business rules that must never be bypassed live in Postgres, not in
+application code, so a bug in a form or a direct API call cannot break them:
+
+- **No double-booking across branches.** `shifts` carries generated `starts_at`
+  / `ends_at` columns, including the midnight-crossing case, and a GIST
+  exclusion constraint rejects any overlapping working shift for the same
+  doctor — even when the two shifts belong to different branches.
+- **Non-overlapping rate periods.** `doctor_branch_rates` is dated, and an
+  exclusion constraint keeps two rate rows from ever covering the same day, so
+  "which rate applied on this date" always has exactly one answer.
+- **First claim wins.** Partial unique indexes enforce one live offer per
+  shift, one winning claim per offer, and one pending regularisation request
+  per shift.
+- **Locked months stay locked.** Once a wage period is locked, triggers reject
+  edits to the attendance and fee rows inside it.
+- **Audit logs are append-only**, and submitted feedback is immutable.
+
+### Authorisation helpers
+
+The RLS policies call small `SECURITY DEFINER`, `STABLE` functions in `app`
+(`app.current_entity_id()`, `app.has_permission()`, and so on), each pinned
+with `set search_path = ''`.
+
+Policies invoke them wrapped in a sub-select — `(select app.has_permission(…))`
+— so Postgres hoists the call into an InitPlan and evaluates it **once per
+statement** instead of once per row. On a roster query spanning a month of
+shifts that is the difference between one function call and several thousand.
+
+## Migrations
+
+Migrations live in `supabase/migrations/`, named
+`YYYYMMDDHHMMSS_short_description.sql`, and are applied in filename order. The
+filenames match the versions recorded in the Supabase migration ledger exactly,
+so the repository and the database tell the same story.
+
+Each file covers one concern and carries a header comment explaining *why* it
+looks the way it does — the reasoning behind a constraint is the part that is
+expensive to reconstruct later.
+
+| #  | Migration                     | What it adds                                            |
+| -- | ----------------------------- | ------------------------------------------------------- |
+| 1  | `foundation`                  | Extensions, the `app` schema, shared enums and triggers |
+| 2  | `platform_catalogue`          | Permissions, doctor categories, leave types             |
+| 3  | `entities_and_branches`       | The two-level tenancy root                              |
+| 4  | `users_and_rbac`              | Users, roles, role permissions, branch assignment       |
+| 5  | `doctors`                     | Doctors, their branches and their dated rates           |
+| 6  | `auth_helpers`                | The `app.*` authorisation functions                     |
+| 7  | `rls_tenancy`                 | RLS policies across the tenant tables                   |
+| 8  | `scheduling`                  | Shift templates and shifts, with the overlap constraint |
+| 9  | `shift_requests`              | Offers, claims and swaps                                |
+| 10 | `attendance`                  | Attendance records, check-in locations, regularisation  |
+| 11 | `leave`                       | Leave requests and their dates                          |
+| 12 | `wage_and_fee`                | Wage periods, fee calculations, round-off bands          |
+| 13 | `governance`                  | Audit logs, doctor feedback, push subscriptions         |
+| 14 | `seed_platform_data`          | The catalogue rows every entity shares                  |
+| 15 | `username_auth`               | Username storage and lookup                             |
+| 16 | `harden_anon_access`          | Removes every grant to the anonymous role               |
+| 17 | `harden_function_search_paths`| Pins `search_path` on all functions                     |
+| 18 | `login_email_rpc`             | The service-role-only sign-in wrapper                   |
+
+### Regenerating the types
+
+`src/types/database.ts` is generated from the live schema and is committed so
+that the build does not depend on database connectivity. Regenerate it after
+any migration:
+
+```bash
+npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
+```
+
+## Status
+
+Phase 1 — project scaffold, schema and Row Level Security. There are no
+application screens yet; `src/app/page.tsx` is a placeholder that exists so the
+app builds and deploys.

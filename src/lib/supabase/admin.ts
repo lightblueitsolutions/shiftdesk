@@ -1,0 +1,44 @@
+import "server-only";
+
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/types/database";
+
+/**
+ * Supabase client holding the service role key.
+ *
+ * This client bypasses Row Level Security completely, which means it bypasses
+ * tenant isolation — the one guarantee the whole schema is built around. Use it
+ * only where that is unavoidable and the tenant scope is enforced in the
+ * surrounding code:
+ *
+ *   - resolving a username to an email at sign-in, before any session exists
+ *   - platform-admin provisioning of a new Entity
+ *   - scheduled jobs that legitimately run across tenants
+ *
+ * Everything else belongs on `createClient` from ./server, which runs as the
+ * signed-in user and is subject to RLS.
+ *
+ * The `server-only` import above makes importing this from a Client Component a
+ * build error rather than a leaked service key.
+ */
+export function createAdminClient() {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!serviceRoleKey) {
+    throw new Error(
+      "SUPABASE_SERVICE_ROLE_KEY is not set. It is required for sign-in and tenant provisioning.",
+    );
+  }
+
+  return createSupabaseClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    serviceRoleKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    },
+  );
+}
