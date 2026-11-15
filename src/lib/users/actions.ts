@@ -6,30 +6,11 @@ import { z } from "zod";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
+import { synthesiseLoginEmail, temporaryPassword, username, usernameTaken } from "@/lib/users/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // ---------------------------------------------------------------- shared rules
-
-/**
- * Usernames become part of a sign-in identity used across every organisation
- * on the platform, so the character set is kept to what survives being typed
- * on a phone keyboard and embedded in a synthetic email address.
- */
-const username = z
-  .string()
-  .trim()
-  .min(3, "Use at least 3 characters.")
-  .max(32, "Keep it under 32 characters.")
-  .regex(/^[A-Za-z0-9._-]+$/, "Use only letters, numbers, dots, dashes and underscores.");
-
-/** Blueprint §6: at least 8 characters, with a letter and a number. */
-const temporaryPassword = z
-  .string()
-  .min(8, "Use at least 8 characters.")
-  .max(72, "Keep it under 72 characters.")
-  .regex(/[A-Za-z]/, "Include at least one letter.")
-  .regex(/[0-9]/, "Include at least one number.");
 
 const optionalText = (max: number, message: string) =>
   z.string().trim().max(max, message).optional().transform((v) => v || null);
@@ -141,22 +122,11 @@ export async function createUserAction(
 
   const admin = createAdminClient();
 
-  // Usernames are unique across the whole platform, and RLS hides other
-  // organisations' users, so availability can only be checked with the
-  // service role. Only a yes/no comes back; no other tenant's data does.
-  const { count } = await admin
-    .from("users")
-    .select("id", { count: "exact", head: true })
-    .ilike("username", v.username.replace(/[\\%_]/g, "\\$&"));
-  if ((count ?? 0) > 0) {
+  if (await usernameTaken(admin, v.username)) {
     return { ok: false, error: "Check the highlighted fields.", fields: { username: "That username is taken." }, values: echo };
   }
 
-  // Many staff have no email of their own. Supabase Auth needs one, so a
-  // synthetic address under the reserved .invalid TLD stands in — it can
-  // never be delivered to, and it is never shown to anyone.
-  const loginEmail =
-    v.email ?? `${v.username.toLowerCase()}@${actor.entity.orgId}.users.shiftdesk.invalid`;
+  const loginEmail = v.email ?? synthesiseLoginEmail(v.username, actor.entity.orgId);
 
   // Created through the Auth admin API, never by INSERT into auth.users:
   // see "Never create an auth user with raw SQL" in the README.
