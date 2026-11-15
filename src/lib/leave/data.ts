@@ -1,0 +1,155 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+
+export type LeaveStatus = "pending" | "approved" | "rejected" | "withdrawn" | "expired";
+
+export type LeaveRow = {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  typeCode: string;
+  typeName: string;
+  status: LeaveStatus;
+  daysCount: number;
+  dates: string[];
+  reason: string | null;
+  overQuota: boolean;
+  autoApproved: boolean;
+  decisionNote: string | null;
+  approverName: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+};
+
+export type LeaveType = {
+  code: string;
+  name: string;
+  description: string | null;
+  hasQuota: boolean;
+  minNoticeDays: number;
+  allowsRetroactive: boolean;
+};
+
+const COLUMNS =
+  "id, doctor_id, leave_type_code, status, days_count, reason, is_over_quota, auto_approved, decision_note, created_at, decided_at, doctors(full_name), leave_types(name), approver:users!leave_requests_approver_fkey(full_name), leave_request_dates(leave_date)";
+
+type Raw = {
+  id: string;
+  doctor_id: string;
+  leave_type_code: string;
+  status: string;
+  days_count: number;
+  reason: string | null;
+  is_over_quota: boolean;
+  auto_approved: boolean;
+  decision_note: string | null;
+  created_at: string;
+  decided_at: string | null;
+  doctors: { full_name: string } | null;
+  leave_types: { name: string } | null;
+  approver: { full_name: string } | null;
+  leave_request_dates: { leave_date: string }[] | null;
+};
+
+function toRow(r: Raw): LeaveRow {
+  return {
+    id: r.id,
+    doctorId: r.doctor_id,
+    doctorName: r.doctors?.full_name ?? "—",
+    typeCode: r.leave_type_code,
+    typeName: r.leave_types?.name ?? r.leave_type_code,
+    status: r.status as LeaveStatus,
+    daysCount: r.days_count,
+    dates: (r.leave_request_dates ?? []).map((d) => d.leave_date).sort(),
+    reason: r.reason,
+    overQuota: r.is_over_quota,
+    autoApproved: r.auto_approved,
+    decisionNote: r.decision_note,
+    approverName: r.approver?.full_name ?? null,
+    createdAt: r.created_at,
+    decidedAt: r.decided_at,
+  };
+}
+
+/** Requests in one status, the approver's exceptions (over quota) first. */
+export async function listLeave(status: LeaveStatus | null, doctorId: string | null): Promise<LeaveRow[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("leave_requests")
+    .select(COLUMNS)
+    .order("is_over_quota", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (status) query = query.eq("status", status);
+  if (doctorId) query = query.eq("doctor_id", doctorId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load leave: ${error.message}`);
+  return ((data ?? []) as unknown as Raw[]).map(toRow);
+}
+
+export async function getLeave(id: string): Promise<LeaveRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("leave_requests").select(COLUMNS).eq("id", id).maybeSingle();
+  return data ? toRow(data as unknown as Raw) : null;
+}
+
+export async function countPending(): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("leave_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  return count ?? 0;
+}
+
+export async function listLeaveTypes(): Promise<LeaveType[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("leave_types")
+    .select("code, name, description, has_quota, min_notice_days, allows_retroactive")
+    .eq("is_active", true)
+    .order("sort_order");
+  return (data ?? []).map((t) => ({
+    code: t.code,
+    name: t.name,
+    description: t.description,
+    hasQuota: t.has_quota,
+    minNoticeDays: t.min_notice_days,
+    allowsRetroactive: t.allows_retroactive,
+  }));
+}
+
+export type LeaveDoctor = { id: string; name: string; quota: number; autoApprove: boolean };
+
+export async function listLeaveDoctors(): Promise<LeaveDoctor[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("doctors")
+    .select("id, full_name, casual_leave_quota, leave_auto_approve")
+    .eq("is_active", true)
+    .order("full_name");
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    name: d.full_name,
+    quota: d.casual_leave_quota,
+    autoApprove: d.leave_auto_approve,
+  }));
+}
+
+/** Casual days a doctor has pending or approved in one month (YYYY-MM). */
+export async function casualDaysUsed(doctorId: string, month: string): Promise<number> {
+  const supabase = await createClient();
+  const start = `${month}-01`;
+  const next = new Date(`${start}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const { count } = await supabase
+    .from("leave_request_dates")
+    .select("leave_date, leave_requests!inner(status, leave_type_code)", { count: "exact", head: true })
+    .eq("doctor_id", doctorId)
+    .eq("leave_requests.leave_type_code", "casual")
+    .in("leave_requests.status", ["pending", "approved"])
+    .gte("leave_date", start)
+    .lt("leave_date", next.toISOString().slice(0, 10));
+  return count ?? 0;
+}

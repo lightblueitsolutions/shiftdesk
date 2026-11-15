@@ -101,7 +101,11 @@ export const NAV_MENU: readonly NavMenu[] = [
     href: "/app/leave",
     permission: "leave.view",
     matches: ["/app/leave"],
-    children: [{ label: "Leave Requests", href: "/app/leave", permission: "leave.view" }],
+    children: [
+      { label: "Leave Requests", href: "/app/leave", permission: "leave.view" },
+      { label: "Apply for Leave", href: "/app/leave/new", permission: "leave.approve" },
+      { label: "Leave Policy", href: "/app/leave/policy", permission: "leave.view" },
+    ],
   },
   {
     label: "Wage & Fee",
