@@ -1,0 +1,216 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ChevronLeft, ChevronRight, LogIn, LogOut } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { addDays, formatDay, formatTime, isIsoDate, todayIn, wallTime } from "@/lib/dates";
+import { listActiveBranches } from "@/lib/schedule/data";
+import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
+import { getDay, type TimesheetRow } from "@/lib/timesheets/data";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Timesheets" };
+
+export default async function TimesheetsPage({ searchParams }: PageProps<"/app/timesheets">) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "timesheets.view")) notFound();
+
+  const params = await searchParams;
+  const tz = user.entity.timezone;
+  const today = todayIn(tz);
+  const date = isIsoDate(params.date) ? params.date : today;
+  const branches = await listActiveBranches();
+  const branchId = typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : null;
+  const notice = typeof params.notice === "string" ? params.notice : null;
+
+  const rows = await getDay(date, branchId);
+  const canManage = can(user, "timesheets.manage");
+  const qs = (d: string) => `/app/timesheets?date=${d}${branchId ? `&branch=${branchId}` : ""}`;
+  const here = qs(date);
+
+  const hhmm = (m: number | null) => (m == null ? "—" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
+  const totals = rows.reduce(
+    (t, r) => ({ regular: t.regular + (r.record?.regularMinutes ?? 0), ot: t.ot + (r.record?.otMinutes ?? 0) }),
+    { regular: 0, ot: 0 },
+  );
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <PageHeader
+        title="Timesheets"
+        description="Counter check-in and check-out. Pay is calculated from effective times, after the branch's round-off rules."
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1">
+          <Button asChild variant="outline" size="icon" aria-label="Previous day">
+            <Link href={qs(addDays(date, -1))}>
+              <ChevronLeft />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={qs(today)}>Today</Link>
+          </Button>
+          <Button asChild variant="outline" size="icon" aria-label="Next day">
+            <Link href={qs(addDays(date, 1))}>
+              <ChevronRight />
+            </Link>
+          </Button>
+        </div>
+        <form method="get" action="/app/timesheets" className="flex flex-wrap items-center gap-2">
+          <label htmlFor="ts-date" className="sr-only">
+            Date
+          </label>
+          <input
+            id="ts-date"
+            type="date"
+            name="date"
+            defaultValue={date}
+            className="h-9 rounded-md border bg-transparent px-3 text-sm"
+          />
+          {branches.length > 1 ? (
+            <Select name="branch" defaultValue={branchId ?? ""} className="w-44" aria-label="Branch">
+              <option value="">All branches</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          <Button type="submit" variant="outline">
+            Show
+          </Button>
+        </form>
+        <span className="ml-auto text-sm font-medium">{formatDay(date)}</span>
+      </div>
+
+      {notice ? (
+        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+          {notice}
+        </p>
+      ) : null}
+
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No shifts on this day"
+          description="Shifts appear here once they are on the roster."
+          action={
+            <Button asChild variant="outline">
+              <Link href={`/app/schedule?week=${date}`}>Open the schedule</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Doctor</TableHead>
+              <TableHead>Scheduled</TableHead>
+              <TableHead>Actual</TableHead>
+              <TableHead>Effective</TableHead>
+              <TableHead>Late</TableHead>
+              <TableHead className="text-right">Regular</TableHead>
+              <TableHead className="text-right">OT</TableHead>
+              {canManage ? <TableHead className="text-right">Action</TableHead> : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.shiftId}>
+                <TableCell>
+                  {canManage ? (
+                    <Link
+                      href={`/app/timesheets/${r.shiftId}?returnTo=${encodeURIComponent(here)}`}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      {r.doctorName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{r.doctorName}</span>
+                  )}
+                  <div className="text-xs text-muted-foreground">
+                    {r.branchName}
+                    {r.category === "on_call" ? " · On-call" : ""}
+                    {r.published ? "" : " · Draft shift"}
+                  </div>
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs">
+                  {formatTime(r.start)} – {formatTime(r.end)}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs">
+                  {r.record?.status === "missed" ? (
+                    <Badge tone="danger">Missed</Badge>
+                  ) : r.record?.actualIn ? (
+                    `${wallTime(r.record.actualIn, tz)} – ${wallTime(r.record.actualOut, tz) || "…"}`
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs">
+                  {r.record?.effectiveIn
+                    ? `${wallTime(r.record.effectiveIn, tz)} – ${wallTime(r.record.effectiveOut, tz) || "…"}`
+                    : "—"}
+                </TableCell>
+                <TableCell>
+                  <LateBadge row={r} />
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{hhmm(r.record?.regularMinutes ?? null)}</TableCell>
+                <TableCell className="text-right tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
+                {canManage ? (
+                  <TableCell className="text-right">
+                    <RowAction row={r} returnTo={here} />
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+            <TableRow className="font-medium">
+              <TableCell colSpan={5}>Total effective hours</TableCell>
+              <TableCell className="text-right tabular-nums">{hhmm(totals.regular)}</TableCell>
+              <TableCell className="text-right tabular-nums">{hhmm(totals.ot)}</TableCell>
+              {canManage ? <TableCell /> : null}
+            </TableRow>
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
+function LateBadge({ row }: { row: TimesheetRow }) {
+  const r = row.record;
+  if (!r?.actualIn) return <span className="text-muted-foreground">—</span>;
+  switch (r.lateTreatment) {
+    case "within_grace":
+      return <Badge>{r.lateMinutes} min, grace</Badge>;
+    case "waived":
+      return <Badge tone="warning">{r.lateMinutes} min, waived</Badge>;
+    case "deducted":
+      return <Badge tone="danger">{r.lateMinutes} min, deducted</Badge>;
+    default:
+      return <Badge tone="positive">On time</Badge>;
+  }
+}
+
+function RowAction({ row, returnTo }: { row: TimesheetRow; returnTo: string }) {
+  const r = row.record;
+  if (r?.actualIn && r.actualOut) return <span className="text-xs text-muted-foreground">Done</span>;
+  if (r?.status === "missed") return null;
+  const action = r?.actualIn ? checkOutAction.bind(null, row.shiftId) : checkInAction.bind(null, row.shiftId);
+  return (
+    <form action={action} className="inline">
+      <input type="hidden" name="returnTo" value={returnTo} />
+      <Button type="submit" size="sm" variant={r?.actualIn ? "outline" : "default"}>
+        {r?.actualIn ? <LogOut /> : <LogIn />}
+        {r?.actualIn ? "Check out" : "Check in"}
+      </Button>
+    </form>
+  );
+}

@@ -60,3 +60,30 @@ export function shiftMinutes(start: string, end: string): number {
 }
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/** Minutes the zone is ahead of UTC at `instant`, e.g. 330 for India. */
+function offsetMinutes(instant: number, timeZone: string): number {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+    .formatToParts(new Date(instant))
+    .find((p) => p.type === "timeZoneName")?.value;
+  const m = name?.match(/GMT([+-])(\d{2}):?(\d{2})?/);
+  if (!m) return 0;
+  return (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0));
+}
+
+/** A wall-clock time in the organisation's zone ("2026-11-23", "09:00") as an instant. */
+export function zonedInstant(date: string, time: string, timeZone: string): Date {
+  const naive = Date.parse(`${date}T${time.slice(0, 5)}:00Z`);
+  let utc = naive - offsetMinutes(naive, timeZone) * 60_000;
+  // Second pass settles a guess that landed across a DST change.
+  utc = naive - offsetMinutes(utc, timeZone) * 60_000;
+  return new Date(utc);
+}
+
+/** An instant as "HH:MM" on the organisation's clock. */
+export function wallTime(instant: string | Date | null, timeZone: string): string {
+  if (!instant) return "";
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    new Date(instant),
+  );
+}
