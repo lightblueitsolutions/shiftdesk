@@ -42,6 +42,7 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
         backLabel="Roles"
       />
       <RoleForm
+        key={JSON.stringify(role)}
         role={role}
         groups={groups}
         grantable={user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions]}

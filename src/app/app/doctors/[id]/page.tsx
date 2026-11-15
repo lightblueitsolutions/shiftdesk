@@ -38,7 +38,14 @@ export default async function DoctorPage({ params }: PageProps<"/app/doctors/[id
         backTo="/app/doctors"
         backLabel="Doctors"
       />
+      {/*
+        Next keeps recently visited pages alive in the background, form state
+        and all. Keying on the data remounts the form when it changes, or a
+        reopened doctor would still show the values from before the last save.
+        The other edit pages do the same; the add pages key on each visit.
+      */}
       <DoctorForm
+        key={JSON.stringify(doctor)}
         doctor={doctor}
         initialCategory={doctor.category}
         branches={branches}

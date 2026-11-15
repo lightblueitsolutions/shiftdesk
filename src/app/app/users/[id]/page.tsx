@@ -42,7 +42,7 @@ export default async function EditUserPage({ params }: PageProps<"/app/users/[id
       />
       {canEdit ? (
         <>
-          <UserForm user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} isSelf={isSelf} />
+          <UserForm key={JSON.stringify(user)} user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} isSelf={isSelf} />
           {isSelf ? null : <ResetPassword userId={user.id} />}
         </>
       ) : (
