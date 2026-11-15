@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { Notice } from "@/components/requests/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { todayIn } from "@/lib/dates";
 import { getDoctor, listBranchChoices, listManagers } from "@/lib/doctors/data";
 
 import { DoctorForm } from "../doctor-form";
+import { DoctorLoginCard } from "./login-card";
 
 export const instant = false;
 
@@ -14,12 +16,12 @@ export const metadata: Metadata = { title: "Doctor" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function DoctorPage({ params }: PageProps<"/app/doctors/[id]">) {
+export default async function DoctorPage({ params, searchParams }: PageProps<"/app/doctors/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "doctors.view")) notFound();
 
-  const { id } = await params;
+  const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   if (!UUID.test(id)) notFound();
 
   // RLS returns nothing for a doctor in another tenant or outside the
@@ -38,6 +40,7 @@ export default async function DoctorPage({ params }: PageProps<"/app/doctors/[id
         backTo="/app/doctors"
         backLabel="Doctors"
       />
+      <Notice text={typeof notice === "string" ? notice : undefined} />
       {/*
         Next keeps recently visited pages alive in the background, form state
         and all. Keying on the data remounts the form when it changes, or a
@@ -53,6 +56,13 @@ export default async function DoctorPage({ params }: PageProps<"/app/doctors/[id
         canEditRates={can(user, "settings.wage.manage")}
         readOnly={!canManage}
       />
+      {doctor.category === "permanent" ? (
+        <DoctorLoginCard
+          doctorId={doctor.id}
+          login={doctor.login}
+          canCreate={canManage && can(user, "users.manage")}
+        />
+      ) : null}
     </div>
   );
 }
