@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, formatTime, isIsoDate, todayIn, wallTime } from "@/lib/dates";
+import { scheduleDoctors } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay, type TimesheetRow } from "@/lib/timesheets/data";
@@ -26,13 +27,15 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
   const tz = user.entity.timezone;
   const today = todayIn(tz);
   const date = isIsoDate(params.date) ? params.date : today;
-  const branches = await listActiveBranches();
+  const [branches, doctors] = await Promise.all([listActiveBranches(), scheduleDoctors()]);
   const branchId = typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : null;
+  const doctorId = typeof params.doctor === "string" && doctors.some((d) => d.id === params.doctor) ? params.doctor : null;
   const notice = typeof params.notice === "string" ? params.notice : null;
 
-  const rows = await getDay(date, branchId);
+  const rows = await getDay(date, branchId, doctorId);
   const canManage = can(user, "timesheets.manage");
-  const qs = (d: string) => `/app/timesheets?date=${d}${branchId ? `&branch=${branchId}` : ""}`;
+  const qs = (d: string) =>
+    `/app/timesheets?date=${d}${branchId ? `&branch=${branchId}` : ""}${doctorId ? `&doctor=${doctorId}` : ""}`;
   const here = qs(date);
 
   const hhmm = (m: number | null) => (m == null ? "—" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
@@ -85,6 +88,14 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
               ))}
             </Select>
           ) : null}
+          <Select name="doctor" defaultValue={doctorId ?? ""} className="w-48" aria-label="Doctor">
+            <option value="">All doctors</option>
+            {doctors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
           <Button type="submit" variant="outline">
             Show
           </Button>
