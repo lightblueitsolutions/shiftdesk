@@ -21,7 +21,8 @@ async function requireManager(): Promise<CurrentUser> {
 
 function backTo(formData: FormData, notice: string): string {
   const raw = String(formData.get("returnTo") ?? "");
-  const base = (raw.startsWith("/app/timesheets") || raw.startsWith("/app/time-clock")) && !raw.startsWith("//") ? raw : "/app/timesheets";
+  const allowed = raw === "/app" || raw.startsWith("/app/timesheets") || raw.startsWith("/app/time-clock");
+  const base = allowed && !raw.startsWith("//") ? raw : "/app/timesheets";
   const url = new URL(base, "http://x");
   url.searchParams.set("notice", notice);
   return url.pathname + url.search;
@@ -42,6 +43,7 @@ export async function checkInAction(shiftId: string, formData: FormData) {
   const error = await record(user, shiftId, { actualIn: new Date(), actualOut: null });
   revalidatePath("/app/timesheets", "layout");
   revalidatePath("/app/time-clock");
+  revalidatePath("/app");
   redirect(backTo(formData, error ? `Could not check in: ${error}` : "Checked in."));
 }
 
@@ -57,6 +59,7 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
   const error = await record(user, shiftId, { actualIn: new Date(existing.actual_in_at), actualOut: new Date() });
   revalidatePath("/app/timesheets", "layout");
   revalidatePath("/app/time-clock");
+  revalidatePath("/app");
   redirect(backTo(formData, error ? `Could not check out: ${error}` : "Checked out."));
 }
 
