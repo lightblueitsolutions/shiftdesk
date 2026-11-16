@@ -6,9 +6,13 @@
  * brand-continuity rules.
  */
 export const PRODUCT_NAME = "ShiftDesk";
+export const TAGLINE = "Every shift. Accounted for.";
 
 export const SUPPORT_EMAIL = "support@shiftdesk.in";
 export const SALES_EMAIL = "sales@shiftdesk.in";
 
 export const COMPANY_NAME = "Light Blue IT Solutions";
 export const COMPANY_URL = "https://lightblueitsolutions.com";
+
+/** The sibling product this footer's "Other products" column points to. */
+export const HOMEDESK_URL = "https://www.homedesk.in";

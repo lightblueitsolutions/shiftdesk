@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
-import { SupportLink } from "@/components/brand/support-link";
+import { SiteFooter } from "@/components/brand/site-footer";
 import {
   Card,
   CardContent,
@@ -28,7 +27,7 @@ export default async function SignInPage() {
   if (await getCurrentUser()) redirect("/app");
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-gradient-to-b from-primary/10 via-background to-background px-4 py-12">
+    <main className="flex flex-1 flex-col items-center justify-center gap-10 bg-gradient-to-b from-primary/10 via-background to-background px-4 py-12">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center gap-3 text-center">
           <ShiftDeskMark className="size-10" />
@@ -55,9 +54,8 @@ export default async function SignInPage() {
         </CardContent>
       </Card>
 
-      <div className="flex flex-col gap-2">
-        <SupportLink />
-        <LightBlueFooter />
+      <div className="w-full max-w-3xl">
+        <SiteFooter />
       </div>
     </main>
   );
