@@ -75,24 +75,17 @@ export function TopBar({
       <div className="flex-1" />
 
       {admin ? (
-        <div className="group relative hidden h-full items-center lg:flex">
-          <Link
-            href={admin.href}
-            aria-label="Settings"
-            aria-haspopup="true"
-            className={cn(
-              "flex size-9 items-center justify-center rounded-lg outline-none transition-colors group-hover:bg-muted group-hover:text-primary focus-visible:bg-muted",
-              adminActive ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            <Settings className="size-[18px]" />
-          </Link>
-          <HoverPanel align="right">
-            {admin.children!.map((link) => (
-              <PanelLink key={link.href} link={link} pathname={pathname} />
-            ))}
-          </HoverPanel>
-        </div>
+        <Link
+          href={admin.href}
+          aria-label="Settings"
+          aria-current={adminActive ? "page" : undefined}
+          className={cn(
+            "hidden size-9 items-center justify-center rounded-lg outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted lg:flex",
+            adminActive ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          <Settings className="size-[18px]" />
+        </Link>
       ) : null}
 
       <div className="group relative flex h-full items-center">
