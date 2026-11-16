@@ -1,6 +1,7 @@
 import "server-only";
 
 import { connection } from "next/server";
+import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,7 +34,7 @@ export type CurrentUser = {
  * A session whose auth user has no `public.users` row — an orphan, or an
  * account whose row was deactivated — is treated as signed out.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // The Supabase client reads the clock to decide whether the access token has
   // expired, and under Cache Components an unguarded `Date.now()` fails the
   // render. This marks every caller as request-time work, which it is: the
@@ -59,23 +60,19 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!data || !data.entities) return null;
 
   // An entity admin bypasses per-permission checks, so there is nothing to
-  // fetch for them.
-  let permissions: ReadonlySet<string> = new Set();
-  if (!data.is_entity_admin && data.role_id) {
-    const { data: granted } = await supabase
-      .from("role_permissions")
-      .select("permission_code")
-      .eq("entity_id", data.entity_id)
-      .eq("role_id", data.role_id);
-    permissions = new Set((granted ?? []).map((row) => row.permission_code));
-  }
-
-  const { data: doctor } = await supabase
-    .from("doctors")
-    .select("id")
-    .eq("user_id", data.id)
-    .eq("is_active", true)
-    .maybeSingle();
+  // fetch for them. Both lookups only need the users row, so they run together.
+  const [granted, { data: doctor }] = await Promise.all([
+    !data.is_entity_admin && data.role_id
+      ? supabase
+          .from("role_permissions")
+          .select("permission_code")
+          .eq("entity_id", data.entity_id)
+          .eq("role_id", data.role_id)
+          .then((r) => r.data ?? [])
+      : Promise.resolve([] as { permission_code: string }[]),
+    supabase.from("doctors").select("id").eq("user_id", data.id).eq("is_active", true).maybeSingle(),
+  ]);
+  const permissions: ReadonlySet<string> = new Set(granted.map((row) => row.permission_code));
 
   return {
     userId: data.id,
@@ -93,7 +90,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       timezone: data.entities.timezone || "Asia/Kolkata",
     },
   };
-}
+});
 
 /** Whether the user may see something gated by `code`. */
 export function can(user: CurrentUser, code: string): boolean {
