@@ -93,6 +93,7 @@ export async function selfClockAction(
   revalidatePath("/app/time-clock");
   revalidatePath("/app/my-schedule");
   revalidatePath("/app/timesheets", "layout");
+  revalidatePath("/app");
   if (error) return { ok: false, message: `Could not save: ${error}` };
   return { ok: true, message: att?.actual_in_at ? "Checked out." : "Checked in." };
 }
