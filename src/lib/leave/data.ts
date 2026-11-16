@@ -119,6 +119,34 @@ export async function countPending(): Promise<number> {
   return count ?? 0;
 }
 
+export type UpcomingLeaveRow = { id: string; doctorName: string; typeName: string; dates: string[] };
+
+/** Approved leave falling in `from`..`to` (inclusive), for the dashboard summary. */
+export async function upcomingApprovedLeave(from: string, to: string): Promise<UpcomingLeaveRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("leave_requests")
+    .select("id, doctors(full_name), leave_types(name), leave_request_dates!inner(leave_date)")
+    .eq("status", "approved")
+    .gte("leave_request_dates.leave_date", from)
+    .lte("leave_request_dates.leave_date", to);
+  if (error) throw new Error(`Could not load upcoming leave: ${error.message}`);
+  type Raw = {
+    id: string;
+    doctors: { full_name: string } | null;
+    leave_types: { name: string } | null;
+    leave_request_dates: { leave_date: string }[];
+  };
+  return ((data ?? []) as unknown as Raw[])
+    .map((r) => ({
+      id: r.id,
+      doctorName: r.doctors?.full_name ?? "—",
+      typeName: r.leave_types?.name ?? "—",
+      dates: r.leave_request_dates.map((d) => d.leave_date).sort(),
+    }))
+    .sort((a, b) => a.dates[0].localeCompare(b.dates[0]) || a.doctorName.localeCompare(b.doctorName));
+}
+
 export async function listLeaveTypes(): Promise<LeaveType[]> {
   const supabase = await createClient();
   const { data } = await supabase

@@ -105,6 +105,23 @@ export async function getDay(date: string, branchId: string | null): Promise<Tim
   );
 }
 
+export type TodayLeaveRow = { shiftId: string; doctorName: string };
+
+/** Doctors whose roster shows them on leave today (no branch: leave belongs to no branch). */
+export async function todayLeaveDoctors(date: string): Promise<TodayLeaveRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shifts")
+    .select("id, doctors(full_name)")
+    .eq("shift_date", date)
+    .eq("day_type", "leave");
+  if (error) throw new Error(`Could not load today's leave: ${error.message}`);
+  type Row = { id: string; doctors: { full_name: string } | null };
+  return ((data ?? []) as unknown as Row[])
+    .map((s) => ({ shiftId: s.id, doctorName: s.doctors?.full_name ?? "—" }))
+    .sort((a, b) => a.doctorName.localeCompare(b.doctorName));
+}
+
 export async function getTimesheetShift(shiftId: string): Promise<TimesheetRow | null> {
   const supabase = await createClient();
   const { data } = await supabase
