@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight, CalendarOff, Check, ClipboardPen, Megaphone } from "lucide-react";
+import { ArrowLeftRight, CalendarOff, ClipboardPen, Megaphone } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { clock as clockAt } from "@/components/regularisation/status";
+import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-arrivals";
 import { LiveClock } from "@/components/dashboard/live-clock";
 import { WhosWorking, type BoardRow } from "@/components/dashboard/whos-working";
 import { SelfClock } from "@/components/timesheets/self-clock";
@@ -16,13 +17,12 @@ import {
 } from "@/components/ui/card";
 import { Badge, EmptyState } from "@/components/ui/page-header";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
-import { addDays, formatDay, formatTime, todayIn } from "@/lib/dates";
+import { addDays, formatDay, formatTime, todayIn, wallTime } from "@/lib/dates";
+import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, type DayRow } from "@/lib/me/data";
 import { createClient } from "@/lib/supabase/server";
-import { getDay } from "@/lib/timesheets/data";
+import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
 import { cn } from "@/lib/utils";
-
-import { OrgIdField } from "./org-id-field";
 
 /**
  * Session-dependent: this route reads the auth cookie, so it cannot be
@@ -62,28 +62,18 @@ export default async function DashboardPage() {
   const showReg = user.isApprover || can(user, "timesheets.view");
 
   const [
-    { data: steps },
-    { data: progress },
-    { data: entity },
-    branches,
-    users,
-    published,
     pendingLeave,
     pendingReg,
     pendingSwaps,
     claimedOffers,
     doctorMeta,
     todayBoard,
+    todayLeave,
+    upcomingLeave,
     myToday,
     myUpcoming,
     myRecent,
   ] = await Promise.all([
-    supabase.from("onboarding_steps").select("key, label, description").order("sort_order"),
-    supabase.from("entity_onboarding_progress").select("step_key"),
-    supabase.from("entities").select("pan, created_at, updated_at").eq("id", user.entity.id).maybeSingle(),
-    count(supabase.from("branches").select("id", head)),
-    count(supabase.from("users").select("id", head)),
-    count(supabase.from("shifts").select("id", head).eq("publish_status", "published")),
     showLeave ? count(supabase.from("leave_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
     showReg ? count(supabase.from("regularisation_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
     showSwaps
@@ -92,20 +82,12 @@ export default async function DashboardPage() {
     showSwaps ? count(supabase.from("shift_offers").select("id", head).eq("status", "claimed")) : Promise.resolve(0),
     showClock ? supabase.from("doctors").select("checkin_mode").eq("id", user.doctorId as string).maybeSingle() : Promise.resolve({ data: null }),
     showBoard ? getDay(today, null) : Promise.resolve([]),
+    showBoard ? todayLeaveDoctors(today) : Promise.resolve([]),
+    showLeave ? upcomingApprovedLeave(today, addDays(today, 6)) : Promise.resolve([]),
     showClock ? doctorDays(user.doctorId as string, today, today) : Promise.resolve([]),
     user.doctorId ? doctorDays(user.doctorId, today, addDays(today, 6)) : Promise.resolve([]),
     user.doctorId ? doctorDays(user.doctorId, addDays(today, -7), today) : Promise.resolve([]),
   ]);
-
-  // Each step is done when the data says so; the progress table only adds to that.
-  const done = new Set((progress ?? []).map((row) => row.step_key));
-  if (entity?.pan) done.add("organisation_profile");
-  if (branches > 0) done.add("first_branch");
-  if (users > 1) done.add("invite_team");
-  if (entity && new Date(entity.updated_at).getTime() - new Date(entity.created_at).getTime() > 60_000) done.add("configure_settings");
-  if (published > 0) done.add("publish_first_roster");
-  const checklist = steps ?? [];
-  const remaining = checklist.filter((step) => !done.has(step.key)).length;
 
   // ---- Time Clock: the doctor's own shift today, with their check-in control.
   let timeClockPanel: React.ReactNode = null;
@@ -215,7 +197,117 @@ export default async function DashboardPage() {
     );
   }
 
-  const topPanels = [timeClockPanel, approvalsPanel, boardPanel].filter(Boolean);
+  // ---- Today's Shifts: every doctor on the roster today, working, no-show or on leave.
+  let todaysShiftsPanel: React.ReactNode = null;
+  let lateArrivalsPanel: React.ReactNode = null;
+  if (showBoard) {
+    type TodayStatus = "working" | "no_show" | "on_leave";
+    const STATUS_BADGE: Record<TodayStatus, { label: string; tone: "positive" | "danger" | "neutral" }> = {
+      working: { label: "Working", tone: "positive" },
+      no_show: { label: "No-show", tone: "danger" },
+      on_leave: { label: "On leave", tone: "neutral" },
+    };
+    const todaysRows = [
+      ...todayBoard.map((r) => ({
+        key: r.shiftId,
+        doctorName: r.doctorName,
+        time: `${formatTime(r.start)} – ${formatTime(r.end)}`,
+        status: (r.record?.actualIn ? "working" : "no_show") as TodayStatus,
+      })),
+      ...todayLeave.map((r) => ({
+        key: r.shiftId,
+        doctorName: r.doctorName,
+        time: null,
+        status: "on_leave" as TodayStatus,
+      })),
+    ].sort((a, b) => a.doctorName.localeCompare(b.doctorName));
+
+    todaysShiftsPanel = (
+      <Card>
+        <CardHeader>
+          <CardTitle>Today&apos;s Shifts</CardTitle>
+          <CardDescription>{formatDay(today)}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {todaysRows.length ? (
+            <ul className="flex flex-col gap-2">
+              {todaysRows.map((r) => (
+                <li key={r.key} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                  <span className="font-medium">{r.doctorName}</span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    {r.time ? <span className="text-xs">{r.time}</span> : null}
+                    <Badge tone={STATUS_BADGE[r.status].tone}>{STATUS_BADGE[r.status].label}</Badge>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No shifts today" description="Nothing is rostered for today yet." />
+          )}
+          <Link href="/app/timesheets" className="text-sm font-medium text-primary hover:underline">
+            View full timesheet
+          </Link>
+        </CardContent>
+      </Card>
+    );
+
+    // ---- Late Arrivals: today's check-ins past their scheduled start, waived ones muted.
+    const lateRows: LateArrivalRow[] = todayBoard
+      .filter((r) => r.record?.actualIn && (r.record.lateMinutes ?? 0) > 0)
+      .map((r) => ({
+        shiftId: r.shiftId,
+        doctorName: r.doctorName,
+        scheduled: formatTime(r.start),
+        actual: wallTime(r.record!.actualIn, tz),
+        lateMinutes: r.record!.lateMinutes ?? 0,
+        waived: r.record!.lateTreatment === "waived",
+      }))
+      .sort((a, b) => b.lateMinutes - a.lateMinutes);
+    lateArrivalsPanel = <LateArrivals rows={lateRows} />;
+  }
+
+  // ---- Upcoming Approved Leaves: next 7 days, across every doctor.
+  let upcomingLeavePanel: React.ReactNode = null;
+  if (showLeave) {
+    const dateRange = (dates: string[]) =>
+      dates.length > 1 ? `${formatDay(dates[0])} – ${formatDay(dates[dates.length - 1])}` : formatDay(dates[0]);
+    upcomingLeavePanel = (
+      <Card>
+        <CardHeader>
+          <CardTitle>Upcoming Approved Leaves</CardTitle>
+          <CardDescription>Next 7 days</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {upcomingLeave.length ? (
+            <ul className="flex flex-col gap-2">
+              {upcomingLeave.map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                  <span className="font-medium">{l.doctorName}</span>
+                  <span className="text-right text-xs text-muted-foreground">
+                    {dateRange(l.dates)} · {l.typeName}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No upcoming leave" description="Approved leave for the next 7 days appears here." />
+          )}
+          <Link href="/app/leave" className="text-sm font-medium text-primary hover:underline">
+            View leave requests
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const topPanels = [
+    timeClockPanel,
+    approvalsPanel,
+    boardPanel,
+    todaysShiftsPanel,
+    lateArrivalsPanel,
+    upcomingLeavePanel,
+  ].filter(Boolean);
 
   // ---- My Upcoming Shifts / My Recent Time Entries: the doctor's own login only.
   let upcomingPanel: React.ReactNode = null;
@@ -302,65 +394,6 @@ export default async function DashboardPage() {
           {recentPanel}
         </div>
       ) : null}
-
-      {remaining > 0 && user.isEntityAdmin ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Get set up</CardTitle>
-            <CardDescription>
-              {remaining} of {checklist.length} steps left.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-col gap-3">
-              {checklist.map((step) => {
-                const complete = done.has(step.key);
-                return (
-                  <li key={step.key} className="flex items-start gap-3">
-                    <span
-                      className={cn(
-                        "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border",
-                        complete
-                          ? "border-success bg-success text-success-foreground"
-                          : "border-muted-foreground/40",
-                      )}
-                    >
-                      {complete ? <Check className="size-3" /> : null}
-                    </span>
-                    <span className="flex flex-col gap-0.5">
-                      <span
-                        className={cn(
-                          "text-sm font-medium",
-                          complete && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {step.label}
-                      </span>
-                      {step.description ? (
-                        <span className="text-sm text-muted-foreground">
-                          {step.description}
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Organisation ID</CardTitle>
-          <CardDescription>
-            Quote this when you contact support. It cannot be changed.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <OrgIdField orgId={user.entity.orgId} />
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MessageCircle, Plus } from "lucide-react";
 
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -69,78 +70,80 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
         description="Permanent doctors are rostered every week; on-call doctors are called in when needed."
         actions={addButton}
       />
-      <nav aria-label="Doctor category" className="flex gap-6 border-b">
-        {tab(null, "All")}
-        {tab("permanent", "Permanent")}
-        {tab("on_call", "On-call")}
-      </nav>
+      <SettingsShell user={user} activeHref="/app/doctors">
+        <nav aria-label="Doctor category" className="flex gap-6 border-b">
+          {tab(null, "All")}
+          {tab("permanent", "Permanent")}
+          {tab("on_call", "On-call")}
+        </nav>
 
-      {typeof saved === "string" ? (
-        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
-          Saved <strong>{saved}</strong>.
-        </p>
-      ) : null}
+        {typeof saved === "string" ? (
+          <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+            Saved <strong>{saved}</strong>.
+          </p>
+        ) : null}
 
-      {doctors.length === 0 ? (
-        <EmptyState
-          title={page > 1 ? "No more doctors" : category ? `No ${CATEGORY_LABEL[category].toLowerCase()} doctors` : "No doctors yet"}
-          description="Add a doctor, assign their branches and set their hourly rate at each."
-          action={page > 1 ? undefined : addButton}
-        />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Doctor</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Mobile</TableHead>
-              <TableHead>Branches</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {doctors.map((d) => (
-              <TableRow key={d.id} data-inactive={!d.isActive}>
-                <TableCell>
-                  <Link href={`/app/doctors/${d.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
-                    {d.fullName}
-                  </Link>
-                  {d.category === "on_call" && d.availability ? (
-                    <div className="text-xs text-muted-foreground">
-                      {AVAILABILITY_LABEL[d.availability]}
-                      {d.availableTill ? ` till ${formatDate(d.availableTill)}` : ""}
-                    </div>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  <Badge tone={d.category === "permanent" ? "positive" : "neutral"}>{CATEGORY_LABEL[d.category]}</Badge>
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  <a
-                    href={`https://wa.me/91${d.mobile}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
-                    aria-label={`WhatsApp ${d.fullName} on ${d.mobile}`}
-                  >
-                    <MessageCircle className="size-3.5 text-muted-foreground" />
-                    {d.mobile}
-                  </a>
-                </TableCell>
-                <TableCell className="text-xs">
-                  {d.branches.length ? d.branches.join(", ") : "—"}
-                  {d.homeBranch ? <div className="text-muted-foreground">Home: {d.homeBranch}</div> : null}
-                </TableCell>
-                <TableCell>
-                  {d.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
-                </TableCell>
+        {doctors.length === 0 ? (
+          <EmptyState
+            title={page > 1 ? "No more doctors" : category ? `No ${CATEGORY_LABEL[category].toLowerCase()} doctors` : "No doctors yet"}
+            description="Add a doctor, assign their branches and set their hourly rate at each."
+            action={page > 1 ? undefined : addButton}
+          />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Doctor</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Mobile</TableHead>
+                <TableHead>Branches</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {doctors.map((d) => (
+                <TableRow key={d.id} data-inactive={!d.isActive}>
+                  <TableCell>
+                    <Link href={`/app/doctors/${d.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                      {d.fullName}
+                    </Link>
+                    {d.category === "on_call" && d.availability ? (
+                      <div className="text-xs text-muted-foreground">
+                        {AVAILABILITY_LABEL[d.availability]}
+                        {d.availableTill ? ` till ${formatDate(d.availableTill)}` : ""}
+                      </div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <Badge tone={d.category === "permanent" ? "positive" : "neutral"}>{CATEGORY_LABEL[d.category]}</Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <a
+                      href={`https://wa.me/91${d.mobile}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
+                      aria-label={`WhatsApp ${d.fullName} on ${d.mobile}`}
+                    >
+                      <MessageCircle className="size-3.5 text-muted-foreground" />
+                      {d.mobile}
+                    </a>
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    {d.branches.length ? d.branches.join(", ") : "—"}
+                    {d.homeBranch ? <div className="text-muted-foreground">Home: {d.homeBranch}</div> : null}
+                  </TableCell>
+                  <TableCell>
+                    {d.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
 
-      <Pager page={page} more={more} href={pageHref} />
+        <Pager page={page} more={more} href={pageHref} />
+      </SettingsShell>
     </div>
   );
 }
