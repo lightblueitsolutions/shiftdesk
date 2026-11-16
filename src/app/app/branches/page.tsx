@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import {
@@ -45,49 +46,51 @@ export default async function BranchesPage() {
         actions={addButton}
       />
 
-      {branches.length === 0 ? (
-        <EmptyState
-          title="No branches yet"
-          description="Add your first branch to start rostering doctors."
-          action={addButton}
-        />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Branch</TableHead>
-              <TableHead>Code</TableHead>
-              <TableHead>Manager</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {branches.map((b) => (
-              <TableRow key={b.id} data-inactive={!b.isActive}>
-                <TableCell>
-                  <Link
-                    href={`/app/branches/${b.id}`}
-                    className="font-medium text-foreground underline-offset-4 hover:underline"
-                  >
-                    {b.fullName}
-                  </Link>
-                  <div className="text-xs text-muted-foreground">{b.shortName}</div>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{b.branchCode ?? "—"}</TableCell>
-                <TableCell>{b.managerName ?? "—"}</TableCell>
-                <TableCell className="text-xs">
-                  <div>{b.phone ?? "—"}</div>
-                  {b.email ? <div className="text-muted-foreground">{b.email}</div> : null}
-                </TableCell>
-                <TableCell>
-                  {b.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
-                </TableCell>
+      <SettingsShell user={user} activeHref="/app/branches">
+        {branches.length === 0 ? (
+          <EmptyState
+            title="No branches yet"
+            description="Add your first branch to start rostering doctors."
+            action={addButton}
+          />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Branch</TableHead>
+                <TableHead>Code</TableHead>
+                <TableHead>Manager</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {branches.map((b) => (
+                <TableRow key={b.id} data-inactive={!b.isActive}>
+                  <TableCell>
+                    <Link
+                      href={`/app/branches/${b.id}`}
+                      className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                      {b.fullName}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">{b.shortName}</div>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">{b.branchCode ?? "—"}</TableCell>
+                  <TableCell>{b.managerName ?? "—"}</TableCell>
+                  <TableCell className="text-xs">
+                    <div>{b.phone ?? "—"}</div>
+                    {b.email ? <div className="text-muted-foreground">{b.email}</div> : null}
+                  </TableCell>
+                  <TableCell>
+                    {b.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </SettingsShell>
     </div>
   );
 }

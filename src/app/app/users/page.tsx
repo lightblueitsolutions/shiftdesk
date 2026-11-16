@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -42,60 +43,62 @@ export default async function UsersPage({ searchParams }: PageProps<"/app/users"
         description="Everyone who signs in to ShiftDesk for your organisation."
         actions={addButton}
       />
-      <UsersTabs current="users" showRoles={can(user, "roles.manage")} />
+      <SettingsShell user={user} activeHref="/app/users">
+        <UsersTabs current="users" showRoles={can(user, "roles.manage")} />
 
-      {typeof created === "string" ? (
-        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
-          Created <strong>{created}</strong>. Give them their username and temporary password; they will choose their own password the first time they sign in.
-        </p>
-      ) : null}
+        {typeof created === "string" ? (
+          <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+            Created <strong>{created}</strong>. Give them their username and temporary password; they will choose their own password the first time they sign in.
+          </p>
+        ) : null}
 
-      {users.length === 0 ? (
-        <EmptyState
-          title={page > 1 ? "No more users" : "No users yet"}
-          description="Add the people who will manage rosters and approvals."
-          action={page > 1 ? undefined : addButton}
-        />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Branches</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.map((u) => (
-              <TableRow key={u.id} data-inactive={!u.isActive}>
-                <TableCell>
-                  <Link href={`/app/users/${u.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
-                    {u.fullName}
-                  </Link>
-                  <div className="font-mono text-xs text-muted-foreground">@{u.username}</div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {u.isEntityAdmin ? <Badge tone="positive">Entity admin</Badge> : null}
-                    <span>{u.roleName ?? (u.isEntityAdmin ? "" : "No role")}</span>
-                    {u.isApprover ? <Badge>Approver</Badge> : null}
-                  </div>
-                </TableCell>
-                <TableCell className="text-xs">{u.branchNames.length ? u.branchNames.join(", ") : "—"}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1.5">
-                    {u.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
-                    {u.isActive && u.mustChangePassword ? <Badge tone="warning">Awaiting first sign-in</Badge> : null}
-                  </div>
-                </TableCell>
+        {users.length === 0 ? (
+          <EmptyState
+            title={page > 1 ? "No more users" : "No users yet"}
+            description="Add the people who will manage rosters and approvals."
+            action={page > 1 ? undefined : addButton}
+          />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Branches</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {users.map((u) => (
+                <TableRow key={u.id} data-inactive={!u.isActive}>
+                  <TableCell>
+                    <Link href={`/app/users/${u.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                      {u.fullName}
+                    </Link>
+                    <div className="font-mono text-xs text-muted-foreground">@{u.username}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {u.isEntityAdmin ? <Badge tone="positive">Entity admin</Badge> : null}
+                      <span>{u.roleName ?? (u.isEntityAdmin ? "" : "No role")}</span>
+                      {u.isApprover ? <Badge>Approver</Badge> : null}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs">{u.branchNames.length ? u.branchNames.join(", ") : "—"}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1.5">
+                      {u.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+                      {u.isActive && u.mustChangePassword ? <Badge tone="warning">Awaiting first sign-in</Badge> : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
 
-      <Pager page={page} more={more} href={(p) => (p > 1 ? `/app/users?page=${p}` : "/app/users")} />
+        <Pager page={page} more={more} href={(p) => (p > 1 ? `/app/users?page=${p}` : "/app/users")} />
+      </SettingsShell>
     </div>
   );
 }

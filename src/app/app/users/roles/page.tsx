@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,32 +34,34 @@ export default async function RolesPage() {
           </Button>
         }
       />
-      <UsersTabs current="roles" showRoles />
+      <SettingsShell user={user} activeHref="/app/users/roles">
+        <UsersTabs current="roles" showRoles />
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Role</TableHead>
-            <TableHead>Permissions</TableHead>
-            <TableHead>Active users</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {roles.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <Link href={`/app/users/roles/${r.id}`} className="font-medium underline-offset-4 hover:underline">{r.name}</Link>
-                  {r.isSystem ? <Badge>Built-in</Badge> : null}
-                </div>
-                {r.description ? <div className="text-xs text-muted-foreground">{r.description}</div> : null}
-              </TableCell>
-              <TableCell>{r.permissionCount}</TableCell>
-              <TableCell>{r.userCount}</TableCell>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Role</TableHead>
+              <TableHead>Permissions</TableHead>
+              <TableHead>Active users</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {roles.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <Link href={`/app/users/roles/${r.id}`} className="font-medium underline-offset-4 hover:underline">{r.name}</Link>
+                    {r.isSystem ? <Badge>Built-in</Badge> : null}
+                  </div>
+                  {r.description ? <div className="text-xs text-muted-foreground">{r.description}</div> : null}
+                </TableCell>
+                <TableCell>{r.permissionCount}</TableCell>
+                <TableCell>{r.userCount}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </SettingsShell>
     </div>
   );
 }

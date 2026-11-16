@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -85,107 +86,109 @@ export default async function ActivityPage({ searchParams }: PageProps<"/app/act
         description="Every change to your organisation's records: who made it, when, and the value before and after. Entries cannot be edited or deleted."
       />
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4 text-sm">
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">Record type</span>
-          <Select name="table" defaultValue={table ?? ""} className="w-56">
-            <option value="">All records</option>
-            {Object.entries(TABLE_LABEL)
-              .sort((a, b) => a[1].localeCompare(b[1]))
-              .map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">From</span>
-          <Input type="date" name="from" defaultValue={from ?? ""} className="w-40" />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">To</span>
-          <Input type="date" name="to" defaultValue={to ?? ""} className="w-40" />
-        </label>
-        <Button type="submit">Filter</Button>
-        {table || from || to ? (
-          <Button asChild variant="ghost">
-            <Link href="/app/activity">Clear</Link>
-          </Button>
-        ) : null}
-      </form>
+      <SettingsShell user={user} activeHref="/app/activity">
+        <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4 text-sm">
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">Record type</span>
+            <Select name="table" defaultValue={table ?? ""} className="w-56">
+              <option value="">All records</option>
+              {Object.entries(TABLE_LABEL)
+                .sort((a, b) => a[1].localeCompare(b[1]))
+                .map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">From</span>
+            <Input type="date" name="from" defaultValue={from ?? ""} className="w-40" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">To</span>
+            <Input type="date" name="to" defaultValue={to ?? ""} className="w-40" />
+          </label>
+          <Button type="submit">Filter</Button>
+          {table || from || to ? (
+            <Button asChild variant="ghost">
+              <Link href="/app/activity">Clear</Link>
+            </Button>
+          ) : null}
+        </form>
 
-      {rows.length ? (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-40">When</TableHead>
-                <TableHead>Who</TableHead>
-                <TableHead>Record</TableHead>
-                <TableHead>What changed</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{when.format(new Date(r.occurredAt))}</TableCell>
-                  <TableCell>{r.actorName ?? <span className="text-muted-foreground">System</span>}</TableCell>
-                  <TableCell>
-                    <div className="font-medium">{TABLE_LABEL[r.table] ?? r.table}</div>
-                    {r.context ? <div className="text-xs text-muted-foreground">{r.context}</div> : null}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={ACTION[r.action].tone}>{ACTION[r.action].label}</Badge>
-                      {r.field ? (
-                        <span>
-                          <span className="font-medium">{fieldLabel(r.field)}</span>
-                          {": "}
-                          <span className="text-muted-foreground line-through decoration-muted-foreground/50">
-                            {shown(r.oldValue, when)}
-                          </span>
-                          {" → "}
-                          <span>{shown(r.newValue, when)}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
+        {rows.length ? (
+          <div className="overflow-x-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-40">When</TableHead>
+                  <TableHead>Who</TableHead>
+                  <TableHead>Record</TableHead>
+                  <TableHead>What changed</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : (
-        <EmptyState
-          title={page > 1 ? "No more entries" : "Nothing recorded yet"}
-          description={
-            table || from || to
-              ? "No changes match these filters."
-              : "Changes appear here as soon as anyone adds, edits or removes a record."
-          }
-        />
-      )}
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{when.format(new Date(r.occurredAt))}</TableCell>
+                    <TableCell>{r.actorName ?? <span className="text-muted-foreground">System</span>}</TableCell>
+                    <TableCell>
+                      <div className="font-medium">{TABLE_LABEL[r.table] ?? r.table}</div>
+                      {r.context ? <div className="text-xs text-muted-foreground">{r.context}</div> : null}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={ACTION[r.action].tone}>{ACTION[r.action].label}</Badge>
+                        {r.field ? (
+                          <span>
+                            <span className="font-medium">{fieldLabel(r.field)}</span>
+                            {": "}
+                            <span className="text-muted-foreground line-through decoration-muted-foreground/50">
+                              {shown(r.oldValue, when)}
+                            </span>
+                            {" → "}
+                            <span>{shown(r.newValue, when)}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <EmptyState
+            title={page > 1 ? "No more entries" : "Nothing recorded yet"}
+            description={
+              table || from || to
+                ? "No changes match these filters."
+                : "Changes appear here as soon as anyone adds, edits or removes a record."
+            }
+          />
+        )}
 
-      {page > 1 || more ? (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pages">
-          {page > 1 ? (
-            <Button asChild variant="outline">
-              <Link href={link(page - 1)}>Newer</Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">Page {page}</span>
-          {more ? (
-            <Button asChild variant="outline">
-              <Link href={link(page + 1)}>Older</Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-        </nav>
-      ) : null}
+        {page > 1 || more ? (
+          <nav className="flex items-center justify-between text-sm" aria-label="Pages">
+            {page > 1 ? (
+              <Button asChild variant="outline">
+                <Link href={link(page - 1)}>Newer</Link>
+              </Button>
+            ) : (
+              <span />
+            )}
+            <span className="text-muted-foreground">Page {page}</span>
+            {more ? (
+              <Button asChild variant="outline">
+                <Link href={link(page + 1)}>Older</Link>
+              </Button>
+            ) : (
+              <span />
+            )}
+          </nav>
+        ) : null}
+      </SettingsShell>
     </div>
   );
 }
