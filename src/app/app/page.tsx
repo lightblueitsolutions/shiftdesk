@@ -144,6 +144,9 @@ export default async function DashboardPage() {
           ) : (
             <div className="text-sm text-muted-foreground">{d ? DAY_LABEL[d.dayType] : "No shift scheduled"}</div>
           )}
+          <Link href="/app/time-clock" className="text-sm font-medium text-primary hover:underline">
+            Open Time Clock
+          </Link>
         </CardContent>
       </Card>
     );
@@ -202,8 +205,11 @@ export default async function DashboardPage() {
           <CardTitle>Who&apos;s Working</CardTitle>
           <CardDescription>{formatDay(today)}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
           <WhosWorking working={working} noShow={noShow} canClockOut={can(user, "timesheets.manage")} returnTo="/app" />
+          <Link href="/app/timesheets" className="text-sm font-medium text-primary hover:underline">
+            View full timesheet
+          </Link>
         </CardContent>
       </Card>
     );
