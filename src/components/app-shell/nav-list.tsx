@@ -117,7 +117,10 @@ export function DrawerNav({ menu, admin }: { menu: NavMenu[]; admin: NavMenu | n
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto">
         {[...menu, ...(admin ? [admin] : [])].map((item) => {
           const active = isMenuActive(item, pathname);
-          const links = item.children ?? [];
+          // The settings gear is a single destination with its own landing
+          // page of categories, not a flyout of unrelated pages — unlike the
+          // module headings, it never expands into a sub-link list here.
+          const links = item === admin ? [] : item.children ?? [];
           return (
             <div key={item.label} className="flex flex-col gap-0.5">
               <Link
