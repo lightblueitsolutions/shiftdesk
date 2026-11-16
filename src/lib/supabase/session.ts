@@ -34,10 +34,12 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Calling getUser() is what performs the refresh. Do not remove it, and do
-  // not replace it with getSession(), which reads the cookie without
-  // revalidating the token against the auth server.
-  await supabase.auth.getUser();
+  // getClaims() refreshes an expired session (rotating the cookies above) and
+  // verifies the JWT's signature against the project's ES256 public key, which
+  // is fetched once and cached. Unlike getUser() it makes no auth-server round
+  // trip per request, which was a fixed cost on every module click. Do not
+  // replace it with getSession(), which trusts the cookie without verifying.
+  await supabase.auth.getClaims();
 
   return response;
 }

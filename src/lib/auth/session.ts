@@ -43,17 +43,19 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // Verified locally against the project's asymmetric signing key, so no
+  // auth-server round trip. Every query below still runs under RLS with the
+  // same token, so a forged or expired one gets nothing back.
+  const { data: auth } = await supabase.auth.getClaims();
+  const authUserId = auth?.claims.sub;
+  if (!authUserId) return null;
 
   const { data } = await supabase
     .from("users")
     .select(
       "id, username, full_name, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
     )
-    .eq("auth_user_id", user.id)
+    .eq("auth_user_id", authUserId)
     .eq("is_active", true)
     .maybeSingle();
 
