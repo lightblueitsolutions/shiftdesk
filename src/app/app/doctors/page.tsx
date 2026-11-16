@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { MessageCircle, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -22,10 +23,19 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
   if (!user) redirect("/sign-in");
   if (!can(user, "doctors.view")) notFound();
 
-  const { category: raw, saved } = await searchParams;
+  const { category: raw, saved, page: pageRaw } = await searchParams;
   const category: DoctorCategory | null = raw === "permanent" || raw === "on_call" ? raw : null;
-  const doctors = await listDoctors(category);
+  const page = pageParam(pageRaw);
+  const { rows: doctors, more } = await listDoctors(category, page);
   const canManage = can(user, "doctors.manage");
+
+  const pageHref = (p: number) => {
+    const q = new URLSearchParams();
+    if (category) q.set("category", category);
+    if (p > 1) q.set("page", String(p));
+    const s = q.toString();
+    return s ? `/app/doctors?${s}` : "/app/doctors";
+  };
 
   const addButton = canManage ? (
     <Button asChild>
@@ -73,9 +83,9 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
 
       {doctors.length === 0 ? (
         <EmptyState
-          title={category ? `No ${CATEGORY_LABEL[category].toLowerCase()} doctors` : "No doctors yet"}
+          title={page > 1 ? "No more doctors" : category ? `No ${CATEGORY_LABEL[category].toLowerCase()} doctors` : "No doctors yet"}
           description="Add a doctor, assign their branches and set their hourly rate at each."
-          action={addButton}
+          action={page > 1 ? undefined : addButton}
         />
       ) : (
         <Table>
@@ -129,6 +139,8 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
           </TableBody>
         </Table>
       )}
+
+      <Pager page={page} more={more} href={pageHref} />
     </div>
   );
 }
