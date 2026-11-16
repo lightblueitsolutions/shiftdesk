@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay } from "@/lib/timesheets/data";
 
-import { SelfClock } from "./self-clock";
+import { SelfClock } from "@/components/timesheets/self-clock";
 
 export const instant = false;
 
