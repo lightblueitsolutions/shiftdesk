@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 
 import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
@@ -30,8 +31,10 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
 
   const params = await searchParams;
   const status = TABS.some((t) => t.value === params.status) ? (params.status as LeaveStatus | "all") : "pending";
-  const rows = await listLeave(status === "all" ? null : status, null);
+  const page = pageParam(params.page);
+  const { rows, more } = await listLeave(status === "all" ? null : status, null, page);
   const canFile = canSelf(user, "self.leave.apply");
+  const pageHref = (p: number) => `/app/leave?status=${status}${p > 1 ? `&page=${p}` : ""}`;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -69,7 +72,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
 
       {rows.length === 0 ? (
         <EmptyState
-          title={status === "pending" ? "Nothing waiting" : "No requests"}
+          title={page > 1 ? "No more requests" : status === "pending" ? "Nothing waiting" : "No requests"}
           description={status === "pending" ? "New leave requests appear here for a decision." : "No leave requests match this filter."}
         />
       ) : (
@@ -111,6 +114,8 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
           </TableBody>
         </Table>
       )}
+
+      <Pager page={page} more={more} href={pageHref} />
     </div>
   );
 }

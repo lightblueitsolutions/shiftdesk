@@ -138,14 +138,23 @@ function toSwap(r: RawSwap): SwapRow {
   };
 }
 
-export async function listSwaps(pending: boolean): Promise<SwapRow[]> {
+export const REQUESTS_PAGE_SIZE = 50;
+
+export async function listSwaps(pending: boolean, page: number): Promise<{ rows: SwapRow[]; more: boolean }> {
   const supabase = await createClient();
-  const q = supabase.from("shift_swap_requests").select(SWAP_COLUMNS).order("created_at", { ascending: false }).limit(200);
+  const start = (page - 1) * REQUESTS_PAGE_SIZE;
+  const q = supabase
+    .from("shift_swap_requests")
+    .select(SWAP_COLUMNS)
+    .order("created_at", { ascending: false })
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + REQUESTS_PAGE_SIZE);
   const { data, error } = await (pending
     ? q.in("status", ["pending_counterparty", "pending_approver"]).gt("expires_at", new Date().toISOString())
     : q);
   if (error) throw new Error(`Could not load swaps: ${error.message}`);
-  return ((data ?? []) as unknown as RawSwap[]).map(toSwap);
+  const rows = (data ?? []) as unknown as RawSwap[];
+  return { rows: rows.slice(0, REQUESTS_PAGE_SIZE).map(toSwap), more: rows.length > REQUESTS_PAGE_SIZE };
 }
 
 export async function getSwap(id: string): Promise<SwapRow | null> {
@@ -199,12 +208,19 @@ function toOffer(r: RawOffer): OfferRow {
   };
 }
 
-export async function listOffers(live: boolean): Promise<OfferRow[]> {
+export async function listOffers(live: boolean, page: number): Promise<{ rows: OfferRow[]; more: boolean }> {
   const supabase = await createClient();
-  const q = supabase.from("shift_offers").select(OFFER_COLUMNS).order("created_at", { ascending: false }).limit(200);
+  const start = (page - 1) * REQUESTS_PAGE_SIZE;
+  const q = supabase
+    .from("shift_offers")
+    .select(OFFER_COLUMNS)
+    .order("created_at", { ascending: false })
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + REQUESTS_PAGE_SIZE);
   const { data, error } = await (live ? q.in("status", ["open", "claimed"]).gt("expires_at", new Date().toISOString()) : q);
   if (error) throw new Error(`Could not load offers: ${error.message}`);
-  return ((data ?? []) as unknown as RawOffer[]).map(toOffer);
+  const rows = (data ?? []) as unknown as RawOffer[];
+  return { rows: rows.slice(0, REQUESTS_PAGE_SIZE).map(toOffer), more: rows.length > REQUESTS_PAGE_SIZE };
 }
 
 export async function getOffer(id: string): Promise<OfferRow | null> {

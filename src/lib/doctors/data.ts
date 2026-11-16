@@ -49,23 +49,35 @@ export type BranchChoice = {
   defaultCasualLeaveQuota: number;
 };
 
+export const DOCTORS_PAGE_SIZE = 50;
+
 /** RLS scopes all of these to the caller's entity, as elsewhere. */
-export async function listDoctors(category: DoctorCategory | null): Promise<DoctorListRow[]> {
+export async function listDoctors(
+  category: DoctorCategory | null,
+  page: number,
+): Promise<{ rows: DoctorListRow[]; more: boolean }> {
   const supabase = await createClient();
+  const start = (page - 1) * DOCTORS_PAGE_SIZE;
 
   let query = supabase
     .from("doctors")
     .select("id, full_name, category_code, mobile, home_branch_id, availability, available_till, is_active")
     .order("is_active", { ascending: false })
-    .order("full_name");
+    .order("full_name")
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + DOCTORS_PAGE_SIZE);
   if (category) query = query.eq("category_code", category);
 
-  const [{ data, error }, { data: links }, { data: branches }] = await Promise.all([
-    query,
-    supabase.from("doctor_branches").select("doctor_id, branch_id"),
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load doctors: ${error.message}`);
+  const more = (data ?? []).length > DOCTORS_PAGE_SIZE;
+  const page_ = (data ?? []).slice(0, DOCTORS_PAGE_SIZE);
+  const ids = page_.map((d) => d.id);
+
+  const [{ data: links }, { data: branches }] = await Promise.all([
+    ids.length ? supabase.from("doctor_branches").select("doctor_id, branch_id").in("doctor_id", ids) : Promise.resolve({ data: [] }),
     supabase.from("branches").select("id, short_name"),
   ]);
-  if (error) throw new Error(`Could not load doctors: ${error.message}`);
 
   const name = new Map((branches ?? []).map((b) => [b.id, b.short_name]));
   const assigned = new Map<string, string[]>();
@@ -74,17 +86,20 @@ export async function listDoctors(category: DoctorCategory | null): Promise<Doct
     if (n) assigned.set(l.doctor_id, [...(assigned.get(l.doctor_id) ?? []), n]);
   }
 
-  return (data ?? []).map((d) => ({
-    id: d.id,
-    fullName: d.full_name,
-    category: d.category_code as DoctorCategory,
-    mobile: d.mobile,
-    homeBranch: d.home_branch_id ? (name.get(d.home_branch_id) ?? null) : null,
-    branches: (assigned.get(d.id) ?? []).sort(),
-    availability: d.availability as Availability | null,
-    availableTill: d.available_till,
-    isActive: d.is_active,
-  }));
+  return {
+    rows: page_.map((d) => ({
+      id: d.id,
+      fullName: d.full_name,
+      category: d.category_code as DoctorCategory,
+      mobile: d.mobile,
+      homeBranch: d.home_branch_id ? (name.get(d.home_branch_id) ?? null) : null,
+      branches: (assigned.get(d.id) ?? []).sort(),
+      availability: d.availability as Availability | null,
+      availableTill: d.available_till,
+      isActive: d.is_active,
+    })),
+    more,
+  };
 }
 
 /** `today` is the entity's local date; rates are read as of it. */

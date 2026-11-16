@@ -5,10 +5,11 @@ import { Plus, Star } from "lucide-react";
 
 import { Notice } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { listFeedback, type FeedbackKind } from "@/lib/feedback/data";
+import { feedbackSummary, listFeedback, type FeedbackKind } from "@/lib/feedback/data";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -22,21 +23,8 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
 
   const params = await searchParams;
   const kind: FeedbackKind | null = params.kind === "complaint" || params.kind === "review" ? params.kind : null;
-  const all = await listFeedback(null, null);
-  const rows = kind ? all.filter((r) => r.kind === kind) : all;
-
-  // Per-doctor summary across everything visible to the caller.
-  const byDoctor = new Map<string, { name: string; complaints: number; reviews: number; stars: number }>();
-  for (const r of all) {
-    const s = byDoctor.get(r.doctorId) ?? { name: r.doctorName, complaints: 0, reviews: 0, stars: 0 };
-    if (r.kind === "complaint") s.complaints += 1;
-    else {
-      s.reviews += 1;
-      s.stars += r.rating;
-    }
-    byDoctor.set(r.doctorId, s);
-  }
-  const summary = [...byDoctor.values()].sort((a, b) => b.complaints - a.complaints || a.name.localeCompare(b.name));
+  const page = pageParam(params.page);
+  const [{ rows, more }, summary] = await Promise.all([listFeedback(kind, null, page), feedbackSummary()]);
 
   const tab = (value: FeedbackKind | null, label: string) => (
     <Link
@@ -51,6 +39,13 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
       {label}
     </Link>
   );
+  const pageHref = (p: number) => {
+    const q = new URLSearchParams();
+    if (kind) q.set("kind", kind);
+    if (p > 1) q.set("page", String(p));
+    const s = q.toString();
+    return s ? `/app/feedback?${s}` : "/app/feedback";
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -73,8 +68,8 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
       {summary.length ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {summary.slice(0, 8).map((s) => (
-            <div key={s.name} className="rounded-lg border bg-card p-4 text-sm">
-              <div className="truncate font-semibold">{s.name}</div>
+            <div key={s.doctorId} className="rounded-lg border bg-card p-4 text-sm">
+              <div className="truncate font-semibold">{s.doctorName}</div>
               <div className="mt-2 flex items-center gap-3 text-muted-foreground">
                 <span className={cn(s.complaints && "font-medium text-destructive")}>
                   {s.complaints} complaint{s.complaints === 1 ? "" : "s"}
@@ -96,7 +91,10 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
       </nav>
 
       {rows.length === 0 ? (
-        <EmptyState title="Nothing recorded" description="Complaints and reviews about doctors appear here once recorded." />
+        <EmptyState
+          title={page > 1 ? "No more entries" : "Nothing recorded"}
+          description="Complaints and reviews about doctors appear here once recorded."
+        />
       ) : (
         <Table>
           <TableHeader>
@@ -135,6 +133,8 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
           </TableBody>
         </Table>
       )}
+
+      <Pager page={page} more={more} href={pageHref} />
     </div>
   );
 }
