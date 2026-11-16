@@ -71,14 +71,27 @@ function toRow(r: Raw): RegRow {
   };
 }
 
-export async function listRegularisations(status: RegStatus | null, doctorId: string | null): Promise<RegRow[]> {
+export const REGULARISATION_PAGE_SIZE = 50;
+
+export async function listRegularisations(
+  status: RegStatus | null,
+  doctorId: string | null,
+  page: number,
+): Promise<{ rows: RegRow[]; more: boolean }> {
   const supabase = await createClient();
-  let q = supabase.from("regularisation_requests").select(COLUMNS).order("created_at", { ascending: false }).limit(200);
+  const start = (page - 1) * REGULARISATION_PAGE_SIZE;
+  let q = supabase
+    .from("regularisation_requests")
+    .select(COLUMNS)
+    .order("created_at", { ascending: false })
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + REGULARISATION_PAGE_SIZE);
   if (status) q = q.eq("status", status);
   if (doctorId) q = q.eq("doctor_id", doctorId);
   const { data, error } = await q;
   if (error) throw new Error(`Could not load regularisations: ${error.message}`);
-  return ((data ?? []) as unknown as Raw[]).map(toRow);
+  const rows = (data ?? []) as unknown as Raw[];
+  return { rows: rows.slice(0, REGULARISATION_PAGE_SIZE).map(toRow), more: rows.length > REGULARISATION_PAGE_SIZE };
 }
 
 export async function getRegularisation(id: string): Promise<RegRow | null> {

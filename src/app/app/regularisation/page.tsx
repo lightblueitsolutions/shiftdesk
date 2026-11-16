@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { clock, RegStatusBadge } from "@/components/regularisation/status";
 import { Notice } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -32,9 +33,11 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
 
   const params = await searchParams;
   const status = TABS.some((t) => t.value === params.status) ? (params.status as RegStatus | "all") : "pending";
+  const page = pageParam(params.page);
   // A doctor sees their own; staff see what RLS lets them.
-  const rows = await listRegularisations(status === "all" ? null : status, staff ? null : user.doctorId);
+  const { rows, more } = await listRegularisations(status === "all" ? null : status, staff ? null : user.doctorId, page);
   const tz = user.entity.timezone;
+  const pageHref = (p: number) => `/app/regularisation?status=${status}${p > 1 ? `&page=${p}` : ""}`;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -110,10 +113,12 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
         </div>
       ) : (
         <EmptyState
-          title={status === "pending" ? "Nothing waiting" : "No requests"}
+          title={page > 1 ? "No more requests" : status === "pending" ? "Nothing waiting" : "No requests"}
           description={status === "pending" ? "No regularisation is waiting for a decision." : "No regularisation requests in this list."}
         />
       )}
+
+      <Pager page={page} more={more} href={pageHref} />
     </div>
   );
 }
