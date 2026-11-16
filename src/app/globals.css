@@ -15,7 +15,11 @@
  */
 
 :root {
-  --radius: 0.625rem;
+  /* Two-tier radius: controls (button/input/select) sit at radius-md,
+     surfaces (card/table/dropdown/hover-panel) sit at radius-lg. Nothing in
+     the app should reach for an arbitrary rounded-[Npx] value — if a radius
+     is needed, it belongs in one of these two tiers. */
+  --radius: 0.5rem;
 
   /* Brand */
   --brand-blue: #1b4f8a;

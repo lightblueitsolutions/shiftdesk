@@ -35,7 +35,7 @@ export function HoverPanel({
   return (
     <div
       className={cn(
-        "invisible absolute top-full z-60 min-w-[210px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[0_14px_32px_rgba(20,30,50,0.10)] transition-[opacity,transform,visibility] duration-150",
+        "invisible absolute top-full z-60 min-w-[210px] -translate-y-1.5 rounded-lg border bg-popover p-1.5 opacity-0 shadow-md transition-[opacity,transform,visibility] duration-150",
         "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
         "group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
         align === "right" ? "right-0" : "left-0",
@@ -54,7 +54,7 @@ export function PanelLink({ link, pathname }: { link: NavLink; pathname: string 
       href={link.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "block whitespace-nowrap rounded-[7px] px-3 py-[9px] text-[13.5px] text-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted focus-visible:text-primary",
+        "block whitespace-nowrap rounded-md px-3 py-2 text-sm text-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted focus-visible:text-primary",
         active && "font-semibold text-primary",
       )}
     >

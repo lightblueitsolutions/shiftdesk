@@ -118,7 +118,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => void signOut()}
-            className="block w-full rounded-[7px] px-3 py-[9px] text-left text-[13.5px] text-destructive outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
+            className="block w-full rounded-md px-3 py-2 text-left text-sm text-destructive outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
           >
             Logout
           </button>
