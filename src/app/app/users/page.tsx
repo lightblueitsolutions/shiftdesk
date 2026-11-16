@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -20,8 +21,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/app/users"
   if (!user) redirect("/sign-in");
   if (!can(user, "users.view")) notFound();
 
-  const { created } = await searchParams;
-  const users = await listUsers();
+  const { created, page: pageRaw } = await searchParams;
+  const page = pageParam(pageRaw);
+  const { rows: users, more } = await listUsers(page);
   const canManage = can(user, "users.manage");
 
   const addButton = canManage ? (
@@ -49,7 +51,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/app/users"
       ) : null}
 
       {users.length === 0 ? (
-        <EmptyState title="No users yet" description="Add the people who will manage rosters and approvals." action={addButton} />
+        <EmptyState
+          title={page > 1 ? "No more users" : "No users yet"}
+          description="Add the people who will manage rosters and approvals."
+          action={page > 1 ? undefined : addButton}
+        />
       ) : (
         <Table>
           <TableHeader>
@@ -88,6 +94,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/app/users"
           </TableBody>
         </Table>
       )}
+
+      <Pager page={page} more={more} href={(p) => (p > 1 ? `/app/users?page=${p}` : "/app/users")} />
     </div>
   );
 }

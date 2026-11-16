@@ -31,26 +31,34 @@ export type UserDetail = {
 export type RoleOption = { id: string; name: string };
 export type BranchOption = { id: string; name: string; isActive: boolean };
 
+export const USERS_PAGE_SIZE = 50;
+
 /**
  * As with branches, no entity filter is written here: RLS scopes `users`,
  * `roles` and `user_branches` to the caller's entity.
  */
-export async function listUsers(): Promise<UserListRow[]> {
+export async function listUsers(page: number): Promise<{ rows: UserListRow[]; more: boolean }> {
   const supabase = await createClient();
+  const start = (page - 1) * USERS_PAGE_SIZE;
 
-  const [{ data: users, error }, { data: roles }, { data: links }, { data: branches }] =
-    await Promise.all([
-      supabase
-        .from("users")
-        .select("id, username, full_name, phone, role_id, is_entity_admin, is_approver, is_active, must_change_password")
-        .order("is_active", { ascending: false })
-        .order("full_name"),
-      supabase.from("roles").select("id, name"),
-      supabase.from("user_branches").select("user_id, branch_id"),
-      supabase.from("branches").select("id, short_name"),
-    ]);
-
+  const { data: users, error } = await supabase
+    .from("users")
+    .select("id, username, full_name, phone, role_id, is_entity_admin, is_approver, is_active, must_change_password")
+    .order("is_active", { ascending: false })
+    .order("full_name")
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + USERS_PAGE_SIZE);
   if (error) throw new Error(`Could not load users: ${error.message}`);
+  const more = (users ?? []).length > USERS_PAGE_SIZE;
+  const page_ = (users ?? []).slice(0, USERS_PAGE_SIZE);
+  const ids = page_.map((u) => u.id);
+  const roleIds = [...new Set(page_.map((u) => u.role_id).filter((id): id is string => Boolean(id)))];
+
+  const [{ data: roles }, { data: links }, { data: branches }] = await Promise.all([
+    roleIds.length ? supabase.from("roles").select("id, name").in("id", roleIds) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("user_branches").select("user_id, branch_id").in("user_id", ids) : Promise.resolve({ data: [] }),
+    supabase.from("branches").select("id, short_name"),
+  ]);
 
   const roleName = new Map((roles ?? []).map((r) => [r.id, r.name]));
   const branchName = new Map((branches ?? []).map((b) => [b.id, b.short_name]));
@@ -61,18 +69,21 @@ export async function listUsers(): Promise<UserListRow[]> {
     branchesOf.set(link.user_id, [...(branchesOf.get(link.user_id) ?? []), name]);
   }
 
-  return (users ?? []).map((u) => ({
-    id: u.id,
-    username: u.username,
-    fullName: u.full_name,
-    phone: u.phone,
-    roleName: u.role_id ? (roleName.get(u.role_id) ?? null) : null,
-    isEntityAdmin: u.is_entity_admin,
-    isApprover: u.is_approver,
-    isActive: u.is_active,
-    mustChangePassword: u.must_change_password,
-    branchNames: (branchesOf.get(u.id) ?? []).sort(),
-  }));
+  return {
+    rows: page_.map((u) => ({
+      id: u.id,
+      username: u.username,
+      fullName: u.full_name,
+      phone: u.phone,
+      roleName: u.role_id ? (roleName.get(u.role_id) ?? null) : null,
+      isEntityAdmin: u.is_entity_admin,
+      isApprover: u.is_approver,
+      isActive: u.is_active,
+      mustChangePassword: u.must_change_password,
+      branchNames: (branchesOf.get(u.id) ?? []).sort(),
+    })),
+    more,
+  };
 }
 
 export async function getUser(id: string): Promise<UserDetail | null> {
