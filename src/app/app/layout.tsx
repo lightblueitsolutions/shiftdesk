@@ -16,22 +16,23 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getCurrentUser();
+  // The branch list needs only the session cookie, not the profile, so it is
+  // fetched alongside the user rather than after it. RLS returns nothing to a
+  // signed-out caller, who is redirected below anyway.
+  const [user, { data: branches }] = await Promise.all([
+    getCurrentUser(),
+    createClient().then((supabase) =>
+      supabase.from("branches").select("id, short_name").eq("is_active", true).order("short_name"),
+    ),
+  ]);
   if (!user) redirect("/sign-in");
   // Blueprint §6: an administrator-issued password must be replaced before
   // anything else. Enforced here, in the layout, so no module page can be
   // reached around it.
   if (user.mustChangePassword) redirect("/change-password");
 
-  // RLS already limits this to the branches the user may see, so the count is
-  // theirs rather than the entity's.
-  const supabase = await createClient();
-  const { data: branches } = await supabase
-    .from("branches")
-    .select("id, short_name")
-    .eq("is_active", true)
-    .order("short_name");
-
+  // RLS already limits the branch list to the ones the user may see, so the
+  // count is theirs rather than the entity's.
   const visible = branches ?? [];
   const branchLabel =
     visible.length === 1 ? visible[0].short_name : `${visible.length} branches`;
