@@ -79,20 +79,29 @@ function toRow(r: Raw): LeaveRow {
   };
 }
 
-/** Requests in one status, the approver's exceptions (over quota) first. */
-export async function listLeave(status: LeaveStatus | null, doctorId: string | null): Promise<LeaveRow[]> {
+export const LEAVE_PAGE_SIZE = 50;
+
+/** One page of requests in one status, the approver's exceptions (over quota) first. */
+export async function listLeave(
+  status: LeaveStatus | null,
+  doctorId: string | null,
+  page: number,
+): Promise<{ rows: LeaveRow[]; more: boolean }> {
   const supabase = await createClient();
+  const start = (page - 1) * LEAVE_PAGE_SIZE;
   let query = supabase
     .from("leave_requests")
     .select(COLUMNS)
     .order("is_over_quota", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(200);
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + LEAVE_PAGE_SIZE);
   if (status) query = query.eq("status", status);
   if (doctorId) query = query.eq("doctor_id", doctorId);
   const { data, error } = await query;
   if (error) throw new Error(`Could not load leave: ${error.message}`);
-  return ((data ?? []) as unknown as Raw[]).map(toRow);
+  const rows = (data ?? []) as unknown as Raw[];
+  return { rows: rows.slice(0, LEAVE_PAGE_SIZE).map(toRow), more: rows.length > LEAVE_PAGE_SIZE };
 }
 
 export async function getLeave(id: string): Promise<LeaveRow | null> {
