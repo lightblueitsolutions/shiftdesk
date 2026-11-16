@@ -57,14 +57,56 @@ const toRow = (r: Raw): FeedbackRow => ({
   createdAt: r.created_at,
 });
 
-export async function listFeedback(kind: FeedbackKind | null, doctorId: string | null): Promise<FeedbackRow[]> {
+export const FEEDBACK_PAGE_SIZE = 50;
+
+export async function listFeedback(
+  kind: FeedbackKind | null,
+  doctorId: string | null,
+  page: number,
+): Promise<{ rows: FeedbackRow[]; more: boolean }> {
   const supabase = await createClient();
-  let q = supabase.from("doctor_feedback").select(COLUMNS).order("created_at", { ascending: false }).limit(300);
+  const start = (page - 1) * FEEDBACK_PAGE_SIZE;
+  let q = supabase
+    .from("doctor_feedback")
+    .select(COLUMNS)
+    .order("created_at", { ascending: false })
+    // One extra row tells us whether a next page exists without a count.
+    .range(start, start + FEEDBACK_PAGE_SIZE);
   if (kind) q = q.eq("kind", kind);
   if (doctorId) q = q.eq("doctor_id", doctorId);
   const { data, error } = await q;
   if (error) throw new Error(`Could not load feedback: ${error.message}`);
-  return ((data ?? []) as unknown as Raw[]).map(toRow);
+  const rows = (data ?? []) as unknown as Raw[];
+  return { rows: rows.slice(0, FEEDBACK_PAGE_SIZE).map(toRow), more: rows.length > FEEDBACK_PAGE_SIZE };
+}
+
+export type FeedbackSummaryRow = { doctorId: string; doctorName: string; complaints: number; reviews: number; stars: number };
+
+/**
+ * Per-doctor complaint/review counts for the summary cards: narrow columns,
+ * no joins, capped well above what one clinic accumulates between look-ins.
+ * A true per-doctor aggregate (a view or RPC) is the next step if an entity
+ * ever logs more than this in its lifetime.
+ */
+export async function feedbackSummary(): Promise<FeedbackSummaryRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("doctor_feedback")
+    .select("doctor_id, kind, rating, doctors(full_name)")
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  if (error) throw new Error(`Could not load feedback: ${error.message}`);
+  const by = new Map<string, FeedbackSummaryRow>();
+  for (const r of (data ?? []) as unknown as { doctor_id: string; kind: FeedbackKind; rating: number; doctors: { full_name: string } | null }[]) {
+    const s = by.get(r.doctor_id) ?? { doctorId: r.doctor_id, doctorName: r.doctors?.full_name ?? "—", complaints: 0, reviews: 0, stars: 0 };
+    if (r.kind === "complaint") s.complaints += 1;
+    else {
+      s.reviews += 1;
+      s.stars += r.rating;
+    }
+    by.set(r.doctor_id, s);
+  }
+  return [...by.values()].sort((a, b) => b.complaints - a.complaints || a.doctorName.localeCompare(b.doctorName));
 }
 
 export async function getFeedback(id: string): Promise<FeedbackRow | null> {
