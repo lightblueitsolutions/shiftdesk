@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Building2, ScrollText, ShieldCheck, Stethoscope, UsersRound } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listApprovalRules, listApproverChoices } from "@/lib/settings/approvals";
@@ -23,7 +22,6 @@ const TABS = [
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
   { value: "approvals", label: "Approvals" },
-  { value: "masters", label: "Masters" },
 ] as const;
 
 const MASTERS = [
@@ -46,58 +44,70 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   if (!s) notFound();
   const approvals =
     tab === "approvals" ? await Promise.all([listApprovalRules(), listApproverChoices()]) : null;
+  const masters = MASTERS.filter((m) => can(user, m.permission));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <PageHeader
         title="Settings"
         description={`${s.legalName} · Org ID ${s.orgId}`}
         actions={<Badge tone={s.subscriptionStatus === "active" ? "positive" : "warning"}>{`${s.tier[0].toUpperCase()}${s.tier.slice(1)} plan · ${s.subscriptionStatus}`}</Badge>}
       />
-      <nav aria-label="Settings sections" className="flex gap-6 overflow-x-auto border-b">
-        {TABS.map((t) => (
-          <Link
-            key={t.value}
-            href={`/app/settings?tab=${t.value}`}
-            aria-current={tab === t.value ? "page" : undefined}
-            className={cn(
-              "-mb-px whitespace-nowrap border-b-2 px-1 pb-2 text-sm font-medium transition-colors",
-              tab === t.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      {notice ? (
-        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
-          {notice}
-        </p>
-      ) : null}
 
-      {tab === "organisation" ? (
-        <OrganisationForm key={JSON.stringify(s)} s={s} zones={timeZones(s.timezone)} />
-      ) : null}
-      {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
-      {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
-      {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
-      {tab === "masters" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {MASTERS.filter((m) => can(user, m.permission)).map((m) => (
-            <Link key={m.href} href={m.href} className="group">
-              <Card className="h-full transition-colors group-hover:border-primary/40">
-                <CardContent className="flex gap-3 pt-6">
-                  <m.icon className="mt-0.5 size-5 shrink-0 text-primary" />
-                  <div>
-                    <div className="font-semibold group-hover:text-primary">{m.label}</div>
-                    <p className="mt-1 text-sm text-muted-foreground">{m.text}</p>
-                  </div>
-                </CardContent>
-              </Card>
+      <div className="flex flex-col gap-6 sm:flex-row">
+        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto sm:w-56 sm:shrink-0 sm:flex-col sm:overflow-visible">
+          <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:block">
+            Entity Settings
+          </p>
+          {TABS.map((t) => (
+            <Link
+              key={t.value}
+              href={`/app/settings?tab=${t.value}`}
+              aria-current={tab === t.value ? "page" : undefined}
+              className={cn(
+                "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors sm:whitespace-normal",
+                tab === t.value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {t.label}
             </Link>
           ))}
+
+          {masters.length ? (
+            <>
+              <p className="hidden px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:block">
+                Master Lists
+              </p>
+              {masters.map((m) => (
+                <Link
+                  key={m.href}
+                  href={m.href}
+                  title={m.text}
+                  className="flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:whitespace-normal"
+                >
+                  <m.icon className="size-4 shrink-0" />
+                  {m.label}
+                </Link>
+              ))}
+            </>
+          ) : null}
+        </nav>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {notice ? (
+            <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+              {notice}
+            </p>
+          ) : null}
+
+          {tab === "organisation" ? (
+            <OrganisationForm key={JSON.stringify(s)} s={s} zones={timeZones(s.timezone)} />
+          ) : null}
+          {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
+          {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
+          {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
