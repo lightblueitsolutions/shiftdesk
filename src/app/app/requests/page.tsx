@@ -5,6 +5,7 @@ import { ArrowLeftRight, Megaphone } from "lucide-react";
 
 import { Notice, OfferBadge, SwapBadge, shiftLabel } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -23,12 +24,14 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/req
   const params = await searchParams;
   const view = params.view === "offers" ? "offers" : "swaps";
   const history = params.show === "all";
+  const page = pageParam(params.page);
   const settings = await requestSettings(user.entity.id);
   const canManage = can(user, "requests.manage");
-  const [swaps, offers] = await Promise.all([
-    view === "swaps" ? listSwaps(!history) : Promise.resolve([]),
-    view === "offers" ? listOffers(!history) : Promise.resolve([]),
+  const [{ rows: swaps, more: moreSwaps }, { rows: offers, more: moreOffers }] = await Promise.all([
+    view === "swaps" ? listSwaps(!history, page) : Promise.resolve({ rows: [], more: false }),
+    view === "offers" ? listOffers(!history, page) : Promise.resolve({ rows: [], more: false }),
   ]);
+  const pageHref = (p: number) => `/app/requests?view=${view}${history ? "&show=all" : ""}${p > 1 ? `&page=${p}` : ""}`;
 
   const tab = (v: string, label: string) => (
     <Link
@@ -103,7 +106,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/req
 
       {view === "swaps" ? (
         swaps.length === 0 ? (
-          <EmptyState title={history ? "No swaps yet" : "No pending swaps"} description="A swap raised for a doctor appears here until it is decided or expires." />
+          <EmptyState title={page > 1 ? "No more swaps" : history ? "No swaps yet" : "No pending swaps"} description="A swap raised for a doctor appears here until it is decided or expires." />
         ) : (
           <Table>
             <TableHeader>
@@ -134,36 +137,42 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/req
             </TableBody>
           </Table>
         )
-      ) : offers.length === 0 ? (
-        <EmptyState title={history ? "No offers yet" : "No open shifts"} description="An offered shift appears here until it is confirmed, withdrawn or starts." />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Shift</TableHead>
-              <TableHead>Claims</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Posted</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {offers.map((o) => (
-              <TableRow key={o.id}>
-                <TableCell>
-                  <Link href={`/app/requests/offer/${o.id}`} className="font-medium underline-offset-4 hover:underline">
-                    {shiftLabel(o.shift)}
-                  </Link>
-                </TableCell>
-                <TableCell>{o.claims.length ? (o.claims.find((c) => c.status === "won")?.name ?? `${o.claims.length}`) : "None yet"}</TableCell>
-                <TableCell>
-                  <OfferBadge status={o.status} />
-                </TableCell>
-                <TableCell className="text-muted-foreground">{fmt(o.createdAt)}</TableCell>
+      ) : null}
+      {view === "swaps" ? <Pager page={page} more={moreSwaps} href={pageHref} /> : null}
+
+      {view === "offers" ? (
+        offers.length === 0 ? (
+          <EmptyState title={page > 1 ? "No more offers" : history ? "No offers yet" : "No open shifts"} description="An offered shift appears here until it is confirmed, withdrawn or starts." />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Shift</TableHead>
+                <TableHead>Claims</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Posted</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {offers.map((o) => (
+                <TableRow key={o.id}>
+                  <TableCell>
+                    <Link href={`/app/requests/offer/${o.id}`} className="font-medium underline-offset-4 hover:underline">
+                      {shiftLabel(o.shift)}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{o.claims.length ? (o.claims.find((c) => c.status === "won")?.name ?? `${o.claims.length}`) : "None yet"}</TableCell>
+                  <TableCell>
+                    <OfferBadge status={o.status} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{fmt(o.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )
+      ) : null}
+      {view === "offers" ? <Pager page={page} more={moreOffers} href={pageHref} /> : null}
     </div>
   );
 }
