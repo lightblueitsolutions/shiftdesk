@@ -18,12 +18,18 @@ export function FeedbackForm({
   targets,
   categories,
   kind: initialKind,
+  action = createFeedbackAction,
+  onCancel,
 }: {
   targets: { doctorId: string; doctorName: string; branchId: string; branchName: string }[];
   categories: Record<Kind, string[]>;
   kind: Kind;
+  /** Defaults to the full-page action (redirects to the feedback detail page). Pass a variant to land elsewhere, e.g. the dashboard's quick-entry panel. */
+  action?: (state: FormState | null, formData: FormData) => Promise<FormState>;
+  /** When set, Cancel calls this instead of linking to /app/feedback — for use inside an overlay panel. */
+  onCancel?: () => void;
 }) {
-  const [state, formAction, isPending] = useActionState<FormState | null, FormData>(createFeedbackAction, null);
+  const [state, formAction, isPending] = useActionState<FormState | null, FormData>(action, null);
   const failed = state && !state.ok ? state : null;
   const v = failed?.values ?? {};
   const err = (n: string) => failed?.fields?.[n];
@@ -97,9 +103,15 @@ export function FeedbackForm({
         </CardContent>
       </Card>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button asChild variant="outline" disabled={isPending}>
-          <Link href="/app/feedback">Cancel</Link>
-        </Button>
+        {onCancel ? (
+          <Button type="button" variant="outline" disabled={isPending} onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : (
+          <Button asChild variant="outline" disabled={isPending}>
+            <Link href="/app/feedback">Cancel</Link>
+          </Button>
+        )}
         <Button type="submit" disabled={isPending}>
           {isPending ? "Saving…" : "Save"}
         </Button>
