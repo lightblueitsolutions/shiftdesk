@@ -3,6 +3,7 @@ import "server-only";
 import { APP_URL } from "@/lib/brand";
 import { emailButton, emailShell } from "@/lib/email/template";
 import { sendEmail } from "@/lib/email/resend";
+import { sendPush } from "@/lib/push/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,29 +14,44 @@ import { createClient } from "@/lib/supabase/server";
  * spec §15 names this as real added scope already; a doctor who wants the
  * detail opens My Schedule, which the email links straight to. Doctors with
  * no email on file (optional since v1.2) are silently skipped, not treated
- * as a failure.
+ * as a failure. Push goes out alongside email (spec §10/§15) to every doctor
+ * with a `users` login and at least one subscribed device — a doctor with
+ * neither still gets nothing, same as before this was wired up.
  */
 export async function notifySchedulePublished(doctorIds: string[]): Promise<void> {
   if (doctorIds.length === 0) return;
   const supabase = await createClient();
   const { data: doctors } = await supabase
     .from("doctors")
-    .select("full_name, email")
+    .select("full_name, email, entity_id, user_id")
     .in("id", [...new Set(doctorIds)]);
 
   await Promise.allSettled(
-    (doctors ?? [])
-      .filter((d): d is { full_name: string; email: string } => Boolean(d.email))
-      .map((d) =>
-        sendEmail({
-          to: d.email,
-          subject: "Your ShiftDesk schedule has been updated",
-          html: emailShell(
-            `Hi ${d.full_name.split(" ")[0]}, your schedule has changed`,
-            `<p>A roster change you're part of has just been published. Open My Schedule to see what's new.</p>${emailButton(`${APP_URL}/app/my-schedule`, "View my schedule")}`,
-          ),
-        }),
-      ),
+    (doctors ?? []).flatMap((d) => {
+      const tasks: Promise<unknown>[] = [];
+      if (d.email) {
+        tasks.push(
+          sendEmail({
+            to: d.email,
+            subject: "Your ShiftDesk schedule has been updated",
+            html: emailShell(
+              `Hi ${d.full_name.split(" ")[0]}, your schedule has changed`,
+              `<p>A roster change you're part of has just been published. Open My Schedule to see what's new.</p>${emailButton(`${APP_URL}/app/my-schedule`, "View my schedule")}`,
+            ),
+          }),
+        );
+      }
+      if (d.user_id) {
+        tasks.push(
+          sendPush(d.entity_id, d.user_id, {
+            title: "Your schedule has been updated",
+            body: "A roster change you're part of has just been published.",
+            url: "/app/my-schedule",
+          }),
+        );
+      }
+      return tasks;
+    }),
   );
 }
 
@@ -44,26 +60,38 @@ export async function notifyLeaveDecision(requestId: string): Promise<void> {
   const supabase = await createClient();
   const { data: r } = await supabase
     .from("leave_requests")
-    .select("status, decision_note, doctors(full_name, email), leave_request_dates(leave_date)")
+    .select("entity_id, status, decision_note, doctors(full_name, email, user_id), leave_request_dates(leave_date)")
     .eq("id", requestId)
     .maybeSingle();
 
   if (!r || (r.status !== "approved" && r.status !== "rejected")) return;
-  const doctor = r.doctors as unknown as { full_name: string; email: string | null } | null;
-  if (!doctor?.email) return;
+  const doctor = r.doctors as unknown as { full_name: string; email: string | null; user_id: string | null } | null;
+  if (!doctor) return;
 
   const dates = (r.leave_request_dates ?? []).map((d) => d.leave_date).sort();
   const range = dates.length ? (dates.length === 1 ? dates[0] : `${dates[0]} to ${dates[dates.length - 1]}`) : "";
   const approved = r.status === "approved";
+  const verb = approved ? "approved" : "rejected";
 
-  await sendEmail({
-    to: doctor.email,
-    subject: `Your leave request was ${approved ? "approved" : "rejected"}`,
-    html: emailShell(
-      `Hi ${doctor.full_name.split(" ")[0]}, your leave request was ${approved ? "approved" : "rejected"}`,
-      `<p>${range ? `For ${range}. ` : ""}${r.decision_note ? `Note from the approver: "${r.decision_note}"` : ""}</p>${emailButton(`${APP_URL}/app/leave/${requestId}`, "View request")}`,
-    ),
-  });
+  await Promise.allSettled([
+    doctor.email
+      ? sendEmail({
+          to: doctor.email,
+          subject: `Your leave request was ${verb}`,
+          html: emailShell(
+            `Hi ${doctor.full_name.split(" ")[0]}, your leave request was ${verb}`,
+            `<p>${range ? `For ${range}. ` : ""}${r.decision_note ? `Note from the approver: "${r.decision_note}"` : ""}</p>${emailButton(`${APP_URL}/app/leave/${requestId}`, "View request")}`,
+          ),
+        })
+      : Promise.resolve(),
+    doctor.user_id
+      ? sendPush(r.entity_id, doctor.user_id, {
+          title: `Your leave request was ${verb}`,
+          body: range ? `For ${range}` : `Open the request to see details.`,
+          url: `/app/leave/${requestId}`,
+        })
+      : Promise.resolve(),
+  ]);
 }
 
 /**
