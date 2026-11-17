@@ -61,7 +61,7 @@ export function BranchForm({
               <Input {...p} name="shortName" defaultValue={val("shortName", branch?.shortName)} required disabled={isPending} />
             )}
           </Field>
-          <Field label="Branch code" hint="Optional. Must be unique." error={err("branchCode")}>
+          <Field label="Branch ID" hint="Optional. Must be unique." error={err("branchCode")}>
             {(p) => (
               <Input {...p} name="branchCode" defaultValue={val("branchCode", branch?.branchCode)} autoCapitalize="characters" disabled={isPending} />
             )}

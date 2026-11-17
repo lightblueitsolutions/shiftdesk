@@ -17,7 +17,6 @@ type AppShellProps = {
   fullName: string;
   username: string;
   entityName: string;
-  orgId: number;
   branches: BranchOption[];
   selectedBranchId: string | null;
   children: React.ReactNode;
