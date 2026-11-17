@@ -1,26 +1,93 @@
 import Link from "next/link";
-import { Building2, ScrollText, ShieldCheck, Stethoscope, UsersRound } from "lucide-react";
+import {
+  Building,
+  Building2,
+  CalendarClock,
+  CreditCard,
+  IndianRupee,
+  Landmark,
+  Repeat,
+  ScrollText,
+  ShieldCheck,
+  Stethoscope,
+  UserCog,
+  UsersRound,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_TABS = [
-  { value: "organisation", label: "Organisation" },
+  { value: "organisation", label: "Organisation Profile" },
+  { value: "subscription", label: "Subscription" },
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
-  { value: "approvals", label: "Approvals" },
+  { value: "approvals", label: "Approval Rules" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
 
-export const SETTINGS_MASTERS = [
-  { href: "/app/branches", label: "Branch Master", icon: Building2, permission: "branches.view" },
-  { href: "/app/users", label: "User Master", icon: UsersRound, permission: "users.view" },
-  { href: "/app/users/roles", label: "Role Master", icon: ShieldCheck, permission: "roles.manage" },
-  { href: "/app/doctors", label: "Doctor Master", icon: Stethoscope, permission: "doctors.view" },
-  { href: "/app/activity", label: "Audit Trail", icon: ScrollText, permission: "activity_log.view" },
-] as const;
+type Item = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  /** A Settings tab, rendered at /app/settings?tab=… */
+  tab?: SettingsTab;
+  /** Or a standalone page (the master lists). */
+  href?: string;
+  permission: Parameters<typeof can>[1];
+};
+
+type Group = { label: string; icon: LucideIcon; items: Item[] };
+
+const ORG_SETTINGS = "settings.organisation.manage";
+
+/**
+ * Zoho-Shifts-style grouping: each group is a heading with its own icon,
+ * and the items under it sit indented on a rail, so a header never reads as
+ * a clickable item.
+ */
+export const SETTINGS_GROUPS: Group[] = [
+  {
+    label: "Organisation",
+    icon: Landmark,
+    items: [
+      { key: "organisation", label: "Organisation Profile", icon: Building, tab: "organisation", permission: ORG_SETTINGS },
+      { key: "subscription", label: "Subscription", icon: CreditCard, tab: "subscription", permission: ORG_SETTINGS },
+      { key: "branches", label: "Branch Master", icon: Building2, href: "/app/branches", permission: "branches.view" },
+    ],
+  },
+  {
+    label: "People & Access",
+    icon: UserCog,
+    items: [
+      { key: "users", label: "User Master", icon: UsersRound, href: "/app/users", permission: "users.view" },
+      { key: "roles", label: "Role Master", icon: ShieldCheck, href: "/app/users/roles", permission: "roles.manage" },
+      { key: "doctors", label: "Doctor Master", icon: Stethoscope, href: "/app/doctors", permission: "doctors.view" },
+    ],
+  },
+  {
+    label: "Scheduling",
+    icon: CalendarClock,
+    items: [
+      { key: "requests", label: "Shift Swap & Offer", icon: Repeat, tab: "requests", permission: ORG_SETTINGS },
+      { key: "approvals", label: "Approval Rules", icon: Workflow, tab: "approvals", permission: ORG_SETTINGS },
+    ],
+  },
+  {
+    label: "Pay",
+    icon: IndianRupee,
+    items: [{ key: "wage", label: "Wage & Tax", icon: IndianRupee, tab: "wage", permission: ORG_SETTINGS }],
+  },
+  {
+    label: "Compliance",
+    icon: ScrollText,
+    items: [{ key: "activity", label: "Audit Trail", icon: ScrollText, href: "/app/activity", permission: "activity_log.view" }],
+  },
+];
 
 /**
  * The Settings left sidebar, shared by the Settings tabs and every Master
@@ -38,49 +105,68 @@ export function SettingsShell({
   activeHref?: string;
   children: React.ReactNode;
 }) {
-  const masters = SETTINGS_MASTERS.filter((m) => can(user, m.permission));
+  const groups = SETTINGS_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(user, i.permission)) })).filter(
+    (g) => g.items.length,
+  );
+
+  const isActive = (i: Item) => (i.tab ? activeTab === i.tab : activeHref === i.href);
+  const hrefOf = (i: Item) => (i.tab ? `/app/settings?tab=${i.tab}` : i.href!);
 
   return (
     <div className="flex flex-col gap-6 sm:flex-row">
-      <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto sm:w-56 sm:shrink-0 sm:flex-col sm:overflow-visible">
-        <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:block">
-          Entity Settings
-        </p>
-        {SETTINGS_TABS.map((t) => (
-          <Link
-            key={t.value}
-            href={`/app/settings?tab=${t.value}`}
-            aria-current={activeTab === t.value ? "page" : undefined}
-            className={cn(
-              "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors sm:whitespace-normal",
-              activeTab === t.value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
+      {/* Phone: one scrollable row of items, no group headers. */}
+      <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 sm:hidden">
+        {groups.flatMap((g) =>
+          g.items.map((i) => (
+            <Link
+              key={i.key}
+              href={hrefOf(i)}
+              aria-current={isActive(i) ? "page" : undefined}
+              className={cn(
+                "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                isActive(i) ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {i.label}
+            </Link>
+          )),
+        )}
+      </nav>
 
-        {masters.length ? (
-          <>
-            <p className="hidden px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:block">
-              Master Lists
-            </p>
-            {masters.map((m) => (
-              <Link
-                key={m.href}
-                href={m.href}
-                aria-current={activeHref === m.href ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors sm:whitespace-normal",
-                  activeHref === m.href ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <m.icon className="size-4 shrink-0" />
-                {m.label}
-              </Link>
-            ))}
-          </>
-        ) : null}
+      {/* Tablet and up: grouped sidebar. */}
+      <nav
+        aria-label="Settings sections"
+        className="hidden w-60 shrink-0 flex-col gap-5 self-start rounded-xl border bg-card p-3 sm:flex"
+      >
+        {groups.map((g) => (
+          <div key={g.label} className="flex flex-col gap-1.5">
+            <h2 className="flex items-center gap-2 px-1 font-heading text-sm font-semibold text-foreground">
+              <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <g.icon className="size-3.5" />
+              </span>
+              {g.label}
+            </h2>
+            <ul className="ml-4 flex flex-col gap-0.5 border-l pl-2">
+              {g.items.map((i) => (
+                <li key={i.key}>
+                  <Link
+                    href={hrefOf(i)}
+                    aria-current={isActive(i) ? "page" : undefined}
+                    className={cn(
+                      "relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                      isActive(i)
+                        ? "bg-primary/10 font-medium text-primary before:absolute before:-left-[9px] before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <i.icon className="size-4 shrink-0" />
+                    {i.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col gap-6">{children}</div>

@@ -5,11 +5,12 @@ import { Badge, PageHeader } from "@/components/ui/page-header";
 import { SETTINGS_TABS, SettingsShell } from "@/components/settings/settings-shell";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listApprovalRules, listApproverChoices } from "@/lib/settings/approvals";
-import { getOrgSettings } from "@/lib/settings/data";
+import { countBranches, getOrgSettings } from "@/lib/settings/data";
 import { timeZones } from "@/lib/settings/zones";
 
 import { ApprovalRules } from "./approvals";
 import { OrganisationForm, RequestsForm, WageForm } from "./forms";
+import { SubscriptionPanel } from "./subscription";
 
 export const instant = false;
 
@@ -25,6 +26,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const notice = typeof params.notice === "string" ? params.notice : null;
   const s = await getOrgSettings(user.entity.id);
   if (!s) notFound();
+  const branchCount = tab === "subscription" ? await countBranches(user.entity.id) : null;
   const approvals =
     tab === "approvals" ? await Promise.all([listApprovalRules(), listApproverChoices()]) : null;
 
@@ -46,6 +48,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         {tab === "organisation" ? (
           <OrganisationForm key={JSON.stringify(s)} s={s} zones={timeZones(s.timezone)} />
         ) : null}
+        {branchCount ? <SubscriptionPanel s={s} branches={branchCount} /> : null}
         {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
         {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
         {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
