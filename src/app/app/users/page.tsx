@@ -9,6 +9,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { listUsers } from "@/lib/users/data";
 
 import { UsersTabs } from "./tabs";
@@ -24,7 +25,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/app/users"
 
   const { created, page: pageRaw } = await searchParams;
   const page = pageParam(pageRaw);
-  const { rows: users, more } = await listUsers(page);
+  const branchId = await getActiveSelectedBranchId();
+  const { rows: users, more } = await listUsers(page, branchId);
   const canManage = can(user, "users.manage");
 
   const addButton = canManage ? (
