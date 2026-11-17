@@ -8,6 +8,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { fieldErrors, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { timeZones } from "@/lib/settings/zones";
+import { optionalPhone } from "@/lib/phone";
 import type { Database } from "@/types/database";
 
 type EntityUpdate = Database["public"]["Tables"]["entities"]["Update"];
@@ -45,13 +46,13 @@ const orgSchema = z.object({
     .refine((v) => v === "" || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v), "A PAN looks like ABCDE1234F.")
     .transform((v) => (v === "" ? null : v)),
   superAdminEmail: z.string().trim().email("Enter an email address."),
-  superAdminPhone: text(20),
+  superAdminPhone: optionalPhone,
   supportEmail: z
     .string()
     .trim()
     .refine((v) => v === "" || z.string().email().safeParse(v).success, "Enter an email address.")
     .transform((v) => (v === "" ? null : v)),
-  supportPhone: text(20),
+  supportPhone: optionalPhone,
   website: text(200),
   timezone: z.string().refine((v) => ZONES.has(v), "Choose a time zone."),
 });

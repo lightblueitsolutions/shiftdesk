@@ -1,7 +1,6 @@
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
 import {
   COMPANY_NAME,
-  COMPANY_URL,
   HOMEDESK_URL,
   SALES_EMAIL,
   SUPPORT_EMAIL,
@@ -40,7 +39,7 @@ const COLUMNS: Column[] = [
  * The full, HomeDesk-structured footer (Product Blueprint-adjacent, not
  * part of it): brand block, three link columns, bottom bar. Used on
  * sign-in, ShiftDesk's one page that plays the role a homepage would —
- * everywhere else in the app keeps the single-line `LightBlueFooter` so a
+ * everywhere else in the app has no footer, so a
  * sitemap doesn't sit under every dashboard screen.
  */
 export async function SiteFooter() {
@@ -78,12 +77,6 @@ export async function SiteFooter() {
       </div>
 
       <div className="flex flex-col items-center gap-2 border-t px-6 py-4 text-center text-xs text-muted-foreground sm:flex-row sm:justify-between sm:text-left">
-        <p className="uppercase tracking-wide">
-          A product of{" "}
-          <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="font-semibold text-foreground/70 hover:text-foreground hover:underline">
-            {COMPANY_NAME}
-          </a>
-        </p>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
           <a href="/terms" className="hover:text-foreground hover:underline">

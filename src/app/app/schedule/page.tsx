@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, Copy, Plus, Send, Wand2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Plus, Send, Wand2 } from "lucide-react";
 
+import { isMonth, monthRange, MonthGrid, type MonthEntry } from "@/components/schedule/month-grid";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
-import { addDays, formatDay, formatTime, isIsoDate, mondayOf, todayIn } from "@/lib/dates";
+import { addDays, formatDay, formatTime, isIsoDate, weekStartOf, todayIn } from "@/lib/dates";
 import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib/schedule/actions";
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
 import { cn } from "@/lib/utils";
 
 import { ExportDayButton, type ExportDoctorRow } from "./export-day-button";
+import { SchedulePdfButton } from "./pdf-button";
 
 export const instant = false;
 
@@ -26,7 +28,10 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
 
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);
-  const monday = mondayOf(isIsoDate(params.week) ? params.week : today);
+  const monday = weekStartOf(isIsoDate(params.week) ? params.week : today);
+  const view = params.view === "month" ? "month" : "week";
+  const month = isMonth(params.month) ? params.month : (isIsoDate(params.week) ? addDays(monday, 3) : today).slice(0, 7);
+  const range = monthRange(month);
   const [branches, globalBranchId] = await Promise.all([listActiveBranches(), getActiveSelectedBranchId()]);
   // The top-bar selector sets the default when the URL carries no branch of
   // its own. An explicit `?branch=` — including the filter's own "All
@@ -40,12 +45,45 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         : null;
   const notice = typeof params.notice === "string" ? params.notice : null;
 
-  const week = await getWeek(monday, branchId);
+  const week =
+    view === "month" ? await getWeek(range.days[0], branchId, range.days.length) : await getWeek(monday, branchId);
   const canManage = can(user, "schedule.manage");
   const canPublish = can(user, "schedule.publish");
 
   const qs = (w: string) => `/app/schedule?week=${w}${branchId ? `&branch=${branchId}` : ""}`;
-  const here = qs(monday);
+  const monthQs = (m: string) => `/app/schedule?view=month&month=${m}${branchId ? `&branch=${branchId}` : ""}`;
+  const here = view === "month" ? monthQs(month) : qs(monday);
+  const doctorName = new Map(week.doctors.map((d) => [d.id, d.fullName]));
+  const pdfRows = week.shifts
+    .filter((s) => view === "week" || s.date.startsWith(month))
+    .map((s) => ({
+      date: s.date,
+      doctorId: s.doctorId,
+      doctorName: doctorName.get(s.doctorId) ?? "",
+      branchId: s.branchId,
+      branchName: s.branchName,
+      start: s.start,
+      end: s.end,
+      dayType: s.dayType,
+      published: s.published,
+    }));
+  const periodLabel =
+    view === "month"
+      ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })
+      : `${formatDay(week.days[0])} – ${formatDay(week.days[6])}`;
+  const monthEntries = new Map<string, MonthEntry[]>();
+  if (view === "month") {
+    for (const s of week.shifts) {
+      const e: MonthEntry = {
+        key: s.id,
+        text: doctorName.get(s.doctorId) ?? "",
+        sub: s.dayType === "working" ? `${formatTime(s.start)} – ${formatTime(s.end)}${branchId ? "" : ` · ${s.branchName ?? ""}`}` : s.dayType === "leave" ? "On leave" : "Off",
+        href: canManage ? `/app/schedule/shift?doctor=${s.doctorId}&date=${s.date}&id=${s.id}&returnTo=${encodeURIComponent(here)}` : null,
+        tone: s.dayType === "leave" ? "leave" : s.dayType !== "working" ? "off" : s.published ? "working" : "draft",
+      };
+      monthEntries.set(s.date, [...(monthEntries.get(s.date) ?? []), e]);
+    }
+  }
   const hidden = (
     <>
       <input type="hidden" name="week" value={monday} />
@@ -84,9 +122,45 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
     <div className="flex w-full flex-col gap-5">
       <PageHeader
         title="Schedule"
-        description="Weekly roster. Changes stay as drafts until the week is published."
+        description="Roster from Sunday to Saturday. Changes stay as drafts until they are published."
       />
 
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-md border p-0.5" role="tablist" aria-label="View">
+          <Link href={qs(monday)} role="tab" aria-selected={view === "week"} className={cn("rounded px-3 py-1.5 text-sm font-medium", view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+            Week
+          </Link>
+          <Link href={monthQs(month)} role="tab" aria-selected={view === "month"} className={cn("rounded px-3 py-1.5 text-sm font-medium", view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+            Month
+          </Link>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {canManage ? (
+            <Button asChild>
+              <Link href={`/app/schedule/shift?returnTo=${encodeURIComponent(here)}`}>
+                <Plus />
+                Add shift
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="outline">
+            <Link href="/app/schedule/presets">
+              <LayoutTemplate />
+              Shift templates
+            </Link>
+          </Button>
+          <SchedulePdfButton
+            entityName={user.entity.name}
+            periodLabel={periodLabel}
+            fileLabel={view === "month" ? month : monday}
+            rows={pdfRows}
+            branches={branchId ? branches.filter((b) => b.id === branchId) : branches}
+            doctors={week.doctors.map((d) => ({ id: d.id, name: d.fullName }))}
+          />
+        </div>
+      </div>
+
+      {view === "week" ? (
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <Button asChild variant="outline" size="icon" aria-label="Previous week">
@@ -95,7 +169,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href={qs(mondayOf(today))}>This week</Link>
+            <Link href={qs(weekStartOf(today))}>This week</Link>
           </Button>
           <Button asChild variant="outline" size="icon" aria-label="Next week">
             <Link href={qs(addDays(monday, 7))}>
@@ -165,6 +239,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
           ) : null}
         </div>
       </div>
+      ) : null}
 
       {notice ? (
         <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
@@ -172,7 +247,15 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         </p>
       ) : null}
 
-      {week.doctors.length === 0 ? (
+      {view === "month" ? (
+        <MonthGrid
+          month={month}
+          today={today}
+          entries={monthEntries}
+          hrefFor={monthQs}
+          addHref={canManage ? (d) => `/app/schedule/shift?date=${d}&returnTo=${encodeURIComponent(here)}` : undefined}
+        />
+      ) : week.doctors.length === 0 ? (
         <EmptyState
           title="No doctors to roster"
           description="Add doctors and assign them to a branch first."

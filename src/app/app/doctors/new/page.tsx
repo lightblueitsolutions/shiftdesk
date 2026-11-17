@@ -21,7 +21,7 @@ export default async function NewDoctorPage({ searchParams }: PageProps<"/app/do
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader title="Add doctor" backTo="/app/doctors" backLabel="Doctors" />
+      <PageHeader title="Add doctor" backTo="/app/users" backLabel="People" />
       <DoctorForm
         key={crypto.randomUUID()}
         doctor={null}

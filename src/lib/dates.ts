@@ -22,9 +22,14 @@ export function dayOfWeek(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-/** The Monday on or before `date`. Rosters run Monday to Sunday. */
+/** The Monday on or before `date` (ISO weeks, used by weekly OT reports). */
 export function mondayOf(date: string): string {
   return addDays(date, -((dayOfWeek(date) + 6) % 7));
+}
+
+/** The Sunday on or before `date`. Rosters run Sunday to Saturday. */
+export function weekStartOf(date: string): string {
+  return addDays(date, -dayOfWeek(date));
 }
 
 export function isIsoDate(value: unknown): value is string {

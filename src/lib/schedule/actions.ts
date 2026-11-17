@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
-import { addDays, isIsoDate, mondayOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
+import { addDays, isIsoDate, weekStartOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
 import { notifySchedulePublished } from "@/lib/email/notify";
 import { formValues, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -128,7 +128,7 @@ export async function saveTemplateAction(
 function weekFrom(formData: FormData): string {
   const raw = String(formData.get("week") ?? "");
   if (!isIsoDate(raw)) throw new Error("Missing week");
-  return mondayOf(raw);
+  return weekStartOf(raw);
 }
 
 export async function generateAction(formData: FormData) {
@@ -137,7 +137,7 @@ export async function generateAction(formData: FormData) {
   let from = monday;
   let to = addDays(monday, 6);
   if (formData.get("scope") === "month") {
-    // The month the week mostly falls in: the one holding its Thursday.
+    // The month the week mostly falls in: the one holding its Wednesday.
     const thursday = addDays(monday, 3);
     from = `${thursday.slice(0, 7)}-01`;
     const next = new Date(`${from}T00:00:00Z`);
@@ -224,19 +224,23 @@ function stamp(date: string, start: string, end: string): Stamp {
 
 export async function saveShiftAction(
   shiftId: string | null,
-  doctorId: string,
-  date: string,
+  boundDoctorId: string | null,
+  boundDate: string | null,
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser("schedule.manage");
+  // The "Add shift" screen picks the doctor and date on the form itself.
+  const doctorId = boundDoctorId ?? String(formData.get("doctorId") ?? "");
+  const date = boundDate ?? String(formData.get("date") ?? "");
   const fail = (error: string, fields?: Record<string, string>): FormState => ({
     ok: false,
     error,
     fields,
     values: formValues(formData),
   });
-  if (!isIsoDate(date)) return fail("That date is not valid.");
+  if (!isIsoDate(date)) return fail("Choose a date.", { date: "Choose a date." });
+  if (!/^[0-9a-f-]{36}$/i.test(doctorId)) return fail("Choose a doctor.", { doctorId: "Choose a doctor." });
 
   const dayType = String(formData.get("dayType") ?? "working");
   if (!["working", "off_day", "weekly_off"].includes(dayType)) return fail("Choose what this day is.");
@@ -273,6 +277,29 @@ export async function saveShiftAction(
     if (!branch?.is_active) return fail("That branch is inactive.", { branchId: "Choose an active branch." });
     if (branch.max_hours_per_day && shiftMinutes(start, end) > branch.max_hours_per_day * 60) {
       return fail(`${branch.short_name} allows at most ${branch.max_hours_per_day} hours a day.`, { end: "Too long." });
+    }
+
+    // The exact same timing at the same branch already has a doctor: allowed,
+    // but only once the scheduler confirms it is intended.
+    if (formData.get("confirmSame") !== "1") {
+      const { data: same } = await supabase
+        .from("shifts")
+        .select("id, doctors(full_name)")
+        .eq("branch_id", branchId)
+        .eq("shift_date", date)
+        .eq("day_type", "working")
+        .eq("start_time", start)
+        .eq("end_time", end);
+      const others = (same ?? []).filter((x) => x.id !== shiftId);
+      if (others.length) {
+        const names = others.map((x) => x.doctors?.full_name ?? "A doctor").join(", ");
+        return {
+          ...fail(
+            `${names} ${others.length === 1 ? "is" : "are"} already scheduled for this exact shift (${start}–${end}) at ${branch.short_name} on this day. Are you sure you want to proceed?`,
+          ),
+          confirm: "same-shift",
+        } as FormState;
+      }
     }
 
     // Rest between shifts, checked against the doctor's shifts either side.
@@ -340,4 +367,21 @@ export async function deleteShiftAction(shiftId: string, formData: FormData) {
   const { error } = await supabase.from("shifts").delete().eq("id", shiftId);
   revalidatePath("/app/schedule", "layout");
   redirect(backTo(formData, error ? `Could not remove: ${error.message}` : "Removed the shift."));
+}
+
+/** Publishes one shift ahead of its week, and tells that doctor. */
+export async function publishShiftAction(shiftId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (!user || !can(user, "schedule.publish")) return { ok: false, error: "You do not have permission to publish shifts." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shifts")
+    .update({ publish_status: "published", published_at: new Date().toISOString() })
+    .eq("id", shiftId)
+    .select("doctor_id");
+  if (error) return { ok: false, error: `Could not publish: ${error.message}` };
+  if (!data?.length) return { ok: false, error: "That shift no longer exists." };
+  await notifySchedulePublished([data[0].doctor_id]);
+  revalidatePath("/app/schedule", "layout");
+  return { ok: true };
 }

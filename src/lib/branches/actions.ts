@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { optionalPhone } from "@/lib/phone";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
 
 /**
@@ -38,12 +39,7 @@ const branchSchema = z.object({
     .max(400, "Keep the address under 400 characters.")
     .optional()
     .transform((v) => v || null),
-  phone: z
-    .string()
-    .trim()
-    .max(20, "Keep the phone number under 20 characters.")
-    .optional()
-    .transform((v) => v || null),
+  phone: optionalPhone,
   email: z
     .union([z.literal(""), z.email("Enter a valid email address.")])
     .optional()

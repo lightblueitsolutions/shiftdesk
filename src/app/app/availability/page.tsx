@@ -9,6 +9,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { formatDay, isIsoDate, todayIn } from "@/lib/dates";
+import { whatsAppHref } from "@/lib/phone";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -100,7 +101,7 @@ export default async function AvailabilityPage({ searchParams }: PageProps<"/app
         ) : null}
       </div>
       <Button asChild variant="outline" size="sm">
-        <a href={`https://wa.me/91${d.mobile}`} target="_blank" rel="noreferrer">
+        <a href={whatsAppHref(d.mobile)} target="_blank" rel="noreferrer">
           <MessageCircle />
           WhatsApp
         </a>

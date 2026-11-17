@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import { echoedList, type FormState } from "@/lib/forms";
 import { createUserAction, updateUserAction } from "@/lib/users/actions";
@@ -75,7 +76,7 @@ export function UserForm({
           )}
 
           <Field label="Phone" error={err("phone")}>
-            {(p) => <Input {...p} name="phone" type="tel" inputMode="tel" defaultValue={val("phone", user?.phone)} disabled={isPending} />}
+            {(p) => <PhoneInput {...p} name="phone" defaultValue={val("phone", user?.phone)} disabled={isPending} />}
           </Field>
 
           {user ? null : (

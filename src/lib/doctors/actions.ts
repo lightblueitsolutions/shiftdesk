@@ -7,6 +7,7 @@ import { z } from "zod";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { addDays, todayIn } from "@/lib/dates";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
+import { requiredMobile } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 
 const optionalText = (max: number, message: string) =>
@@ -36,12 +37,8 @@ const doctorSchema = z
       .trim()
       .min(2, "Enter the doctor's full name.")
       .max(120, "Keep the name under 120 characters."),
-    // Indian mobile numbers: ten digits starting 6–9, with an optional +91.
-    mobile: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+?91)(?=\d{10}$)/, ""))
-      .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number.")),
+    // Stored as +91 and ten digits starting 6–9.
+    mobile: requiredMobile,
     email: z
       .union([z.literal(""), z.email("Enter a valid email address.")])
       .optional()
@@ -53,6 +50,7 @@ const doctorSchema = z
     checkinMode: z.enum(["self", "counter"]).default("counter"),
     lateWaiverQuota: wholeNumber(100),
     casualLeaveQuota: wholeNumber(365),
+    casualLeavePeriod: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]).default("monthly"),
     leaveAutoApprove: z.boolean(),
     availability: z
       .union([z.literal(""), z.enum(["morning", "evening", "both"])])
@@ -95,6 +93,7 @@ function readForm(formData: FormData) {
     checkinMode: text("checkinMode") || undefined,
     lateWaiverQuota: text("lateWaiverQuota") || "0",
     casualLeaveQuota: text("casualLeaveQuota") || "0",
+    casualLeavePeriod: text("casualLeavePeriod") || undefined,
     leaveAutoApprove: formData.get("leaveAutoApprove") === "on",
     availability: text("availability"),
     availableTill: text("availableTill"),
@@ -186,6 +185,7 @@ export async function saveDoctorAction(
     checkin_mode: permanent ? v.checkinMode : ("counter" as const),
     late_waiver_quota: v.lateWaiverQuota,
     casual_leave_quota: v.casualLeaveQuota,
+    casual_leave_period: v.casualLeavePeriod,
     leave_auto_approve: v.leaveAutoApprove,
     availability: permanent ? null : v.availability,
     available_till: permanent ? null : v.availableTill,
@@ -228,7 +228,8 @@ export async function saveDoctorAction(
   }
 
   revalidatePath("/app/doctors", "layout");
-  redirect(`/app/doctors?saved=${encodeURIComponent(v.fullName)}`);
+  revalidatePath("/app/users");
+  redirect(`/app/users?type=doctor&saved=${encodeURIComponent(v.fullName)}`);
 }
 
 /**
