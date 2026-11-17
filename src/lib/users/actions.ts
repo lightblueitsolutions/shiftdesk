@@ -8,6 +8,7 @@ import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
 import { synthesiseLoginEmail, temporaryPassword, username, usernameTaken } from "@/lib/users/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { optionalPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 
 // ---------------------------------------------------------------- shared rules
@@ -17,7 +18,7 @@ const optionalText = (max: number, message: string) =>
 
 const userProfile = z.object({
   fullName: z.string().trim().min(2, "Enter the person's full name.").max(120, "Keep it under 120 characters."),
-  phone: optionalText(20, "Keep the phone number under 20 characters."),
+  phone: optionalPhone,
   roleId: z.string().trim().optional().transform((v) => v || null),
   isEntityAdmin: z.boolean(),
   isApprover: z.boolean(),

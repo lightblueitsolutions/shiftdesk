@@ -14,6 +14,8 @@ export type FormState =
       error: string;
       fields?: Record<string, string>;
       values?: Record<string, string>;
+      /** Set when the save needs an explicit "yes, proceed" before it can go through. */
+      confirm?: string;
     };
 
 /** The first message for each field, keyed by the field's name. */

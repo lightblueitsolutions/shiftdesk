@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
 import { SupportLink } from "@/components/brand/support-link";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,6 @@ export default function NotFound() {
 
       <div className="flex flex-col gap-2">
         <SupportLink />
-        <LightBlueFooter />
       </div>
     </main>
   );

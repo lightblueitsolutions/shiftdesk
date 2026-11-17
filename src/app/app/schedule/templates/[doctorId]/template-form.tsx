@@ -13,8 +13,8 @@ import type { FormState } from "@/lib/forms";
 import { saveTemplateAction } from "@/lib/schedule/actions";
 import type { BranchOption, TemplateDoctor } from "@/lib/schedule/data";
 
-/** Monday first, the way rosters are read; values stay Postgres day numbers. */
-const ORDER = [1, 2, 3, 4, 5, 6, 0];
+/** Sunday first, the way rosters are read; values are Postgres day numbers. */
+const ORDER = [0, 1, 2, 3, 4, 5, 6];
 
 export function TemplateForm({
   doctor,

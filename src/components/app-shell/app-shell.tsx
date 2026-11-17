@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
-import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -100,9 +99,6 @@ export function AppShell({ menu, admin, children, ...bar }: AppShellProps) {
 
       {/* Centered content on `bg`, per the layout spec (max-width 1360px). */}
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
-      <footer className="border-t px-4 py-4" data-print="hide">
-        <LightBlueFooter />
-      </footer>
     </div>
   );
 }

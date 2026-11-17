@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { can, getCurrentUser } from "@/lib/auth/session";
+import { formatTime, WEEKDAYS } from "@/lib/dates";
+import { listPresets, type PresetDay } from "@/lib/schedule/presets";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Shift templates" };
+
+function summary(days: PresetDay[]): string {
+  const working = days.map((d, i) => ({ ...d, i })).filter((d) => !d.off);
+  const times = [...new Set(working.map((d) => `${formatTime(d.start)} – ${formatTime(d.end)}`))];
+  const offs = days.map((d, i) => (d.off ? WEEKDAYS[i].slice(0, 3) : null)).filter(Boolean);
+  return `${times.join(", ")}${offs.length ? ` · off ${offs.join(", ")}` : ""}`;
+}
+
+export default async function PresetsPage({ searchParams }: PageProps<"/app/schedule/presets">) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "schedule.view")) notFound();
+  const { notice } = await searchParams;
+  const presets = await listPresets();
+  const canManage = can(user, "schedule.manage");
+
+  const add = canManage ? (
+    <Button asChild>
+      <Link href="/app/schedule/presets/new">
+        <Plus />
+        New shift template
+      </Link>
+    </Button>
+  ) : null;
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PageHeader
+        title="Shift templates"
+        description="Named weekly patterns, such as a morning shift, that you assign to doctors. Filling the roster turns them into draft shifts."
+        backTo="/app/schedule"
+        backLabel="Schedule"
+        actions={add}
+      />
+      {typeof notice === "string" ? (
+        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+          {notice}
+        </p>
+      ) : null}
+      {presets.length === 0 ? (
+        <EmptyState title="No shift templates yet" description="Create one, such as Morning 7:30 am – 2:30 pm, and assign doctors to it." action={add} />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Template</TableHead>
+              <TableHead>Branch</TableHead>
+              <TableHead>Timing</TableHead>
+              <TableHead>Doctors</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {presets.map((p) => (
+              <TableRow key={p.id} data-inactive={!p.isActive}>
+                <TableCell>
+                  {canManage ? (
+                    <Link href={`/app/schedule/presets/${p.id}`} className="font-medium underline-offset-4 hover:underline">
+                      {p.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{p.name}</span>
+                  )}
+                </TableCell>
+                <TableCell>{p.branchName}</TableCell>
+                <TableCell className="text-xs">{summary(p.days)}</TableCell>
+                <TableCell>{p.doctorIds.length}</TableCell>
+                <TableCell>{p.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}

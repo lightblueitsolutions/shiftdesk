@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { MessageCircle, Send } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { CountdownConfirm } from "@/components/ui/countdown-confirm";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { formatDay, isIsoDate } from "@/lib/dates";
-import { getShiftDetail, listActiveBranches } from "@/lib/schedule/data";
+import { formatDay, formatTime, isIsoDate } from "@/lib/dates";
+import { whatsAppHref } from "@/lib/phone";
+import { publishShiftAction } from "@/lib/schedule/actions";
+import { getShiftDetail, listActiveBranches, listRosterDoctors, listTimings } from "@/lib/schedule/data";
 
 import { ShiftForm } from "./shift-form";
 
@@ -20,13 +25,43 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
   if (!can(user, "schedule.manage")) notFound();
 
   const { doctor, date, id, returnTo } = await searchParams;
-  if (typeof doctor !== "string" || !UUID.test(doctor) || !isIsoDate(date)) notFound();
+  const back = typeof returnTo === "string" && returnTo.startsWith("/app/schedule") ? returnTo : "/app/schedule";
+
+  // No doctor in the URL: the "Add shift" screen, which picks date, timing and doctor itself.
+  if (typeof doctor !== "string") {
+    const day = isIsoDate(date) ? date : null;
+    const [branches, doctors, timings] = await Promise.all([listActiveBranches(), listRosterDoctors(), listTimings(day)]);
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+        <PageHeader
+          title="Add a shift"
+          description="Pick the date, the shift timing and the doctor. It is added as a draft."
+          backTo={back}
+          backLabel="Schedule"
+        />
+        <ShiftForm shift={null} branches={branches} doctors={doctors} timings={timings} defaultDate={day ?? ""} returnTo={back} />
+      </div>
+    );
+  }
+
+  if (!UUID.test(doctor) || !isIsoDate(date)) notFound();
   const shiftId = typeof id === "string" && UUID.test(id) ? id : null;
 
-  const [shift, branches] = await Promise.all([getShiftDetail(doctor, date, shiftId), listActiveBranches()]);
+  const [shift, branches, timings] = await Promise.all([getShiftDetail(doctor, date, shiftId), listActiveBranches(), listTimings(date)]);
   if (!shift) notFound();
 
-  const back = typeof returnTo === "string" && returnTo.startsWith("/app/schedule") ? returnTo : "/app/schedule";
+  const branchName = branches.find((b) => b.id === shift.branchId)?.name ?? "";
+  const isWorking = shift.id && shift.dayType === "working" && shift.start && shift.end;
+  const message = isWorking
+    ? [
+        `Dear ${shift.doctorName.replace(/^Dr\.?\s+/i, "").split(" ")[0]},`,
+        "",
+        `You have been assigned a shift on ${formatDay(shift.date)} at ${branchName}, from ${formatTime(shift.start)} to ${formatTime(shift.end)}.`,
+        "Kindly avoid any leave on this day. If anything is urgent, please apply for unpaid leave.",
+        "",
+        `Scheduled by ${user.fullName} (${user.username}).`,
+      ].join("\n")
+    : null;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
@@ -34,16 +69,45 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
         title={`${shift.doctorName}, ${formatDay(shift.date)}`}
         description={
           shift.id
-            ? `${shift.published ? "Published" : "Draft"} · ${SOURCE[shift.source ?? ""] ?? "Shift"}. Saving puts it back to draft until the week is published.`
+            ? `${shift.published ? "Published" : "Draft"} · ${SOURCE[shift.source ?? ""] ?? "Shift"}. Saving puts it back to draft until it is published.`
             : "A one-off shift, added to the roster as a draft."
         }
         backTo={back}
         backLabel="Schedule"
       />
+
+      {shift.id ? (
+        <div className="flex flex-wrap gap-2">
+          {!shift.published && can(user, "schedule.publish") ? (
+            <CountdownConfirm
+              label={
+                <>
+                  <Send />
+                  Publish this shift
+                </>
+              }
+              title="Publish this shift only?"
+              body={`Are you sure you want to publish ${shift.doctorName}'s shift on ${formatDay(shift.date)} without the full week? They will be notified now. You can still change it later.`}
+              confirmLabel="Confirm"
+              action={publishShiftAction.bind(null, shift.id)}
+            />
+          ) : null}
+          {message ? (
+            <Button asChild variant="outline">
+              <a href={whatsAppHref(shift.doctorMobile, message)} target="_blank" rel="noreferrer">
+                <MessageCircle />
+                WhatsApp {shift.doctorName.split(" ").slice(0, 2).join(" ")}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       <ShiftForm
         key={JSON.stringify(shift)}
         shift={shift}
         branches={branches.filter((b) => shift.doctorBranchIds.includes(b.id))}
+        timings={timings}
         returnTo={back}
       />
     </div>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
 import { SupportLink } from "@/components/brand/support-link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +42,6 @@ export default async function ChangePasswordPage() {
       </Card>
       <div className="flex flex-col gap-2">
         <SupportLink />
-        <LightBlueFooter />
       </div>
     </main>
   );

@@ -666,6 +666,7 @@ export type Database = {
             | null
           available_till: string | null
           casual_leave_quota: number
+          casual_leave_period: string
           category_code: string
           checkin_mode: Database["public"]["Enums"]["checkin_mode"]
           council_name: string | null
@@ -692,6 +693,7 @@ export type Database = {
             | null
           available_till?: string | null
           casual_leave_quota?: number
+          casual_leave_period?: string
           category_code: string
           checkin_mode?: Database["public"]["Enums"]["checkin_mode"]
           council_name?: string | null
@@ -718,6 +720,7 @@ export type Database = {
             | null
           available_till?: string | null
           casual_leave_quota?: number
+          casual_leave_period?: string
           category_code?: string
           checkin_mode?: Database["public"]["Enums"]["checkin_mode"]
           council_name?: string | null
@@ -1844,6 +1847,47 @@ export type Database = {
           },
         ]
       }
+      shift_presets: {
+        Row: {
+          branch_id: string
+          created_at: string
+          days: Json
+          entity_id: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          created_at?: string
+          days: Json
+          entity_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          days?: Json
+          entity_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_presets_branch_fkey"
+            columns: ["entity_id", "branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
       shift_template_days: {
         Row: {
           branch_id: string | null
@@ -1906,6 +1950,7 @@ export type Database = {
           id: string
           is_active: boolean
           recurrence_type: Database["public"]["Enums"]["recurrence_type"]
+          preset_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1915,6 +1960,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           recurrence_type?: Database["public"]["Enums"]["recurrence_type"]
+          preset_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1924,6 +1970,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           recurrence_type?: Database["public"]["Enums"]["recurrence_type"]
+          preset_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1932,6 +1979,13 @@ export type Database = {
             columns: ["entity_id", "doctor_id"]
             isOneToOne: false
             referencedRelation: "doctors"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "shift_templates_preset_fkey"
+            columns: ["entity_id", "preset_id"]
+            isOneToOne: false
+            referencedRelation: "shift_presets"
             referencedColumns: ["entity_id", "id"]
           },
         ]

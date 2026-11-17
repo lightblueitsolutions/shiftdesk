@@ -50,9 +50,9 @@ export async function listActiveBranches(): Promise<BranchOption[]> {
  * branch and only the shifts held there (plus their off days, which belong to
  * no branch). RLS has already narrowed both to the caller's branches.
  */
-export async function getWeek(monday: string, branchId: string | null): Promise<Week> {
+export async function getWeek(monday: string, branchId: string | null, length = 7): Promise<Week> {
   const supabase = await createClient();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const days = Array.from({ length }, (_, i) => addDays(monday, i));
 
   let doctorQuery = supabase
     .from("doctors")
@@ -66,8 +66,9 @@ export async function getWeek(monday: string, branchId: string | null): Promise<
     .from("shifts")
     .select("id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, source, publish_status, note")
     .gte("shift_date", days[0])
-    .lte("shift_date", days[6])
-    .order("start_time", { nullsFirst: true });
+    .lte("shift_date", days[days.length - 1])
+    .order("start_time", { nullsFirst: true })
+    .limit(5000);
   if (branchId) shiftQuery = shiftQuery.or(`branch_id.eq.${branchId},branch_id.is.null`);
 
   const [{ data: doctors, error }, { data: shifts, error: shiftError }, branches] = await Promise.all([
@@ -168,6 +169,7 @@ export type ShiftDetail = {
   id: string | null;
   doctorId: string;
   doctorName: string;
+  doctorMobile: string;
   doctorBranchIds: string[];
   date: string;
   branchId: string | null;
@@ -187,7 +189,7 @@ export async function getShiftDetail(
 ): Promise<ShiftDetail | null> {
   const supabase = await createClient();
   const [{ data: doctor }, { data: shift }] = await Promise.all([
-    supabase.from("doctors").select("id, full_name, home_branch_id, doctor_branches(branch_id)").eq("id", doctorId).maybeSingle(),
+    supabase.from("doctors").select("id, full_name, mobile, home_branch_id, doctor_branches(branch_id)").eq("id", doctorId).maybeSingle(),
     shiftId
       ? supabase
           .from("shifts")
@@ -204,6 +206,7 @@ export async function getShiftDetail(
     id: shift?.id ?? null,
     doctorId: doctor.id,
     doctorName: doctor.full_name,
+    doctorMobile: doctor.mobile,
     doctorBranchIds: (doctor.doctor_branches ?? []).map((b) => b.branch_id),
     date: shift?.shift_date ?? date,
     branchId: shift?.branch_id ?? doctor.home_branch_id ?? null,
@@ -214,4 +217,48 @@ export async function getShiftDetail(
     published: shift?.publish_status === "published",
     note: shift?.note ?? null,
   };
+}
+
+export type DoctorOption = { id: string; name: string; branchIds: string[] };
+
+/** Active doctors with their branches, for the "Add shift" doctor picker. */
+export async function listRosterDoctors(): Promise<DoctorOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("doctors")
+    .select("id, full_name, doctor_branches(branch_id)")
+    .eq("is_active", true)
+    .order("full_name")
+    .limit(500);
+  return (data ?? []).map((d) => ({ id: d.id, name: d.full_name, branchIds: (d.doctor_branches ?? []).map((b) => b.branch_id) }));
+}
+
+export type Timing = { branchId: string; label: string; start: string; end: string };
+
+/**
+ * Shift timings to pick from: each active preset's working hours, plus any
+ * timing already rostered on `date`, de-duplicated per branch.
+ */
+export async function listTimings(date: string | null): Promise<Timing[]> {
+  const supabase = await createClient();
+  const [{ data: presets }, { data: shifts }] = await Promise.all([
+    supabase.from("shift_presets").select("name, branch_id, days").eq("is_active", true).limit(200),
+    date
+      ? supabase.from("shifts").select("branch_id, start_time, end_time").eq("shift_date", date).eq("day_type", "working").limit(500)
+      : Promise.resolve({ data: [] as { branch_id: string | null; start_time: string | null; end_time: string | null }[] }),
+  ]);
+  const out = new Map<string, Timing>();
+  const add = (branchId: string | null, label: string, start: string | null, end: string | null) => {
+    if (!branchId || !start || !end) return;
+    const key = `${branchId}|${start.slice(0, 5)}|${end.slice(0, 5)}`;
+    if (!out.has(key)) out.set(key, { branchId, label, start: start.slice(0, 5), end: end.slice(0, 5) });
+  };
+  const dow = date ? new Date(`${date}T00:00:00Z`).getUTCDay() : null;
+  for (const p of presets ?? []) {
+    const days = (p.days as { off?: boolean; start?: string; end?: string }[]) ?? [];
+    const pick = dow !== null ? [days[dow]] : days;
+    for (const d of pick) if (d && !d.off) add(p.branch_id, p.name, d.start ?? null, d.end ?? null);
+  }
+  for (const s of shifts ?? []) add(s.branch_id, "Already rostered", s.start_time, s.end_time);
+  return [...out.values()].sort((a, b) => a.start.localeCompare(b.start));
 }

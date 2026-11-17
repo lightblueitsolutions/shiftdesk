@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CalendarOff, ClipboardPen } from "lucide-react";
 
 import { clock } from "@/components/regularisation/status";
+import { isMonth, monthRange, MonthGrid, type MonthEntry } from "@/components/schedule/month-grid";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -49,7 +50,24 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
 
   const today = todayIn(user.entity.timezone);
   const { past, future } = windowAround(today);
-  const days = doctorId ? await doctorDays(doctorId, past, future) : [];
+  const month = isMonth(params.month) ? params.month : today.slice(0, 7);
+  const range = monthRange(month);
+  const [days, monthDays] = doctorId
+    ? await Promise.all([doctorDays(doctorId, past, future), doctorDays(doctorId, range.days[0], range.days[range.days.length - 1])])
+    : [[], []];
+  const monthEntries = new Map<string, MonthEntry[]>();
+  for (const d of monthDays) {
+    monthEntries.set(d.date, [
+      ...(monthEntries.get(d.date) ?? []),
+      {
+        key: d.shiftId,
+        text: d.dayType === "working" ? `${formatTime(d.start)} – ${formatTime(d.end)}` : DAY_LABEL[d.dayType],
+        sub: d.dayType === "working" ? (d.branchName ?? undefined) : undefined,
+        tone: d.dayType === "leave" ? "leave" : d.dayType !== "working" ? "off" : d.draft ? "draft" : "working",
+      },
+    ]);
+  }
+  const monthHref = (m: string) => `/app/my-schedule?month=${m}${staff && doctorId ? `&doctor=${doctorId}` : ""}`;
   const upcoming = days.filter((d) => d.date >= today);
   const history = days.filter((d) => d.date < today && d.dayType === "working").reverse();
   const tz = user.entity.timezone;
@@ -127,6 +145,13 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
           <EmptyState title="Nothing rostered" description="No published shifts in the next four weeks." />
         )}
       </section>
+
+      {doctorId ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-base font-semibold">Month view</h2>
+          <MonthGrid month={month} today={today} entries={monthEntries} hrefFor={monthHref} />
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold">Check-in history</h2>

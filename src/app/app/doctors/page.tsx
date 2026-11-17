@@ -13,6 +13,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { listDoctors, type DoctorCategory } from "@/lib/doctors/data";
 import { deleteDoctorAction } from "@/lib/masters/delete-actions";
+import { whatsAppHref } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -124,7 +125,7 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <a
-                      href={`https://wa.me/91${d.mobile}`}
+                      href={whatsAppHref(d.mobile)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"

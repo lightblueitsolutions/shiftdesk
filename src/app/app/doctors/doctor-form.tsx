@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import { saveDoctorAction } from "@/lib/doctors/actions";
 import type { BranchChoice, DoctorCategory, DoctorDetail } from "@/lib/doctors/data";
@@ -144,9 +145,9 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
             <Field label="Full name" required error={err("fullName")} className="sm:col-span-2">
               {(p) => <Input {...p} name="fullName" defaultValue={val("fullName", doctor?.fullName)} required />}
             </Field>
-            <Field label="Mobile" required hint="10 digits. Used for WhatsApp." error={err("mobile")}>
+            <Field label="Mobile" required hint="Used for WhatsApp." error={err("mobile")}>
               {(p) => (
-                <Input {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" defaultValue={val("mobile", doctor?.mobile)} required />
+                <PhoneInput {...p} name="mobile" autoComplete="off" defaultValue={val("mobile", doctor?.mobile)} required />
               )}
             </Field>
             <Field label="Email" error={err("email")}>
@@ -307,14 +308,24 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
                 <Input {...p} name="lateWaiverQuota" type="number" inputMode="numeric" min={0} value={lateQuota} onChange={(e) => setLateQuota(e.target.value)} />
               )}
             </Field>
-            <Field label="Casual leave per year (days)" error={err("casualLeaveQuota")}>
+            <Field label="Casual leave (days)" error={err("casualLeaveQuota")}>
               {(p) => (
                 <Input {...p} name="casualLeaveQuota" type="number" inputMode="numeric" min={0} value={leaveQuota} onChange={(e) => setLeaveQuota(e.target.value)} />
               )}
             </Field>
-            <Field label="TDS rate override (%)" hint="Blank uses the organisation default (10% under 194J)." error={err("tdsRateOverride")}>
+            <Field label="Casual leave is allowed per" error={err("casualLeavePeriod")}>
               {(p) => (
-                <Input {...p} name="tdsRateOverride" type="number" inputMode="decimal" min={0} max={100} step="0.01" defaultValue={val("tdsRateOverride", doctor?.tdsRateOverride)} />
+                <Select {...p} name="casualLeavePeriod" defaultValue={val("casualLeavePeriod", doctor?.casualLeavePeriod ?? "monthly")}>
+                  <option value="monthly">Month</option>
+                  <option value="quarterly">Quarter (Jan–Mar, Apr–Jun…)</option>
+                  <option value="half_yearly">Half year (Jan–Jun, Jul–Dec)</option>
+                  <option value="yearly">Year (Jan–Dec)</option>
+                </Select>
+              )}
+            </Field>
+            <Field label="TDS rate (%)" hint="10% under Section 194J. Change it for a lower-deduction certificate or a missing PAN." error={err("tdsRateOverride")}>
+              {(p) => (
+                <Input {...p} name="tdsRateOverride" type="number" inputMode="decimal" min={0} max={100} step="0.01" defaultValue={val("tdsRateOverride", doctor ? (doctor.tdsRateOverride ?? 10) : 10)} />
               )}
             </Field>
             <div className="flex flex-col justify-end gap-3 text-sm">

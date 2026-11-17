@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/forms";
 import { saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
@@ -42,6 +43,11 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
       )}
     </Field>
   );
+  const phone = (name: "superAdminPhone" | "supportPhone", label: string) => (
+    <Field label={label} error={err(name)}>
+      {(p) => <PhoneInput {...p} name={name} defaultValue={v[name] ?? s[name]} disabled={isPending} />}
+    </Field>
+  );
   return (
     <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
       {failed ? <FormError>{failed.error}</FormError> : null}
@@ -60,9 +66,9 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
         <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
           <h2 className="text-base font-semibold sm:col-span-2">Contact</h2>
           {text("superAdminEmail", "Super admin email", { required: true, type: "email" })}
-          {text("superAdminPhone", "Super admin phone")}
+          {phone("superAdminPhone", "Super admin phone")}
           {text("supportEmail", "Support email", { type: "email" })}
-          {text("supportPhone", "Support phone")}
+          {phone("supportPhone", "Support phone")}
           {text("website", "Website")}
           <Field label="Time zone" required error={err("timezone")} hint="Every date in ShiftDesk is read in this zone.">
             {(p) => (

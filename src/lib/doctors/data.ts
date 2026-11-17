@@ -32,6 +32,7 @@ export type DoctorDetail = {
   tdsRateOverride: number | null;
   lateWaiverQuota: number;
   casualLeaveQuota: number;
+  casualLeavePeriod: "monthly" | "quarterly" | "half_yearly" | "yearly";
   leaveAutoApprove: boolean;
   availability: Availability | null;
   availableTill: string | null;
@@ -150,6 +151,7 @@ export async function getDoctor(id: string, today: string): Promise<DoctorDetail
     tdsRateOverride: d.tds_rate_override == null ? null : Number(d.tds_rate_override),
     lateWaiverQuota: d.late_waiver_quota,
     casualLeaveQuota: d.casual_leave_quota,
+    casualLeavePeriod: d.casual_leave_period as DoctorDetail["casualLeavePeriod"],
     leaveAutoApprove: d.leave_auto_approve,
     availability: d.availability as Availability | null,
     availableTill: d.available_till,
