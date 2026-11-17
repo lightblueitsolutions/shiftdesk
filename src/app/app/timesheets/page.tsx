@@ -8,6 +8,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { addDays, formatDay, formatTime, isIsoDate, todayIn, wallTime } from "@/lib/dates";
 import { scheduleDoctors } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
@@ -27,8 +28,20 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
   const tz = user.entity.timezone;
   const today = todayIn(tz);
   const date = isIsoDate(params.date) ? params.date : today;
-  const [branches, doctors] = await Promise.all([listActiveBranches(), scheduleDoctors()]);
-  const branchId = typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : null;
+  const [branches, doctors, globalBranchId] = await Promise.all([
+    listActiveBranches(),
+    scheduleDoctors(),
+    getActiveSelectedBranchId(),
+  ]);
+  // The top-bar selector sets the default when the URL carries no branch of
+  // its own. An explicit `?branch=` — including the filter's own "All
+  // branches" (empty string) — overrides it.
+  const branchId =
+    typeof params.branch !== "string"
+      ? globalBranchId
+      : branches.some((b) => b.id === params.branch)
+        ? params.branch
+        : null;
   const doctorId = typeof params.doctor === "string" && doctors.some((d) => d.id === params.doctor) ? params.doctor : null;
   const notice = typeof params.notice === "string" ? params.notice : null;
 

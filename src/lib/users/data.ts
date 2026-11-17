@@ -37,17 +37,32 @@ export const USERS_PAGE_SIZE = 50;
  * As with branches, no entity filter is written here: RLS scopes `users`,
  * `roles` and `user_branches` to the caller's entity.
  */
-export async function listUsers(page: number): Promise<{ rows: UserListRow[]; more: boolean }> {
+export async function listUsers(
+  page: number,
+  branchId: string | null = null,
+): Promise<{ rows: UserListRow[]; more: boolean }> {
   const supabase = await createClient();
   const start = (page - 1) * USERS_PAGE_SIZE;
 
-  const { data: users, error } = await supabase
+  let query = supabase
     .from("users")
     .select("id, username, full_name, phone, role_id, is_entity_admin, is_approver, is_active, must_change_password")
     .order("is_active", { ascending: false })
     .order("full_name")
     // One extra row tells us whether a next page exists without a count.
     .range(start, start + USERS_PAGE_SIZE);
+  if (branchId) {
+    // Branch access is granted per user through user_branches; an entity
+    // admin has no rows there and sees every branch, so they stay in the
+    // list regardless of which branch is selected.
+    const { data: atBranch } = await supabase.from("user_branches").select("user_id").eq("branch_id", branchId);
+    const idsAtBranch = (atBranch ?? []).map((r) => r.user_id);
+    query = idsAtBranch.length
+      ? query.or(`is_entity_admin.eq.true,id.in.(${idsAtBranch.join(",")})`)
+      : query.eq("is_entity_admin", true);
+  }
+
+  const { data: users, error } = await query;
   if (error) throw new Error(`Could not load users: ${error.message}`);
   const more = (users ?? []).length > USERS_PAGE_SIZE;
   const page_ = (users ?? []).slice(0, USERS_PAGE_SIZE);

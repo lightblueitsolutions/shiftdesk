@@ -9,6 +9,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { listDoctors, type DoctorCategory } from "@/lib/doctors/data";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,8 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
   const { category: raw, saved, page: pageRaw } = await searchParams;
   const category: DoctorCategory | null = raw === "permanent" || raw === "on_call" ? raw : null;
   const page = pageParam(pageRaw);
-  const { rows: doctors, more } = await listDoctors(category, page);
+  const branchId = await getActiveSelectedBranchId();
+  const { rows: doctors, more } = await listDoctors(category, page, branchId);
   const canManage = can(user, "doctors.manage");
 
   const pageHref = (p: number) => {

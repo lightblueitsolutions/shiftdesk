@@ -8,6 +8,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { todayIn } from "@/lib/dates";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { calculateAction, generateReportAction, reopenAction } from "@/lib/wage/actions";
@@ -34,9 +35,14 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
     typeof params.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)
       ? params.month
       : todayIn(user.entity.timezone).slice(0, 7);
-  const branches = await listActiveBranches();
+  const [branches, globalBranchId] = await Promise.all([listActiveBranches(), getActiveSelectedBranchId()]);
+  // Wage has no "All branches" view — a period is always calculated per
+  // branch — so an unset top-bar selector falls back to the first branch
+  // rather than leaving the page with nothing to show.
   const branchId =
-    typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : (branches[0]?.id ?? null);
+    typeof params.branch === "string" && branches.some((b) => b.id === params.branch)
+      ? params.branch
+      : (globalBranchId ?? branches[0]?.id ?? null);
   const notice = typeof params.notice === "string" ? params.notice : null;
   const canManage = can(user, "wage.manage");
 

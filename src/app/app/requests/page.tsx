@@ -9,6 +9,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { listOffers, listSwaps, requestSettings } from "@/lib/requests/data";
 import { cn } from "@/lib/utils";
 
@@ -25,11 +26,11 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/req
   const view = params.view === "offers" ? "offers" : "swaps";
   const history = params.show === "all";
   const page = pageParam(params.page);
-  const settings = await requestSettings(user.entity.id);
+  const [settings, branchId] = await Promise.all([requestSettings(user.entity.id), getActiveSelectedBranchId()]);
   const canManage = can(user, "requests.manage");
   const [{ rows: swaps, more: moreSwaps }, { rows: offers, more: moreOffers }] = await Promise.all([
-    view === "swaps" ? listSwaps(!history, page) : Promise.resolve({ rows: [], more: false }),
-    view === "offers" ? listOffers(!history, page) : Promise.resolve({ rows: [], more: false }),
+    view === "swaps" ? listSwaps(!history, page, branchId) : Promise.resolve({ rows: [], more: false }),
+    view === "offers" ? listOffers(!history, page, branchId) : Promise.resolve({ rows: [], more: false }),
   ]);
   const pageHref = (p: number) => `/app/requests?view=${view}${history ? "&show=all" : ""}${p > 1 ? `&page=${p}` : ""}`;
 

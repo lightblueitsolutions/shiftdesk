@@ -55,6 +55,7 @@ export const DOCTORS_PAGE_SIZE = 50;
 export async function listDoctors(
   category: DoctorCategory | null,
   page: number,
+  branchId: string | null = null,
 ): Promise<{ rows: DoctorListRow[]; more: boolean }> {
   const supabase = await createClient();
   const start = (page - 1) * DOCTORS_PAGE_SIZE;
@@ -67,6 +68,14 @@ export async function listDoctors(
     // One extra row tells us whether a next page exists without a count.
     .range(start, start + DOCTORS_PAGE_SIZE);
   if (category) query = query.eq("category_code", category);
+  if (branchId) {
+    // Doctors are rostered at a branch through doctor_branches, not a column
+    // on doctors itself, so the branch filter resolves to an id list first.
+    const { data: atBranch } = await supabase.from("doctor_branches").select("doctor_id").eq("branch_id", branchId);
+    const idsAtBranch = (atBranch ?? []).map((r) => r.doctor_id);
+    if (idsAtBranch.length === 0) return { rows: [], more: false };
+    query = query.in("id", idsAtBranch);
+  }
 
   const { data, error } = await query;
   if (error) throw new Error(`Could not load doctors: ${error.message}`);

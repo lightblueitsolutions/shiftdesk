@@ -140,15 +140,29 @@ function toSwap(r: RawSwap): SwapRow {
 
 export const REQUESTS_PAGE_SIZE = 50;
 
-export async function listSwaps(pending: boolean, page: number): Promise<{ rows: SwapRow[]; more: boolean }> {
+export async function listSwaps(
+  pending: boolean,
+  page: number,
+  branchId: string | null = null,
+): Promise<{ rows: SwapRow[]; more: boolean }> {
   const supabase = await createClient();
   const start = (page - 1) * REQUESTS_PAGE_SIZE;
-  const q = supabase
+  let q = supabase
     .from("shift_swap_requests")
     .select(SWAP_COLUMNS)
     .order("created_at", { ascending: false })
     // One extra row tells us whether a next page exists without a count.
     .range(start, start + REQUESTS_PAGE_SIZE);
+  if (branchId) {
+    // A swap has no branch_id of its own — it points at two shifts, which can
+    // each carry a different branch — so the filter resolves through shifts
+    // first and matches either side.
+    const { data: shiftsAtBranch } = await supabase.from("shifts").select("id").eq("branch_id", branchId);
+    const shiftIds = (shiftsAtBranch ?? []).map((s) => s.id);
+    if (shiftIds.length === 0) return { rows: [], more: false };
+    const list = shiftIds.join(",");
+    q = q.or(`requester_shift_id.in.(${list}),counterparty_shift_id.in.(${list})`);
+  }
   const { data, error } = await (pending
     ? q.in("status", ["pending_counterparty", "pending_approver"]).gt("expires_at", new Date().toISOString())
     : q);
@@ -208,15 +222,20 @@ function toOffer(r: RawOffer): OfferRow {
   };
 }
 
-export async function listOffers(live: boolean, page: number): Promise<{ rows: OfferRow[]; more: boolean }> {
+export async function listOffers(
+  live: boolean,
+  page: number,
+  branchId: string | null = null,
+): Promise<{ rows: OfferRow[]; more: boolean }> {
   const supabase = await createClient();
   const start = (page - 1) * REQUESTS_PAGE_SIZE;
-  const q = supabase
+  let q = supabase
     .from("shift_offers")
     .select(OFFER_COLUMNS)
     .order("created_at", { ascending: false })
     // One extra row tells us whether a next page exists without a count.
     .range(start, start + REQUESTS_PAGE_SIZE);
+  if (branchId) q = q.eq("branch_id", branchId);
   const { data, error } = await (live ? q.in("status", ["open", "claimed"]).gt("expires_at", new Date().toISOString()) : q);
   if (error) throw new Error(`Could not load offers: ${error.message}`);
   const rows = (data ?? []) as unknown as RawOffer[];
