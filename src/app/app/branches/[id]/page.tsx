@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { listCheckinLocations } from "@/lib/branches/checkin-locations";
 import { getBranch, listManagerCandidates } from "@/lib/branches/data";
 
 import { BranchForm } from "../branch-form";
+import { CheckinLocations } from "../checkin-locations";
 
 export const instant = false;
 
@@ -29,6 +31,7 @@ export default async function EditBranchPage({ params }: PageProps<"/app/branche
 
   const canManage = can(user, "branches.manage");
   const managers = canManage ? await listManagerCandidates() : [];
+  const checkinLocations = await listCheckinLocations(branch.id);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -57,6 +60,7 @@ export default async function EditBranchPage({ params }: PageProps<"/app/branche
           ))}
         </dl>
       )}
+      {canManage ? <CheckinLocations branchId={branch.id} locations={checkinLocations} /> : null}
     </div>
   );
 }
