@@ -85,11 +85,10 @@ Don't use `bg-background` inside a card context expecting white — use
   a visual regression on an already-shipped layout, so this stays as the
   established in-app scale; `.card-title-role` is still available for a
   genuinely compact card.
-- **Logos.** The hand-drawn `ShiftDeskMark`/`ShiftDeskWordmark`
-  (`src/components/brand/shiftdesk-logo.tsx`) use `currentColor`/`fill-primary`
-  so they stay crisp and theme correctly at any size. They were kept as-is
-  rather than swapped for the static SVGs in the design system's `Logos`
-  asset group, which would lose that.
+- ~~**Logos.** Hand-drawn `ShiftDeskMark`, kept instead of the design
+  system's static `Logos` SVGs.~~ Reverted: `ShiftDeskMark` now renders the
+  bundle's actual `shiftdesk-app-icon.svg` (`public/logos/`) via `<img>`, per
+  that asset's own README — see `public/logos/README.md`.
 
 ## Source
 

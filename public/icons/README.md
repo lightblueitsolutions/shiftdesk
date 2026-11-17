@@ -1,15 +1,12 @@
 # Icon source
 
-These PNGs are a rasterized copy of `src/components/brand/shiftdesk-logo.tsx`'s
-mark (a blocky "S" built from five bars). That component draws in Tailwind
-CSS vars (`fill-primary`, `fill-white`) so it only renders correctly inside
-the app's own stylesheet — it can't be imported into a manifest or favicon
-pipeline.
-
-Regenerated from an inline SVG using the mark's explicit hex colors
-(`#1b4f8a` navy, white bars). If the brand mark in `shiftdesk-logo.tsx`
-changes, regenerate these to match — there's no build step wired to do it
-automatically.
+These PNGs are a rasterized copy of `public/logos/shiftdesk-app-icon.svg` —
+the design system's own app icon asset (a white exam table under a green EKG
+pulse on a navy rounded square), used as supplied per
+`public/logos/README.md`. A manifest/favicon pipeline needs raster sizes, so
+these are pre-rendered rather than generated at build time; there's no build
+step wired to regenerate them, so if the source SVG ever changes, redo this
+by hand.
 
 - `icon-192.png`, `icon-512.png` — the mark as drawn (rounded square, `any` purpose)
 - `icon-maskable-*.png` — full-bleed navy background, mark scaled to ~72% and
