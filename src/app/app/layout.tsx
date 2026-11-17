@@ -47,7 +47,6 @@ export default async function AppLayout({
       fullName={user.fullName}
       username={user.username}
       entityName={user.entity.name}
-      orgId={user.entity.orgId}
       branches={branchOptions}
       selectedBranchId={selectedBranchId}
     >

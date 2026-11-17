@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { BranchSelector, type BranchOption } from "./branch-selector";
 import { ClockPill } from "./clock-pill";
 import { HoverPanel, PanelLink, TopNav, isMenuActive } from "./nav-list";
-import { PushBell } from "./push-bell";
 
 export type TopBarProps = {
   menu: NavMenu[];
@@ -20,7 +19,6 @@ export type TopBarProps = {
   fullName: string;
   username: string;
   entityName: string;
-  orgId: number;
   branches: BranchOption[];
   selectedBranchId: string | null;
   navOpen: boolean;
@@ -43,7 +41,6 @@ export function TopBar({
   fullName,
   username,
   entityName,
-  orgId,
   branches,
   selectedBranchId,
   navOpen,
@@ -76,11 +73,8 @@ export function TopBar({
           <BranchSelector branches={branches} selectedBranchId={selectedBranchId} />
         </div>
       ) : (
-        <span className="hidden min-w-0 shrink-0 items-center gap-2 rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px] sm:flex lg:hidden xl:flex">
-          <span className="font-mono text-xs text-muted-foreground">{orgId}</span>
-          <span className="max-w-32 truncate font-semibold text-foreground">
-            {branches[0]?.shortName ?? "No branches"}
-          </span>
+        <span className="hidden min-w-0 shrink-0 items-center rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px] font-semibold text-foreground sm:flex lg:hidden xl:flex">
+          <span className="max-w-32 truncate">{branches[0]?.shortName ?? "No branches"}</span>
         </span>
       )}
 
@@ -89,8 +83,6 @@ export function TopBar({
       <div className="flex-1" />
 
       <ClockPill />
-
-      <PushBell />
 
       {admin ? (
         <Link
@@ -112,7 +104,7 @@ export function TopBar({
           aria-haspopup="true"
           className="flex items-center gap-1.5 rounded-full px-1.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span className="hidden sm:inline">
+          <span className="hidden whitespace-nowrap sm:inline">
             {firstName} <span className="text-muted-foreground">•</span> {initials(fullName)}
           </span>
           <span className="flex size-[34px] items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground sm:hidden">
