@@ -16,3 +16,18 @@ export const COMPANY_URL = "https://lightblueitsolutions.com";
 
 /** The sibling product this footer's "Other products" column points to. */
 export const HOMEDESK_URL = "https://www.homedesk.in";
+
+/**
+ * Where a link inside a notification email points back to.
+ *
+ * Vercel sets `VERCEL_URL` to the current deployment's own host, which is
+ * right for a preview but wrong for production mail — so production prefers
+ * the primary domain and only falls back to `VERCEL_URL` for previews.
+ */
+export const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ??
+  (process.env.VERCEL_ENV === "production"
+    ? "https://app.shiftdesk.in"
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000");

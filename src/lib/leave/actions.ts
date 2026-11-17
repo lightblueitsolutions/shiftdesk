@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { addDays, isIsoDate } from "@/lib/dates";
+import { notifyLeaveDecision } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -63,9 +64,15 @@ export async function applyLeaveAction(_previous: FormState | null, formData: Fo
   redirect(`/app/leave/${data}?notice=${encodeURIComponent("Leave request filed.")}`);
 }
 
-async function act(id: string, run: () => PromiseLike<{ error: { message: string } | null }>, ok: string) {
+async function act(
+  id: string,
+  run: () => PromiseLike<{ error: { message: string } | null }>,
+  ok: string,
+  onSuccess?: () => Promise<void>,
+) {
   if (!UUID.test(id)) redirect("/app/leave");
   const { error } = await run();
+  if (!error && onSuccess) await onSuccess();
   done(["/app/schedule", "/app/timesheets"]);
   redirect(`/app/leave/${id}?notice=${encodeURIComponent(error ? `Could not save: ${error.message}` : ok)}`);
 }
@@ -80,6 +87,8 @@ export async function approveLeaveAction(id: string, formData: FormData) {
     step === "first"
       ? "First approval recorded. It now goes to the second approver."
       : "Approved. The roster now shows these days as leave.",
+    // A first-of-two approval isn't a decision yet — only email once it's final.
+    step === "first" ? undefined : () => notifyLeaveDecision(id),
   );
 }
 
@@ -90,6 +99,7 @@ export async function rejectLeaveAction(id: string, formData: FormData) {
     id,
     () => supabase.rpc("decide_leave", { p_request_id: id, p_approve: false, p_note: String(formData.get("note") ?? "") }),
     "Rejected.",
+    () => notifyLeaveDecision(id),
   );
 }
 
