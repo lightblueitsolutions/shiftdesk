@@ -120,6 +120,10 @@ export function canSelf(user: CurrentUser, code: string): boolean {
       return user.doctorId !== null;
     case "self.regularise":
       return user.doctorId !== null || user.isApprover || can(user, "timesheets.view");
+    // A doctor's own login has no admin dashboard, but it does have a
+    // dashboard — its own panels on the same page (PR: My Dashboard).
+    case "dashboard.view":
+      return user.doctorId !== null || can(user, "dashboard.view");
     default:
       return can(user, code);
   }
