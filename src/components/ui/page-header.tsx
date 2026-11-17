@@ -69,7 +69,12 @@ export function EmptyState({
   );
 }
 
-/** A small status pill: active or not, approved or not. */
+/**
+ * A small status pill. Status is always a tint-plus-text pair, never color
+ * alone, so it reads without color: on-duty/active = green tint, pending =
+ * amber, overdue/rejected = red, off/inactive = neutral. `positive` never
+ * uses `green` itself as text — that fails contrast; it uses `success-ink`.
+ */
 export function Badge({
   tone = "neutral",
   children,
@@ -80,11 +85,11 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-        tone === "neutral" && "bg-secondary text-secondary-foreground",
-        tone === "positive" && "bg-primary/10 text-primary",
-        tone === "warning" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-        tone === "danger" && "bg-destructive/10 text-destructive",
+        "micro inline-flex items-center rounded-full px-2.5 py-0.5",
+        tone === "neutral" && "bg-[var(--neutral-bg)] text-[var(--ink-soft)]",
+        tone === "positive" && "bg-[var(--green-bg)] text-[var(--success-ink)]",
+        tone === "warning" && "bg-[var(--amber-bg)] text-[var(--amber)]",
+        tone === "danger" && "bg-[var(--red-bg)] text-[var(--red)]",
       )}
     >
       {children}
