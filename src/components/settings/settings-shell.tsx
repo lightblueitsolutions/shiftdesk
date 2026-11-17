@@ -9,7 +9,6 @@ import {
   Repeat,
   ScrollText,
   ShieldCheck,
-  Stethoscope,
   UserCog,
   UsersRound,
   Workflow,
@@ -38,7 +37,7 @@ type Item = {
   tab?: SettingsTab;
   /** Or a standalone page (the master lists). */
   href?: string;
-  permission: Parameters<typeof can>[1];
+  permission: string | string[];
 };
 
 type Group = { label: string; icon: LucideIcon; items: Item[] };
@@ -64,9 +63,8 @@ export const SETTINGS_GROUPS: Group[] = [
     label: "People & Access",
     icon: UserCog,
     items: [
-      { key: "users", label: "User Master", icon: UsersRound, href: "/app/users", permission: "users.view" },
-      { key: "roles", label: "Role Master", icon: ShieldCheck, href: "/app/users/roles", permission: "roles.manage" },
-      { key: "doctors", label: "Doctor Master", icon: Stethoscope, href: "/app/doctors", permission: "doctors.view" },
+      { key: "users", label: "People", icon: UsersRound, href: "/app/users", permission: ["users.view", "doctors.view"] },
+      { key: "roles", label: "Role Master", icon: ShieldCheck, href: "/app/users/roles", permission: ["roles.view", "roles.manage"] },
     ],
   },
   {
@@ -105,7 +103,7 @@ export function SettingsShell({
   activeHref?: string;
   children: React.ReactNode;
 }) {
-  const groups = SETTINGS_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(user, i.permission)) })).filter(
+  const groups = SETTINGS_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => [i.permission].flat().some((p) => can(user, p))) })).filter(
     (g) => g.items.length,
   );
 

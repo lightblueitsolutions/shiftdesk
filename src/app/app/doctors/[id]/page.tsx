@@ -37,7 +37,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
       <PageHeader
         title={doctor.fullName}
         description={canManage ? undefined : "You can view this doctor but not edit them."}
-        backTo="/app/doctors"
+        backTo="/app/users"
         backLabel="Doctors"
       />
       <Notice text={typeof notice === "string" ? notice : undefined} />

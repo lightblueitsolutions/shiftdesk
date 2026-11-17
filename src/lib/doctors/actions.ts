@@ -228,7 +228,8 @@ export async function saveDoctorAction(
   }
 
   revalidatePath("/app/doctors", "layout");
-  redirect(`/app/doctors?saved=${encodeURIComponent(v.fullName)}`);
+  revalidatePath("/app/users");
+  redirect(`/app/users?type=doctor&saved=${encodeURIComponent(v.fullName)}`);
 }
 
 /**

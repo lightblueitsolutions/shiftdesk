@@ -343,6 +343,7 @@ export async function saveRoleAction(
   if (id) {
     const { data: existing } = await supabase.from("roles").select("is_system").eq("id", id).maybeSingle();
     if (!existing) return { ok: false, error: "That role no longer exists." };
+    if (existing.is_system) return { ok: false, error: "Built-in template roles can't be changed. Copy it to make your own version.", values: echo };
     // A system role's name is load-bearing for provisioning; only its
     // description and permissions are editable.
     const patch = existing.is_system

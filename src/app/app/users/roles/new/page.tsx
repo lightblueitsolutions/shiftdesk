@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { listPermissionGroups } from "@/lib/users/data";
+import { getRole, listPermissionGroups } from "@/lib/users/data";
 
 import { RoleForm } from "../role-form";
 
@@ -11,17 +11,21 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Add role" };
 
-export default async function NewRolePage() {
+export default async function NewRolePage({ searchParams }: PageProps<"/app/users/roles/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "roles.manage")) notFound();
 
-  const groups = await listPermissionGroups();
+  const { from } = await searchParams;
+  const [groups, source] = await Promise.all([
+    listPermissionGroups(),
+    typeof from === "string" && /^[0-9a-f-]{36}$/i.test(from) ? getRole(from) : Promise.resolve(null),
+  ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader title="Add role" backTo="/app/users/roles" backLabel="Roles" />
-      <RoleForm key={crypto.randomUUID()} role={null} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]} />
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PageHeader title={source ? `Copy of ${source.name}` : "Add role"} backTo="/app/users/roles" backLabel="Roles" />
+      <RoleForm key={crypto.randomUUID()} role={null} copyFrom={source} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]} />
     </div>
   );
 }

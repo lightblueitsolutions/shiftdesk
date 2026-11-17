@@ -345,7 +345,7 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
       {readOnly ? null : (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button asChild variant="outline" disabled={isPending}>
-            <Link href="/app/doctors">Cancel</Link>
+            <Link href="/app/users?type=doctor">Cancel</Link>
           </Button>
           <Button type="submit" disabled={isPending}>
             {isPending ? "Saving…" : doctor ? "Save changes" : "Add doctor"}

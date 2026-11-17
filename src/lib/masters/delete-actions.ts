@@ -27,7 +27,7 @@ async function remove(table: "branches" | "roles" | "doctors" | "users", id: str
 
 export async function deleteBranchAction(id: string): Promise<DeleteResult> {
   const user = await getCurrentUser();
-  if (!user || !can(user, "branches.manage")) return { ok: false, error: "You do not have permission to delete branches." };
+  if (!user || !can(user, "branches.delete")) return { ok: false, error: "You do not have permission to delete branches." };
   const result = await remove("branches", id, "branch");
   if (result.ok) revalidatePath("/app/branches");
   return result;
@@ -35,7 +35,7 @@ export async function deleteBranchAction(id: string): Promise<DeleteResult> {
 
 export async function deleteRoleAction(id: string): Promise<DeleteResult> {
   const user = await getCurrentUser();
-  if (!user || !can(user, "roles.manage")) return { ok: false, error: "You do not have permission to delete roles." };
+  if (!user || !can(user, "roles.delete")) return { ok: false, error: "You do not have permission to delete roles." };
   const supabase = await createClient();
   const { data: role } = await supabase.from("roles").select("is_system").eq("id", id).maybeSingle();
   if (role?.is_system) return { ok: false, error: "Built-in roles can't be deleted." };
@@ -46,15 +46,18 @@ export async function deleteRoleAction(id: string): Promise<DeleteResult> {
 
 export async function deleteDoctorAction(id: string): Promise<DeleteResult> {
   const user = await getCurrentUser();
-  if (!user || !can(user, "doctors.manage")) return { ok: false, error: "You do not have permission to delete doctors." };
+  if (!user || !can(user, "doctors.delete")) return { ok: false, error: "You do not have permission to delete doctors." };
   const result = await remove("doctors", id, "doctor");
-  if (result.ok) revalidatePath("/app/doctors");
+  if (result.ok) {
+    revalidatePath("/app/doctors");
+    revalidatePath("/app/users");
+  }
   return result;
 }
 
 export async function deleteUserAction(id: string): Promise<DeleteResult> {
   const user = await getCurrentUser();
-  if (!user || !can(user, "users.manage")) return { ok: false, error: "You do not have permission to delete users." };
+  if (!user || !can(user, "users.delete")) return { ok: false, error: "You do not have permission to delete users." };
   if (id === user.userId) return { ok: false, error: "You can't delete your own login." };
 
   const supabase = await createClient();

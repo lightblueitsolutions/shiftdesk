@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import Link from "next/link";
+import { Copy } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getRole, listPermissionGroups } from "@/lib/users/data";
@@ -17,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function EditRolePage({ params }: PageProps<"/app/users/roles/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "roles.manage")) notFound();
+  if (!can(user, "roles.manage") && !can(user, "roles.view")) notFound();
 
   const { id } = await params;
   if (!UUID.test(id)) notFound();
@@ -34,10 +38,26 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <PageHeader
         title={role.name}
-        description={ownRole ? "This is your own role, so you cannot change its permissions." : undefined}
+        description={
+          role.isSystem
+            ? "Built-in template role. Use it as it is, or copy it and adjust."
+            : ownRole
+              ? "This is your own role, so you cannot change its permissions."
+              : undefined
+        }
+        actions={
+          can(user, "roles.manage") ? (
+            <Button asChild variant="outline">
+              <Link href={`/app/users/roles/new?from=${role.id}`}>
+                <Copy />
+                Copy this role
+              </Link>
+            </Button>
+          ) : undefined
+        }
         backTo="/app/users/roles"
         backLabel="Roles"
       />
@@ -45,7 +65,7 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
         key={JSON.stringify(role)}
         role={role}
         groups={groups}
-        grantable={user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions]}
+        grantable={!can(user, "roles.manage") ? [] : user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions]}
       />
     </div>
   );

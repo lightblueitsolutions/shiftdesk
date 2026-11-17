@@ -72,9 +72,9 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "doctors.view",
     matches: ["/app/doctors", "/app/feedback"],
     children: [
-      { label: "All Doctors", href: "/app/doctors", permission: "doctors.view" },
-      { label: "Permanent Doctors", href: "/app/doctors?category=permanent", permission: "doctors.view" },
-      { label: "On-Call Doctors", href: "/app/doctors?category=on_call", permission: "doctors.view" },
+      { label: "All Doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
+      { label: "Permanent Doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
+      { label: "On-Call Doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
       { label: "Add Doctor", href: "/app/doctors/new", permission: "doctors.manage" },
       { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
       { label: "My Feedback", href: "/app/feedback/mine", permission: "self.feedback" },

@@ -89,7 +89,7 @@ export default async function BranchesPage() {
                     {b.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
                   </TableCell>
                   <TableCell>
-                    <RowActions editHref={`/app/branches/${b.id}`} name={b.fullName} onDelete={canManage ? deleteBranchAction.bind(null, b.id) : undefined} />
+                    <RowActions editHref={`/app/branches/${b.id}`} name={b.fullName} onDelete={can(user, "branches.delete") ? deleteBranchAction.bind(null, b.id) : undefined} />
                   </TableCell>
                 </TableRow>
               ))}

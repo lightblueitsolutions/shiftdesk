@@ -77,6 +77,10 @@ export async function createDoctorLoginAction(
     return { ok: false, error: `Could not create the sign-in account: ${authError?.message ?? "unknown error"}`, values: echo };
   }
 
+  // Permanent doctors who sign in get the built-in "Doctor – Permanent"
+  // role, so the People list shows what they are.
+  const { data: doctorRole } = await supabase.from("roles").select("id").eq("name", "Doctor – Permanent").eq("is_system", true).maybeSingle();
+
   const { data: row, error: insertError } = await supabase
     .from("users")
     .insert({
@@ -86,7 +90,7 @@ export async function createDoctorLoginAction(
       email: loginEmail,
       full_name: doctor.full_name,
       phone: doctor.mobile,
-      role_id: null,
+      role_id: doctorRole?.id ?? null,
       is_entity_admin: false,
       is_approver: false,
       must_change_password: true,
