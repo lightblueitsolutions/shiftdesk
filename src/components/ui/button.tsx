@@ -10,12 +10,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-xs hover:bg-[var(--navy-dark)]",
         secondary:
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+        // The design system's "Secondary" action: a surface button with a
+        // line border, tinting navy on hover rather than filling solid.
         outline:
-          "border bg-background shadow-xs hover:bg-secondary hover:text-secondary-foreground",
-        ghost: "hover:bg-secondary hover:text-secondary-foreground",
+          "border bg-card text-foreground shadow-xs hover:border-primary/50 hover:bg-primary/5 hover:text-primary",
+        // "Ghost / Review": teal-tinted on hover, never a solid teal fill
+        // with white text (fails contrast).
+        ghost: "hover:bg-accent hover:text-accent-foreground",
         destructive:
           "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90",
         link: "text-primary underline-offset-4 hover:underline",

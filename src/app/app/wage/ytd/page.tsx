@@ -89,20 +89,20 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
               {rows.map((r) => (
                 <TableRow key={r.doctorId}>
                   <TableCell className="font-medium">{r.doctorName}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.months}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(r.professional)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(r.otherHeads)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(r.tds)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(r.net)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{r.months}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.professional)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.otherHeads)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.tds)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.net)}</TableCell>
                 </TableRow>
               ))}
               <TableRow className="bg-muted/50 font-semibold">
                 <TableCell>Total</TableCell>
                 <TableCell />
-                <TableCell className="text-right tabular-nums">{rupees(total.p)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(total.o)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(total.tds)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(total.net)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.p)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.o)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.tds)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.net)}</TableCell>
               </TableRow>
             </TableBody>
           </Table>

@@ -102,7 +102,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
                   </span>
                 </TableCell>
                 <TableCell>{leaveDates(r.dates)}</TableCell>
-                <TableCell className="text-right tabular-nums">{r.daysCount}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{r.daysCount}</TableCell>
                 <TableCell>
                   <LeaveStatusBadge status={r.status} />
                 </TableCell>

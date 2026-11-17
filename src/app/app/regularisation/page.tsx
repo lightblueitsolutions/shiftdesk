@@ -97,10 +97,10 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
                     {r.shiftDate ? formatDay(r.shiftDate) : "—"}
                     {r.branchName ? <span className="text-muted-foreground"> · {r.branchName}</span> : null}
                   </TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="font-mono text-[13px] tabular-nums">
                     {formatTime(r.scheduledStart)}–{formatTime(r.scheduledEnd)}
                   </TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="font-mono text-[13px] tabular-nums">
                     {clock(r.submittedIn, tz)}–{clock(r.submittedOut, tz)}
                   </TableCell>
                   <TableCell>

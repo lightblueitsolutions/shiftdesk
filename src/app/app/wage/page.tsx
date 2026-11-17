@@ -188,26 +188,26 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
                   </Link>
                   {r.hourlyRate === 0 ? <div className="text-xs text-destructive">No hourly rate set</div> : null}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">
                   {r.daysWorked}/{r.workableDays}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{hours(r.regularMinutes)}</TableCell>
-                <TableCell className="text-right tabular-nums">{hours(r.otMinutes)}</TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{hours(r.regularMinutes)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{hours(r.otMinutes)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">
                   {r.latesWaived}/{r.latesDeducted}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(r.professionalFee)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(r.otherHeads + r.bonus - r.adhocDeduction)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(r.grossTotal)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rupees(r.tds)}</TableCell>
-                <TableCell className="text-right font-medium tabular-nums">{rupees(r.credited)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.professionalFee)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.otherHeads + r.bonus - r.adhocDeduction)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.grossTotal)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.tds)}</TableCell>
+                <TableCell className="text-right font-medium font-mono text-[13px] tabular-nums">{rupees(r.credited)}</TableCell>
               </TableRow>
             ))}
             <TableRow className="font-medium">
               <TableCell colSpan={7}>Total</TableCell>
-              <TableCell className="text-right tabular-nums">{rupees(total.gross)}</TableCell>
-              <TableCell className="text-right tabular-nums">{rupees(total.tds)}</TableCell>
-              <TableCell className="text-right tabular-nums">{rupees(total.credited)}</TableCell>
+              <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.gross)}</TableCell>
+              <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.tds)}</TableCell>
+              <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.credited)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>

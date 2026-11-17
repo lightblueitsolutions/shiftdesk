@@ -186,8 +186,8 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                 <TableCell>
                   <LateBadge row={r} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{hhmm(r.record?.regularMinutes ?? null)}</TableCell>
-                <TableCell className="text-right tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(r.record?.regularMinutes ?? null)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
                 {canManage ? (
                   <TableCell className="text-right">
                     <RowAction row={r} returnTo={here} live={r.date === today || r.date === addDays(today, -1)} />
@@ -197,8 +197,8 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
             ))}
             <TableRow className="font-medium">
               <TableCell colSpan={5}>Total effective hours</TableCell>
-              <TableCell className="text-right tabular-nums">{hhmm(totals.regular)}</TableCell>
-              <TableCell className="text-right tabular-nums">{hhmm(totals.ot)}</TableCell>
+              <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(totals.regular)}</TableCell>
+              <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(totals.ot)}</TableCell>
               {canManage ? <TableCell /> : null}
             </TableRow>
           </TableBody>

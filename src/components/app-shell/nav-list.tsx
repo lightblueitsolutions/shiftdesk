@@ -35,7 +35,7 @@ export function HoverPanel({
   return (
     <div
       className={cn(
-        "invisible absolute top-full z-60 min-w-[210px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[0_14px_32px_rgba(20,30,50,0.10)] transition-[opacity,transform,visibility] duration-150",
+        "invisible absolute top-full z-60 min-w-[210px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[var(--shadow-menu)] transition-[opacity,transform,visibility] duration-150",
         "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
         "group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
         align === "right" ? "right-0" : "left-0",
@@ -81,7 +81,9 @@ export function TopNav({ menu }: { menu: NavMenu[] }) {
               className={cn(
                 "flex h-[63px] items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium outline-none transition-colors xl:px-3",
                 "group-hover:text-primary focus-visible:text-primary",
-                active ? "border-accent font-semibold text-primary" : "border-transparent text-muted-foreground",
+                // The active-tab underline is the solid teal accent, not the
+                // teal tint `--accent` resolves to for hover/selection.
+                active ? "border-[var(--teal)] font-semibold text-primary" : "border-transparent text-muted-foreground",
               )}
             >
               {item.label}

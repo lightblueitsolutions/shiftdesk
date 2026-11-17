@@ -53,7 +53,7 @@ export function QuickFeedbackButton({
           aria-modal="true"
           aria-label="Log a complaint or review"
           className={cn(
-            "absolute inset-x-4 top-12 mx-auto max-w-2xl rounded-lg border bg-background p-4 shadow-lg transition-opacity sm:p-6",
+            "absolute inset-x-4 top-12 mx-auto max-w-2xl rounded-lg border bg-card p-4 shadow-[var(--shadow-popover)] transition-opacity sm:p-6",
             open ? "opacity-100" : "opacity-0",
           )}
         >

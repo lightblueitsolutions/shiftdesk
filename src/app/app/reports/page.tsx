@@ -137,7 +137,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/app/repo
               {table.rows.map((row, r) => (
                 <TableRow key={r}>
                   {row.map((v, i) => (
-                    <TableCell key={i} className={cn(table.numeric[i] && "text-right tabular-nums", i === 0 && "font-medium")}>
+                    <TableCell key={i} className={cn(table.numeric[i] && "text-right font-mono text-[13px] tabular-nums", i === 0 && "font-medium")}>
                       {typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDay(v) : v}
                     </TableCell>
                   ))}
@@ -146,7 +146,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/app/repo
               {totals && table.rows.length > 1 ? (
                 <TableRow className="bg-muted/50 font-semibold">
                   {totals.map((t, i) => (
-                    <TableCell key={i} className={cn(table.numeric[i] && "text-right tabular-nums")}>
+                    <TableCell key={i} className={cn(table.numeric[i] && "text-right font-mono text-[13px] tabular-nums")}>
                       {i === 0 ? "Total" : (t ?? "")}
                     </TableCell>
                   ))}

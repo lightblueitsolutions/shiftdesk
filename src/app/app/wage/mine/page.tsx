@@ -46,8 +46,8 @@ export default async function MyPayslipsPage() {
                     </Link>
                   </TableCell>
                   <TableCell>{s.branchName}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(s.gross)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{rupees(s.net)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(s.gross)}</TableCell>
+                  <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(s.net)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
