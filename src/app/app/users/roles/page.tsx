@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { deleteRoleAction } from "@/lib/masters/delete-actions";
 import { listRoles } from "@/lib/users/data";
 
 import { UsersTabs } from "../tabs";
@@ -43,6 +45,7 @@ export default async function RolesPage() {
               <TableHead>Role</TableHead>
               <TableHead>Permissions</TableHead>
               <TableHead>Active users</TableHead>
+              <TableHead className="w-24 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -57,6 +60,9 @@ export default async function RolesPage() {
                 </TableCell>
                 <TableCell>{r.permissionCount}</TableCell>
                 <TableCell>{r.userCount}</TableCell>
+                <TableCell>
+                  <RowActions editHref={`/app/users/roles/${r.id}`} name={r.name} onDelete={r.isSystem ? undefined : deleteRoleAction.bind(null, r.id)} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

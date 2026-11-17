@@ -18,6 +18,8 @@ export type OrgSettings = {
   orgId: number;
   tier: string;
   subscriptionStatus: string;
+  subscriptionStartedOn: string | null;
+  graceUntil: string | null;
   defaultTdsRate: number;
   swapEnabled: boolean;
   swapNeedsCounterparty: boolean;
@@ -31,7 +33,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -52,6 +54,8 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     orgId: e.org_id,
     tier: e.subscription_tier,
     subscriptionStatus: e.subscription_status,
+    subscriptionStartedOn: e.subscription_started_on,
+    graceUntil: e.grace_until,
     defaultTdsRate: Number(e.default_tds_rate),
     swapEnabled: e.shift_swap_enabled,
     swapNeedsCounterparty: e.shift_swap_requires_counterparty_approval,
@@ -59,4 +63,14 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     offerEnabled: e.shift_offer_enabled,
     offerInitiator: e.shift_offer_initiator_mode as OrgSettings["offerInitiator"],
   };
+}
+
+/** Branches the entity has in use, active and inactive, for the plan's branch cap. */
+export async function countBranches(entityId: string): Promise<{ total: number; active: number }> {
+  const supabase = await createClient();
+  const [all, active] = await Promise.all([
+    supabase.from("branches").select("id", { count: "exact", head: true }).eq("entity_id", entityId),
+    supabase.from("branches").select("id", { count: "exact", head: true }).eq("entity_id", entityId).eq("is_active", true),
+  ]);
+  return { total: all.count ?? 0, active: active.count ?? 0 };
 }

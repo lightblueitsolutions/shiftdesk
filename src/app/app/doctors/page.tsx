@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MessageCircle, Plus } from "lucide-react";
 
+import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { listDoctors, type DoctorCategory } from "@/lib/doctors/data";
+import { deleteDoctorAction } from "@/lib/masters/delete-actions";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -100,6 +102,7 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
                 <TableHead>Mobile</TableHead>
                 <TableHead>Branches</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -137,6 +140,9 @@ export default async function DoctorsPage({ searchParams }: PageProps<"/app/doct
                   </TableCell>
                   <TableCell>
                     {d.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+                  </TableCell>
+                  <TableCell>
+                    <RowActions editHref={`/app/doctors/${d.id}`} name={d.fullName} onDelete={canManage ? deleteDoctorAction.bind(null, d.id) : undefined} />
                   </TableCell>
                 </TableRow>
               ))}

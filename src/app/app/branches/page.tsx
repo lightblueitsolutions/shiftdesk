@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listBranches } from "@/lib/branches/data";
+import { deleteBranchAction } from "@/lib/masters/delete-actions";
 
 export const instant = false;
 
@@ -58,10 +60,11 @@ export default async function BranchesPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Branch</TableHead>
-                <TableHead>Code</TableHead>
+                <TableHead>Branch ID</TableHead>
                 <TableHead>Manager</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -84,6 +87,9 @@ export default async function BranchesPage() {
                   </TableCell>
                   <TableCell>
                     {b.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
+                  </TableCell>
+                  <TableCell>
+                    <RowActions editHref={`/app/branches/${b.id}`} name={b.fullName} onDelete={canManage ? deleteBranchAction.bind(null, b.id) : undefined} />
                   </TableCell>
                 </TableRow>
               ))}

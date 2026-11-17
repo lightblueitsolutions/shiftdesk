@@ -68,15 +68,9 @@ export function TopBar({
         <ShiftDeskWordmark />
       </Link>
 
-      {branches.length > 1 ? (
-        <div className="hidden sm:flex lg:hidden xl:flex">
-          <BranchSelector branches={branches} selectedBranchId={selectedBranchId} />
-        </div>
-      ) : (
-        <span className="hidden min-w-0 shrink-0 items-center rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px] font-semibold text-foreground sm:flex lg:hidden xl:flex">
-          <span className="max-w-32 truncate">{branches[0]?.shortName ?? "No branches"}</span>
-        </span>
-      )}
+      <div className="hidden sm:flex lg:hidden xl:flex">
+        <BranchSelector branches={branches} selectedBranchId={selectedBranchId} />
+      </div>
 
       <TopNav menu={menu} />
 
