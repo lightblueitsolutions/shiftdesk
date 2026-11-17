@@ -1,6 +1,7 @@
 import "server-only";
 
 import { addDays, mondayOf, shiftMinutes } from "@/lib/dates";
+import { findConsecutiveRuns, hoursFromMinutes } from "@/lib/reports/calculations";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -121,7 +122,7 @@ function nextMonth(month: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-const hrs = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
+const hrs = hoursFromMinutes;
 
 function scheduledMinutes(s: ShiftRow) {
   return s.day_type === "working" && s.start_time && s.end_time ? shiftMinutes(s.start_time, s.end_time) : 0;
@@ -258,18 +259,14 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
       // Look back six days before the range so a run that started earlier is caught.
       const wide = { ...scope, from: addDays(scope.from, -6) };
       const shifts = byDoctor((await shiftsIn(wide, ids)).filter((s) => s.day_type === "working"));
-      const rows: Cell[][] = [];
-      for (const d of doctors) {
-        const days = [...new Set((shifts.get(d.id) ?? []).map((s) => s.shift_date))].sort();
-        let start = 0;
-        for (let i = 1; i <= days.length; i++) {
-          if (i < days.length && days[i] === addDays(days[i - 1], 1)) continue;
-          const length = i - start;
-          if (length >= 7 && days[i - 1] >= scope.from) rows.push([d.name, days[start], days[i - 1], length]);
-          start = i;
-        }
-      }
-      return { columns: ["Doctor", "Run starts", "Run ends", "Days in a row"], numeric: [false, false, false, true], rows };
+      const names = new Map(doctors.map((d) => [d.id, d.name]));
+      const datesByDoctor = new Map(doctors.map((d) => [d.id, (shifts.get(d.id) ?? []).map((s) => s.shift_date)]));
+      const runs = findConsecutiveRuns(datesByDoctor).filter((r) => r.length >= 7 && r.end >= scope.from);
+      return {
+        columns: ["Doctor", "Run starts", "Run ends", "Days in a row"],
+        numeric: [false, false, false, true],
+        rows: runs.map((r) => [names.get(r.doctorId) ?? "—", r.start, r.end, r.length]),
+      };
     }
   }
 }

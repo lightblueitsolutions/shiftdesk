@@ -338,6 +338,7 @@ export type Database = {
           min_weekly_off_days: number
           phone: string | null
           round_off_step_minutes: number
+          scheduled_alert_recipient_user_id: string | null
           short_name: string
           updated_at: string
         }
@@ -363,6 +364,7 @@ export type Database = {
           min_weekly_off_days?: number
           phone?: string | null
           round_off_step_minutes?: number
+          scheduled_alert_recipient_user_id?: string | null
           short_name: string
           updated_at?: string
         }
@@ -388,6 +390,7 @@ export type Database = {
           min_weekly_off_days?: number
           phone?: string | null
           round_off_step_minutes?: number
+          scheduled_alert_recipient_user_id?: string | null
           short_name?: string
           updated_at?: string
         }
@@ -409,6 +412,13 @@ export type Database = {
           {
             foreignKeyName: "branches_manager_fkey"
             columns: ["entity_id", "branch_manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "branches_scheduled_alert_recipient_fkey"
+            columns: ["entity_id", "scheduled_alert_recipient_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["entity_id", "id"]

@@ -95,6 +95,11 @@ const branchSchema = z.object({
     .trim()
     .optional()
     .transform((v) => (v ? v : null)),
+  scheduledAlertRecipientUserId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null)),
 }).refine(
   (v) => {
     const set = [v.lateAlertThresholdMinutes != null, v.lateAlertOccurrences != null, v.lateAlertRecipientUserId != null];
@@ -122,6 +127,7 @@ function readForm(formData: FormData) {
     lateAlertThresholdMinutes: String(formData.get("lateAlertThresholdMinutes") ?? ""),
     lateAlertOccurrences: String(formData.get("lateAlertOccurrences") ?? ""),
     lateAlertRecipientUserId: String(formData.get("lateAlertRecipientUserId") ?? ""),
+    scheduledAlertRecipientUserId: String(formData.get("scheduledAlertRecipientUserId") ?? ""),
   };
 }
 
@@ -165,6 +171,7 @@ export async function saveBranchAction(
     late_alert_threshold_minutes: v.lateAlertThresholdMinutes,
     late_alert_occurrences: v.lateAlertOccurrences,
     late_alert_recipient_user_id: v.lateAlertRecipientUserId,
+    scheduled_alert_recipient_user_id: v.scheduledAlertRecipientUserId,
   };
 
   const supabase = await createClient();
