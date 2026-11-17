@@ -7,6 +7,7 @@ import { clock as clockAt } from "@/components/regularisation/status";
 import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-arrivals";
 import { LiveClock } from "@/components/dashboard/live-clock";
 import { QuickFeedbackButton } from "@/components/dashboard/quick-feedback-button";
+import { NotificationsTile } from "@/components/dashboard/notifications-tile";
 import { WhosWorking, type BoardRow } from "@/components/dashboard/whos-working";
 import { SelfClock } from "@/components/timesheets/self-clock";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { addDays, formatDay, formatTime, todayIn, wallTime } from "@/lib/dates";
 import { CATEGORIES, doctorBranchOptions } from "@/lib/feedback/data";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
+import { recentNotifications } from "@/lib/notifications/data";
 import { createClient } from "@/lib/supabase/server";
 import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
 import { cn } from "@/lib/utils";
@@ -81,6 +83,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const showSwaps = can(user, "requests.view");
   const showLeave = can(user, "leave.view") || can(user, "leave.approve");
   const showReg = user.isApprover || can(user, "timesheets.view");
+
+  // Started before the panel queries so it runs alongside them.
+  const notificationsPromise = recentNotifications();
 
   const [
     pendingLeave,
@@ -175,42 +180,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     );
   }
 
-  // ---- Notifications: the newest pending leave and regularisation requests
-  // this login can act on, up to four, across both queues.
-  const pendingNotes: { key: string; createdAt: string; text: string; href: string }[] = [];
-  if (showLeave) {
-    const { data } = await supabase
-      .from("leave_requests")
-      .select("id, created_at, doctors(full_name), leave_types(name)")
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(4);
-    for (const r of data ?? []) {
-      pendingNotes.push({
-        key: `leave-${r.id}`,
-        createdAt: r.created_at,
-        text: `${r.doctors?.full_name ?? "Doctor"} · ${r.leave_types?.name ?? "Leave"} request`,
-        href: "/app/leave",
-      });
-    }
-  }
-  if (showReg) {
-    const { data } = await supabase
-      .from("regularisation_requests")
-      .select("id, created_at, doctors(full_name)")
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(4);
-    for (const r of data ?? []) {
-      pendingNotes.push({
-        key: `reg-${r.id}`,
-        createdAt: r.created_at,
-        text: `${r.doctors?.full_name ?? "Doctor"} · Regularisation request`,
-        href: "/app/regularisation",
-      });
-    }
-  }
-  const notifications = pendingNotes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  // ---- Notifications: what changed lately, not what is waiting (that is
+  // Pending Approvals' job). RLS scopes it to what this login may read.
+  const notifications = await notificationsPromise;
 
   // ---- Pending Approvals: one row per request type this login can act on.
   const approvalRows = [
@@ -575,22 +547,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
         </p>
       ) : null}
 
-      {notifications.length ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Notifications</CardTitle>
-            <CardDescription>Requests waiting for your decision</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-1">
-            {notifications.map((n) => (
-              <Link key={n.key} href={n.href} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted/60">
-                <span className="truncate">{n.text}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatDay(n.createdAt.slice(0, 10))}</span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
+      <NotificationsTile items={notifications} timeZone={tz} />
       {topPanels.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{topPanels}</div> : null}
       {upcomingPanel || recentPanel ? (
         <div className="grid gap-4 lg:grid-cols-2">
