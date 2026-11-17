@@ -7,6 +7,7 @@ import { LightBlueFooter } from "@/components/brand/light-blue-footer";
 import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+import type { BranchOption } from "./branch-selector";
 import { DrawerNav } from "./nav-list";
 import { TopBar } from "./top-bar";
 
@@ -17,7 +18,8 @@ type AppShellProps = {
   username: string;
   entityName: string;
   orgId: number;
-  branchLabel: string;
+  branches: BranchOption[];
+  selectedBranchId: string | null;
   children: React.ReactNode;
 };
 

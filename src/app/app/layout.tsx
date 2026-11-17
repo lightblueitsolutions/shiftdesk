@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
+import { getSelectedBranchId } from "@/lib/branches/selection";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,7 +23,7 @@ export default async function AppLayout({
   const [user, { data: branches }] = await Promise.all([
     getCurrentUser(),
     createClient().then((supabase) =>
-      supabase.from("branches").select("id, short_name").eq("is_active", true).order("short_name"),
+      supabase.from("branches").select("id, short_name, branch_code").eq("is_active", true).order("short_name"),
     ),
   ]);
   if (!user) redirect("/sign-in");
@@ -34,8 +35,8 @@ export default async function AppLayout({
   // RLS already limits the branch list to the ones the user may see, so the
   // count is theirs rather than the entity's.
   const visible = branches ?? [];
-  const branchLabel =
-    visible.length === 1 ? visible[0].short_name : `${visible.length} branches`;
+  const branchOptions = visible.map((b) => ({ id: b.id, shortName: b.short_name, branchCode: b.branch_code }));
+  const selectedBranchId = await getSelectedBranchId(visible.map((b) => b.id));
 
   const allowed = (permission: string) => canSelf(user, permission);
 
@@ -47,7 +48,8 @@ export default async function AppLayout({
       username={user.username}
       entityName={user.entity.name}
       orgId={user.entity.orgId}
-      branchLabel={branchLabel}
+      branches={branchOptions}
+      selectedBranchId={selectedBranchId}
     >
       {children}
     </AppShell>

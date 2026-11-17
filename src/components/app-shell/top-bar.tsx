@@ -9,6 +9,7 @@ import { signOut } from "@/lib/auth/sign-out";
 import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+import { BranchSelector, type BranchOption } from "./branch-selector";
 import { HoverPanel, PanelLink, TopNav, isMenuActive } from "./nav-list";
 
 export type TopBarProps = {
@@ -18,7 +19,8 @@ export type TopBarProps = {
   username: string;
   entityName: string;
   orgId: number;
-  branchLabel: string;
+  branches: BranchOption[];
+  selectedBranchId: string | null;
   navOpen: boolean;
   navId: string;
   onOpenNav: () => void;
@@ -40,7 +42,8 @@ export function TopBar({
   username,
   entityName,
   orgId,
-  branchLabel,
+  branches,
+  selectedBranchId,
   navOpen,
   navId,
   onOpenNav,
@@ -65,10 +68,18 @@ export function TopBar({
         <ShiftDeskWordmark />
       </Link>
 
-      <span className="hidden min-w-0 shrink-0 items-center gap-2 rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px] sm:flex lg:hidden xl:flex">
-        <span className="font-mono text-xs text-muted-foreground">{orgId}</span>
-        <span className="max-w-32 truncate font-semibold text-foreground">{branchLabel}</span>
-      </span>
+      {branches.length > 1 ? (
+        <div className="hidden sm:flex lg:hidden xl:flex">
+          <BranchSelector branches={branches} selectedBranchId={selectedBranchId} />
+        </div>
+      ) : (
+        <span className="hidden min-w-0 shrink-0 items-center gap-2 rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px] sm:flex lg:hidden xl:flex">
+          <span className="font-mono text-xs text-muted-foreground">{orgId}</span>
+          <span className="max-w-32 truncate font-semibold text-foreground">
+            {branches[0]?.shortName ?? "No branches"}
+          </span>
+        </span>
+      )}
 
       <TopNav menu={menu} />
 
