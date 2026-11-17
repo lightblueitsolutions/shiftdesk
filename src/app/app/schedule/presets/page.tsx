@@ -14,10 +14,16 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Shift templates" };
 
-function summary(days: PresetDay[]): string {
+const offNames = (dows: number[]) => dows.map((i) => WEEKDAYS[i].slice(0, 3)).join(", ") || "none";
+
+function summary(days: PresetDay[], week2Off: number[] | null): string {
   const working = days.map((d, i) => ({ ...d, i })).filter((d) => !d.off);
   const times = [...new Set(working.map((d) => `${formatTime(d.start)} – ${formatTime(d.end)}`))];
   const offs = days.map((d, i) => (d.off ? WEEKDAYS[i].slice(0, 3) : null)).filter(Boolean);
+  if (week2Off) {
+    const w1 = days.map((d, i) => (d.off ? i : -1)).filter((i) => i >= 0);
+    return `${times.join(", ")} · rotating: week 1 off ${offNames(w1)}, week 2 off ${offNames(week2Off)}`;
+  }
   return `${times.join(", ")}${offs.length ? ` · off ${offs.join(", ")}` : ""}`;
 }
 
@@ -78,7 +84,7 @@ export default async function PresetsPage({ searchParams }: PageProps<"/app/sche
                   )}
                 </TableCell>
                 <TableCell>{p.branchName}</TableCell>
-                <TableCell className="text-xs">{summary(p.days)}</TableCell>
+                <TableCell className="text-xs">{summary(p.days, p.week2Off)}</TableCell>
                 <TableCell>{p.doctorIds.length}</TableCell>
                 <TableCell>{p.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}</TableCell>
               </TableRow>

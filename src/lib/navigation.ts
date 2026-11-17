@@ -87,6 +87,7 @@ export const NAV_MENU: readonly NavMenu[] = [
     matches: ["/app/schedule", "/app/requests", "/app/my-schedule", "/app/availability"],
     children: [
       { label: "Schedule Editor", href: "/app/schedule", permission: "schedule.view" },
+      { label: "Shift Templates", href: "/app/schedule/presets", permission: "schedule.view" },
       { label: "My Schedule", href: "/app/my-schedule", permission: "self.schedule" },
       { label: "On-Call Availability", href: "/app/availability", permission: "schedule.view" },
       { label: "Shift Swaps", href: "/app/requests", permission: "requests.view" },

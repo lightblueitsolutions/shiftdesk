@@ -13,6 +13,10 @@ export type Preset = {
   /** Indexed 0 (Sunday) to 6. */
   days: PresetDay[];
   doctorIds: string[];
+  /** Rotating two-week pattern: week 2's off days (0 = Sunday), or null for a plain weekly template. */
+  week2Off: number[] | null;
+  /** The Sunday that starts week 1 of the rotation. */
+  cycleAnchor: string | null;
 };
 
 const blank = (): PresetDay[] =>
@@ -27,7 +31,7 @@ export async function listPresets(): Promise<Preset[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("shift_presets")
-    .select("id, name, branch_id, is_active, days, branches(short_name), shift_templates(doctor_id)")
+    .select("id, name, branch_id, is_active, days, week2_off_days, cycle_anchor, branches(short_name), shift_templates(doctor_id)")
     .order("name")
     .limit(200);
   return (data ?? []).map((p) => ({
@@ -38,6 +42,8 @@ export async function listPresets(): Promise<Preset[]> {
     isActive: p.is_active,
     days: shape(p.days),
     doctorIds: (p.shift_templates ?? []).map((t) => t.doctor_id),
+    week2Off: p.week2_off_days,
+    cycleAnchor: p.cycle_anchor,
   }));
 }
 
@@ -45,7 +51,7 @@ export async function getPreset(id: string): Promise<Preset | null> {
   const supabase = await createClient();
   const { data: p } = await supabase
     .from("shift_presets")
-    .select("id, name, branch_id, is_active, days, branches(short_name), shift_templates(doctor_id)")
+    .select("id, name, branch_id, is_active, days, week2_off_days, cycle_anchor, branches(short_name), shift_templates(doctor_id)")
     .eq("id", id)
     .maybeSingle();
   if (!p) return null;
@@ -57,6 +63,8 @@ export async function getPreset(id: string): Promise<Preset | null> {
     isActive: p.is_active,
     days: shape(p.days),
     doctorIds: (p.shift_templates ?? []).map((t) => t.doctor_id),
+    week2Off: p.week2_off_days,
+    cycleAnchor: p.cycle_anchor,
   };
 }
 
