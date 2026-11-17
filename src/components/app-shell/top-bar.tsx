@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { BranchSelector, type BranchOption } from "./branch-selector";
 import { ClockPill } from "./clock-pill";
 import { HoverPanel, PanelLink, TopNav, isMenuActive } from "./nav-list";
+import { PushBell } from "./push-bell";
 
 export type TopBarProps = {
   menu: NavMenu[];
@@ -88,6 +89,8 @@ export function TopBar({
       <div className="flex-1" />
 
       <ClockPill />
+
+      <PushBell />
 
       {admin ? (
         <Link

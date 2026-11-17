@@ -30,6 +30,14 @@ export const metadata: Metadata = {
   description:
     "Duty rostering, attendance, leave and fee calculation for clinics and hospitals.",
   applicationName: "ShiftDesk",
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "ShiftDesk",
+  },
 };
 
 export const viewport: Viewport = {
