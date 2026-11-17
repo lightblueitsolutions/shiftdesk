@@ -63,6 +63,7 @@ export async function listFeedback(
   kind: FeedbackKind | null,
   doctorId: string | null,
   page: number,
+  branchId: string | null = null,
 ): Promise<{ rows: FeedbackRow[]; more: boolean }> {
   const supabase = await createClient();
   const start = (page - 1) * FEEDBACK_PAGE_SIZE;
@@ -74,6 +75,7 @@ export async function listFeedback(
     .range(start, start + FEEDBACK_PAGE_SIZE);
   if (kind) q = q.eq("kind", kind);
   if (doctorId) q = q.eq("doctor_id", doctorId);
+  if (branchId) q = q.eq("branch_id", branchId);
   const { data, error } = await q;
   if (error) throw new Error(`Could not load feedback: ${error.message}`);
   const rows = (data ?? []) as unknown as Raw[];
@@ -88,13 +90,15 @@ export type FeedbackSummaryRow = { doctorId: string; doctorName: string; complai
  * A true per-doctor aggregate (a view or RPC) is the next step if an entity
  * ever logs more than this in its lifetime.
  */
-export async function feedbackSummary(): Promise<FeedbackSummaryRow[]> {
+export async function feedbackSummary(branchId: string | null = null): Promise<FeedbackSummaryRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let q = supabase
     .from("doctor_feedback")
     .select("doctor_id, kind, rating, doctors(full_name)")
     .order("created_at", { ascending: false })
     .limit(2000);
+  if (branchId) q = q.eq("branch_id", branchId);
+  const { data, error } = await q;
   if (error) throw new Error(`Could not load feedback: ${error.message}`);
   const by = new Map<string, FeedbackSummaryRow>();
   for (const r of (data ?? []) as unknown as { doctor_id: string; kind: FeedbackKind; rating: number; doctors: { full_name: string } | null }[]) {

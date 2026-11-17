@@ -9,6 +9,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { feedbackSummary, listFeedback, type FeedbackKind } from "@/lib/feedback/data";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,11 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
   const params = await searchParams;
   const kind: FeedbackKind | null = params.kind === "complaint" || params.kind === "review" ? params.kind : null;
   const page = pageParam(params.page);
-  const [{ rows, more }, summary] = await Promise.all([listFeedback(kind, null, page), feedbackSummary()]);
+  const branchId = await getActiveSelectedBranchId();
+  const [{ rows, more }, summary] = await Promise.all([
+    listFeedback(kind, null, page, branchId),
+    feedbackSummary(branchId),
+  ]);
 
   const tab = (value: FeedbackKind | null, label: string) => (
     <Link
