@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Menu, Settings } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +10,7 @@ import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { BranchSelector, type BranchOption } from "./branch-selector";
+import { ClockPill } from "./clock-pill";
 import { HoverPanel, PanelLink, TopNav, isMenuActive } from "./nav-list";
 
 export type TopBarProps = {
@@ -50,6 +51,7 @@ export function TopBar({
 }: TopBarProps) {
   const pathname = usePathname();
   const adminActive = admin ? isMenuActive(admin, pathname) : false;
+  const firstName = fullName.trim().split(/\s+/)[0] || fullName;
 
   return (
     <div className="flex h-16 shrink-0 items-center gap-3 border-b bg-card px-4 lg:gap-5 lg:px-6">
@@ -85,6 +87,8 @@ export function TopBar({
 
       <div className="flex-1" />
 
+      <ClockPill />
+
       {admin ? (
         <Link
           href={admin.href}
@@ -103,9 +107,12 @@ export function TopBar({
         <button
           type="button"
           aria-haspopup="true"
-          className="flex items-center gap-1.5 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex items-center gap-1.5 rounded-full px-1.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span className="flex size-[34px] items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+          <span className="hidden sm:inline">
+            {firstName} <span className="text-muted-foreground">•</span> {initials(fullName)}
+          </span>
+          <span className="flex size-[34px] items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground sm:hidden">
             {initials(fullName)}
           </span>
           <ChevronDown className="hidden size-3 text-muted-foreground sm:block" />
@@ -119,15 +126,19 @@ export function TopBar({
           <div className="mx-1 my-1 h-px bg-border" />
           <PanelLink link={{ label: "Change Password", href: "/change-password", permission: "" }} pathname={pathname} />
           {admin ? <PanelLink link={{ label: "Settings", href: admin.href, permission: "" }} pathname={pathname} /> : null}
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="block w-full rounded-[7px] px-3 py-[9px] text-left text-[13.5px] text-destructive outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
-          >
-            Logout
-          </button>
         </HoverPanel>
       </div>
+
+      {/* Pulled out of the account dropdown: one click, no confirmation, as asked. */}
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        aria-label="Logout"
+        title="Logout"
+        className="flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10"
+      >
+        <LogOut className="size-[18px]" />
+      </button>
     </div>
   );
 }
