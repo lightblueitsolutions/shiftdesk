@@ -15,7 +15,7 @@ import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data
 import { cn } from "@/lib/utils";
 
 import { ExportDayButton, type ExportDoctorRow } from "./export-day-button";
-import { SchedulePdfButton } from "./pdf-button";
+import { ScheduleExportButton } from "./export-button";
 
 export const instant = false;
 
@@ -54,23 +54,6 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   const monthQs = (m: string) => `/app/schedule?view=month&month=${m}${branchId ? `&branch=${branchId}` : ""}`;
   const here = view === "month" ? monthQs(month) : qs(monday);
   const doctorName = new Map(week.doctors.map((d) => [d.id, d.fullName]));
-  const pdfRows = week.shifts
-    .filter((s) => view === "week" || s.date.startsWith(month))
-    .map((s) => ({
-      date: s.date,
-      doctorId: s.doctorId,
-      doctorName: doctorName.get(s.doctorId) ?? "",
-      branchId: s.branchId,
-      branchName: s.branchName,
-      start: s.start,
-      end: s.end,
-      dayType: s.dayType,
-      published: s.published,
-    }));
-  const periodLabel =
-    view === "month"
-      ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })
-      : `${formatDay(week.days[0])} – ${formatDay(week.days[6])}`;
   const monthEntries = new Map<string, MonthEntry[]>();
   if (view === "month") {
     for (const s of week.shifts) {
@@ -149,13 +132,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
               Shift templates
             </Link>
           </Button>
-          <SchedulePdfButton
-            entityName={user.entity.name}
-            periodLabel={periodLabel}
-            fileLabel={view === "month" ? month : monday}
-            rows={pdfRows}
-            branches={branchId ? branches.filter((b) => b.id === branchId) : branches}
+          <ScheduleExportButton
+            today={today}
+            branches={branches}
             doctors={week.doctors.map((d) => ({ id: d.id, name: d.fullName }))}
+            defaultBranchId={branchId}
           />
         </div>
       </div>

@@ -98,7 +98,7 @@ export async function saveTemplateAction(
   const { data: template, error } = await supabase
     .from("shift_templates")
     .upsert(
-      { entity_id: user.entity.id, doctor_id: doctorId, is_active: formData.get("isActive") === "on" },
+      { entity_id: user.entity.id, doctor_id: doctorId, is_active: formData.get("isActive") === "on", cycle_weeks: 1, cycle_anchor: null },
       { onConflict: "doctor_id" },
     )
     .select("id")
@@ -110,12 +110,14 @@ export async function saveTemplateAction(
   const { error: dayError } = await supabase
     .from("shift_template_days")
     .upsert(
-      days.map((d) => ({ ...d, entity_id: user.entity.id, template_id: template.id })),
-      { onConflict: "template_id,day_of_week" },
+      days.map((d) => ({ ...d, entity_id: user.entity.id, template_id: template.id, week_index: 0 })),
+      { onConflict: "template_id,week_index,day_of_week" },
     );
   if (dayError) {
     return { ok: false, error: `Could not save the days: ${dayError.message}`, values: formValues(formData) };
   }
+  // A hand-edited weekly template is a plain one-week pattern: drop any rotation weeks.
+  await supabase.from("shift_template_days").delete().eq("template_id", template.id).gt("week_index", 0);
 
   revalidatePath("/app/schedule", "layout");
   redirect(backTo(formData, `Saved the weekly template for ${doctor.full_name}. Generate the roster to apply it.`));

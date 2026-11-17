@@ -1849,6 +1849,8 @@ export type Database = {
       }
       shift_presets: {
         Row: {
+          week2_off_days: number[] | null
+          cycle_anchor: string | null
           branch_id: string
           created_at: string
           days: Json
@@ -1859,6 +1861,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          week2_off_days?: number[] | null
+          cycle_anchor?: string | null
           branch_id: string
           created_at?: string
           days: Json
@@ -1869,6 +1873,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          week2_off_days?: number[] | null
+          cycle_anchor?: string | null
           branch_id?: string
           created_at?: string
           days?: Json
@@ -1890,6 +1896,7 @@ export type Database = {
       }
       shift_template_days: {
         Row: {
+          week_index: number
           branch_id: string | null
           created_at: string
           day_of_week: number
@@ -1902,6 +1909,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          week_index?: number
           branch_id?: string | null
           created_at?: string
           day_of_week: number
@@ -1914,6 +1922,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          week_index?: number
           branch_id?: string | null
           created_at?: string
           day_of_week?: number
@@ -1944,6 +1953,8 @@ export type Database = {
       }
       shift_templates: {
         Row: {
+          cycle_weeks: number
+          cycle_anchor: string | null
           created_at: string
           doctor_id: string
           entity_id: string
@@ -1954,6 +1965,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cycle_weeks?: number
+          cycle_anchor?: string | null
           created_at?: string
           doctor_id: string
           entity_id: string
@@ -1964,6 +1977,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cycle_weeks?: number
+          cycle_anchor?: string | null
           created_at?: string
           doctor_id?: string
           entity_id?: string

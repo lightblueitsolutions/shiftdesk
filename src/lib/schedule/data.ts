@@ -136,7 +136,7 @@ export async function getTemplate(doctorId: string): Promise<TemplateDoctor | nu
   const { data: d } = await supabase
     .from("doctors")
     .select(
-      "id, full_name, category_code, home_branch_id, doctor_branches(branch_id), shift_templates(id, is_active, shift_template_days(day_of_week, is_weekly_off, branch_id, start_time, end_time))",
+      "id, full_name, category_code, home_branch_id, doctor_branches(branch_id), shift_templates(id, is_active, shift_template_days(week_index, day_of_week, is_weekly_off, branch_id, start_time, end_time))",
     )
     .eq("id", doctorId)
     .maybeSingle();
@@ -145,6 +145,7 @@ export async function getTemplate(doctorId: string): Promise<TemplateDoctor | nu
   const template = d.shift_templates?.[0] ?? null;
   const days: (TemplateDay | null)[] = Array(7).fill(null);
   for (const td of template?.shift_template_days ?? []) {
+    if (td.week_index !== 0) continue;
     days[td.day_of_week] = {
       dayOfWeek: td.day_of_week,
       isWeeklyOff: td.is_weekly_off,

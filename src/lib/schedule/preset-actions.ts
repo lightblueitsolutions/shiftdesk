@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { WEEKDAYS } from "@/lib/dates";
+import { isIsoDate, weekStartOf, WEEKDAYS } from "@/lib/dates";
 import { formValues, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -35,10 +35,26 @@ export async function savePresetAction(presetId: string | null, _prev: FormState
     return { off, start: off ? "" : start, end: off ? "" : end };
   });
   if (days.every((d) => d.off)) return fail("At least one day must be a working day.", fields);
+
+  // Rotating: week 1 uses the off days above, week 2 its own, then W1, W2, W1… forever.
+  const rotating = formData.get("rotating") === "on";
+  const week2Off = rotating ? WEEKDAYS.map((_, dow) => dow).filter((dow) => formData.get(`w2_${dow}_off`) === "on") : null;
+  const anchorRaw = String(formData.get("cycleAnchor") ?? "");
+  const cycleAnchor = rotating ? (isIsoDate(anchorRaw) ? weekStartOf(anchorRaw) : null) : null;
+  if (rotating) {
+    if (!cycleAnchor) fields.cycleAnchor = "Pick a date in the week that counts as week 1.";
+    if (week2Off!.length === 7) fields.week2 = "Week 2 needs at least one working day.";
+  }
   if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
 
+  // Week 2 working days reuse that day's week-1 timing, or the first working timing when week 1 had it off.
+  const firstWorking = days.find((d) => !d.off)!;
+  const week2 = week2Off
+    ? days.map((d, dow) => (week2Off.includes(dow) ? { off: true, start: "", end: "" } : d.off ? { ...firstWorking, off: false } : d))
+    : null;
+
   const supabase = await createClient();
-  const row = { name, branch_id: branchId, is_active: isActive, days };
+  const row = { name, branch_id: branchId, is_active: isActive, days, week2_off_days: week2Off, cycle_anchor: cycleAnchor };
   const id = presetId ?? crypto.randomUUID();
   const { error } = presetId
     ? await supabase.from("shift_presets").update(row).eq("id", presetId)
@@ -61,23 +77,31 @@ export async function savePresetAction(presetId: string | null, _prev: FormState
   for (const doctorId of assign) {
     const { data: tpl, error: tplError } = await supabase
       .from("shift_templates")
-      .upsert({ entity_id: user.entity.id, doctor_id: doctorId, preset_id: id, is_active: true }, { onConflict: "doctor_id" })
+      .upsert(
+        { entity_id: user.entity.id, doctor_id: doctorId, preset_id: id, is_active: true, cycle_weeks: week2 ? 2 : 1, cycle_anchor: cycleAnchor },
+        { onConflict: "doctor_id" },
+      )
       .select("id")
       .single();
     if (tplError || !tpl) return fail(`Saved the template, but could not assign it: ${tplError?.message ?? "unknown error"}`);
+    const weeks = week2 ? [days, week2] : [days];
     const { error: dayError } = await supabase.from("shift_template_days").upsert(
-      days.map((d, dow) => ({
-        entity_id: user.entity.id,
-        template_id: tpl.id,
-        day_of_week: dow,
-        is_weekly_off: d.off,
-        branch_id: d.off ? null : branchId,
-        start_time: d.off ? null : d.start,
-        end_time: d.off ? null : d.end,
-      })),
-      { onConflict: "template_id,day_of_week" },
+      weeks.flatMap((wk, weekIndex) =>
+        wk.map((d, dow) => ({
+          entity_id: user.entity.id,
+          template_id: tpl.id,
+          week_index: weekIndex,
+          day_of_week: dow,
+          is_weekly_off: d.off,
+          branch_id: d.off ? null : branchId,
+          start_time: d.off ? null : d.start,
+          end_time: d.off ? null : d.end,
+        })),
+      ),
+      { onConflict: "template_id,week_index,day_of_week" },
     );
     if (dayError) return fail(`Saved the template, but could not assign it: ${dayError.message}`);
+    await supabase.from("shift_template_days").delete().eq("template_id", tpl.id).gte("week_index", weeks.length);
   }
 
   revalidatePath("/app/schedule", "layout");

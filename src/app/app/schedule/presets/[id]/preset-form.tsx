@@ -27,6 +27,7 @@ export function PresetForm({ preset, branches, doctors }: { preset: Preset | nul
   const [off, setOff] = useState<boolean[]>(() =>
     WEEKDAYS.map((_, i) => (echoed ? echoed[`d${i}_off`] === "on" : (preset?.days[i]?.off ?? i === 0))),
   );
+  const [rotating, setRotating] = useState(echoed ? echoed.rotating === "on" : !!preset?.week2Off);
   const ticked = new Set(echoed ? (echoed.doctorIds ?? "").split(",").filter(Boolean) : (preset?.doctorIds ?? []));
   const atBranch = doctors.filter((d) => d.branchIds.includes(branchId));
 
@@ -85,6 +86,45 @@ export function PresetForm({ preset, branches, doctors }: { preset: Preset | nul
                 )}
               </div>
             ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Rotating shift</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <input type="checkbox" name="rotating" checked={rotating} onChange={(e) => setRotating(e.target.checked)} className="size-4 accent-primary" />
+              Alternate off days every other week (week 1, week 2, week 1, …)
+            </label>
+            {rotating ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Week 1 uses the off days ticked above. Pick week 2&apos;s off days here; on its working days the doctor keeps that day&apos;s timing.
+                </p>
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-medium">Week 2 off days</span>
+                  <div className="flex flex-wrap gap-3">
+                    {WEEKDAYS.map((day, i) => (
+                      <label key={day} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          name={`w2_${i}_off`}
+                          defaultChecked={echoed ? echoed[`w2_${i}_off`] === "on" : (preset?.week2Off ?? []).includes(i)}
+                          className="size-4 accent-primary"
+                        />
+                        {day.slice(0, 3)}
+                      </label>
+                    ))}
+                  </div>
+                  {err("week2") ? <p className="text-sm text-destructive">{err("week2")}</p> : null}
+                </div>
+                <Field label="Week 1 starts in the week of" required hint="Any date in that week; it counts from that Sunday." error={err("cycleAnchor")}>
+                  {(p) => <Input {...p} type="date" name="cycleAnchor" defaultValue={echoed?.cycleAnchor ?? preset?.cycleAnchor ?? ""} className="w-48" />}
+                </Field>
+              </>
+            ) : null}
           </CardContent>
         </Card>
 
