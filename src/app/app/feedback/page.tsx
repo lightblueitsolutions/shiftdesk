@@ -125,7 +125,7 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
                   <Badge tone={r.kind === "complaint" ? "danger" : "positive"}>{r.kind === "complaint" ? "Complaint" : "Review"}</Badge>
                 </TableCell>
                 <TableCell>{r.category === "Other" && r.categoryOther ? r.categoryOther : r.category}</TableCell>
-                <TableCell className="tabular-nums">
+                <TableCell className="font-mono text-[13px] tabular-nums">
                   {r.kind === "review" ? `${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}` : `Severity ${r.rating}/5`}
                 </TableCell>
                 <TableCell>{r.branchName}</TableCell>

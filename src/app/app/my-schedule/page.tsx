@@ -153,13 +153,13 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                         {formatDay(d.date)}
                         {d.branchName ? <span className="font-normal text-muted-foreground"> · {d.branchName}</span> : null}
                       </TableCell>
-                      <TableCell className="tabular-nums">
+                      <TableCell className="font-mono text-[13px] tabular-nums">
                         {formatTime(d.start)} – {formatTime(d.end)}
                       </TableCell>
-                      <TableCell className="tabular-nums">
+                      <TableCell className="font-mono text-[13px] tabular-nums">
                         {a?.actualIn ? clock(a.actualIn, tz) : "—"} – {a?.actualOut ? clock(a.actualOut, tz) : "—"}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="text-right font-mono text-[13px] tabular-nums">
                         {worked ? hhmm((a.regularMinutes ?? 0) + (a.otMinutes ?? 0)) : "—"}
                       </TableCell>
                       <TableCell>

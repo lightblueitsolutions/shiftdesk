@@ -57,7 +57,7 @@ export default async function LeavePolicyPage() {
             {doctors.map((d) => (
               <TableRow key={d.id}>
                 <TableCell className="font-medium">{d.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{d.quota}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">{d.quota}</TableCell>
                 <TableCell>{d.autoApprove ? "Yes" : "No"}</TableCell>
               </TableRow>
             ))}
