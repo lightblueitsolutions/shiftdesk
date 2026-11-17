@@ -1,0 +1,129 @@
+import "server-only";
+
+import { APP_URL } from "@/lib/brand";
+import { emailButton, emailShell } from "@/lib/email/template";
+import { sendEmail } from "@/lib/email/resend";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Tells every doctor named in `doctorIds` that their schedule changed.
+ *
+ * Deliberately one notification per publish, not a diff of what changed —
+ * spec §15 names this as real added scope already; a doctor who wants the
+ * detail opens My Schedule, which the email links straight to. Doctors with
+ * no email on file (optional since v1.2) are silently skipped, not treated
+ * as a failure.
+ */
+export async function notifySchedulePublished(doctorIds: string[]): Promise<void> {
+  if (doctorIds.length === 0) return;
+  const supabase = await createClient();
+  const { data: doctors } = await supabase
+    .from("doctors")
+    .select("full_name, email")
+    .in("id", [...new Set(doctorIds)]);
+
+  await Promise.allSettled(
+    (doctors ?? [])
+      .filter((d): d is { full_name: string; email: string } => Boolean(d.email))
+      .map((d) =>
+        sendEmail({
+          to: d.email,
+          subject: "Your ShiftDesk schedule has been updated",
+          html: emailShell(
+            `Hi ${d.full_name.split(" ")[0]}, your schedule has changed`,
+            `<p>A roster change you're part of has just been published. Open My Schedule to see what's new.</p>${emailButton(`${APP_URL}/app/my-schedule`, "View my schedule")}`,
+          ),
+        }),
+      ),
+  );
+}
+
+/** Tells a doctor their leave request was decided — final decisions only, never the first of two approvals. */
+export async function notifyLeaveDecision(requestId: string): Promise<void> {
+  const supabase = await createClient();
+  const { data: r } = await supabase
+    .from("leave_requests")
+    .select("status, decision_note, doctors(full_name, email), leave_request_dates(leave_date)")
+    .eq("id", requestId)
+    .maybeSingle();
+
+  if (!r || (r.status !== "approved" && r.status !== "rejected")) return;
+  const doctor = r.doctors as unknown as { full_name: string; email: string | null } | null;
+  if (!doctor?.email) return;
+
+  const dates = (r.leave_request_dates ?? []).map((d) => d.leave_date).sort();
+  const range = dates.length ? (dates.length === 1 ? dates[0] : `${dates[0]} to ${dates[dates.length - 1]}`) : "";
+  const approved = r.status === "approved";
+
+  await sendEmail({
+    to: doctor.email,
+    subject: `Your leave request was ${approved ? "approved" : "rejected"}`,
+    html: emailShell(
+      `Hi ${doctor.full_name.split(" ")[0]}, your leave request was ${approved ? "approved" : "rejected"}`,
+      `<p>${range ? `For ${range}. ` : ""}${r.decision_note ? `Note from the approver: "${r.decision_note}"` : ""}</p>${emailButton(`${APP_URL}/app/leave/${requestId}`, "View request")}`,
+    ),
+  });
+}
+
+/**
+ * Spec §8's "Late Check-in Alert": admin sets X minutes late occurring Y
+ * times in a month; the selected recipient is emailed once that crossing
+ * happens. Runs with the service-role client because this fires from a
+ * doctor's own self check-in too, where the doctor has no read access to
+ * the branch's alert settings — every query is pinned to `entityId` to keep
+ * tenant isolation even though RLS is bypassed.
+ *
+ * Fires exactly once per crossing (the count below lands on `occurrences`
+ * exactly), not on every late check-in after the threshold is already
+ * crossed for the month.
+ */
+export async function notifyLateCheckinAlert(params: {
+  entityId: string;
+  branchId: string;
+  doctorId: string;
+  workDate: string;
+  lateMinutes: number;
+}): Promise<void> {
+  const supabase = createAdminClient();
+  const { data: branch } = await supabase
+    .from("branches")
+    .select("short_name, late_alert_threshold_minutes, late_alert_occurrences, late_alert_recipient_user_id")
+    .eq("id", params.branchId)
+    .eq("entity_id", params.entityId)
+    .maybeSingle();
+
+  const threshold = branch?.late_alert_threshold_minutes;
+  const occurrences = branch?.late_alert_occurrences;
+  const recipientId = branch?.late_alert_recipient_user_id;
+  if (!threshold || !occurrences || !recipientId || params.lateMinutes < threshold) return;
+
+  const monthStart = `${params.workDate.slice(0, 7)}-01`;
+  const nextMonth = new Date(`${monthStart}T00:00:00Z`);
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+
+  const [{ count }, { data: recipient }, { data: doctor }] = await Promise.all([
+    supabase
+      .from("attendance_records")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_id", params.entityId)
+      .eq("doctor_id", params.doctorId)
+      .eq("branch_id", params.branchId)
+      .gte("late_minutes", threshold)
+      .gte("work_date", monthStart)
+      .lt("work_date", nextMonth.toISOString().slice(0, 10)),
+    supabase.from("users").select("full_name, email").eq("id", recipientId).eq("entity_id", params.entityId).maybeSingle(),
+    supabase.from("doctors").select("full_name").eq("id", params.doctorId).eq("entity_id", params.entityId).maybeSingle(),
+  ]);
+
+  if (count !== occurrences || !recipient?.email || !doctor) return;
+
+  await sendEmail({
+    to: recipient.email,
+    subject: `Late check-in alert — ${branch?.short_name ?? "a branch"}`,
+    html: emailShell(
+      `Hi ${recipient.full_name.split(" ")[0]}, a late check-in threshold was crossed`,
+      `<p><strong>${doctor.full_name}</strong> has now checked in ${threshold}+ minutes late ${occurrences} time${occurrences === 1 ? "" : "s"} this month at ${branch?.short_name ?? "this branch"}.</p>${emailButton(`${APP_URL}/app/timesheets?doctor=${params.doctorId}`, "View attendance")}`,
+    ),
+  });
+}

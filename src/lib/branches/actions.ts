@@ -82,7 +82,26 @@ const branchSchema = z.object({
     .int("Use a whole number.")
     .min(0, "Cannot be negative.")
     .max(100, "That is unusually high."),
-});
+  lateAlertThresholdMinutes: z
+    .union([z.literal(""), z.coerce.number().int().min(1).max(600)])
+    .optional()
+    .transform((v) => (v === "" || v === undefined ? null : Number(v))),
+  lateAlertOccurrences: z
+    .union([z.literal(""), z.coerce.number().int().min(1).max(100)])
+    .optional()
+    .transform((v) => (v === "" || v === undefined ? null : Number(v))),
+  lateAlertRecipientUserId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null)),
+}).refine(
+  (v) => {
+    const set = [v.lateAlertThresholdMinutes != null, v.lateAlertOccurrences != null, v.lateAlertRecipientUserId != null];
+    return set.every((s) => s) || set.every((s) => !s);
+  },
+  { message: "Set the threshold, occurrences and recipient together, or leave all three blank.", path: ["lateAlertRecipientUserId"] },
+);
 
 function readForm(formData: FormData) {
   return {
@@ -100,6 +119,9 @@ function readForm(formData: FormData) {
     maxHoursPerDay: String(formData.get("maxHoursPerDay") ?? ""),
     defaultCasualLeaveQuota: String(formData.get("defaultCasualLeaveQuota") ?? ""),
     defaultLateWaiverQuota: String(formData.get("defaultLateWaiverQuota") ?? ""),
+    lateAlertThresholdMinutes: String(formData.get("lateAlertThresholdMinutes") ?? ""),
+    lateAlertOccurrences: String(formData.get("lateAlertOccurrences") ?? ""),
+    lateAlertRecipientUserId: String(formData.get("lateAlertRecipientUserId") ?? ""),
   };
 }
 
@@ -140,6 +162,9 @@ export async function saveBranchAction(
     max_hours_per_day: v.maxHoursPerDay,
     default_casual_leave_quota: v.defaultCasualLeaveQuota,
     default_late_waiver_quota: v.defaultLateWaiverQuota,
+    late_alert_threshold_minutes: v.lateAlertThresholdMinutes,
+    late_alert_occurrences: v.lateAlertOccurrences,
+    late_alert_recipient_user_id: v.lateAlertRecipientUserId,
   };
 
   const supabase = await createClient();

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, isIsoDate, mondayOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
+import { notifySchedulePublished } from "@/lib/email/notify";
 import { formValues, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -193,7 +194,11 @@ export async function publishWeekAction(formData: FormData) {
     .gte("shift_date", monday)
     .lte("shift_date", addDays(monday, 6));
   if (branchId) query = query.or(`branch_id.eq.${branchId},branch_id.is.null`);
-  const { data, error } = await query.select("id");
+  const { data, error } = await query.select("id, doctor_id");
+
+  if (!error && data?.length) {
+    await notifySchedulePublished(data.map((s) => s.doctor_id));
+  }
 
   revalidatePath("/app/schedule", "layout");
   redirect(

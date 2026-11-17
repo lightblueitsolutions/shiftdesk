@@ -152,6 +152,63 @@ export function BranchForm({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Late check-in alert</CardTitle>
+          <CardDescription>
+            Email the selected person once a doctor&apos;s lates at this branch cross both numbers below in a pay
+            period. Leave all three blank to turn the alert off.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5 sm:grid-cols-3">
+          <Field label="Minutes late or more" hint="e.g. 20" error={err("lateAlertThresholdMinutes")}>
+            {(p) => (
+              <Input
+                {...p}
+                name="lateAlertThresholdMinutes"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={600}
+                defaultValue={val("lateAlertThresholdMinutes", branch?.lateAlertThresholdMinutes)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
+          <Field label="Times in a month" hint="e.g. 3" error={err("lateAlertOccurrences")}>
+            {(p) => (
+              <Input
+                {...p}
+                name="lateAlertOccurrences"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100}
+                defaultValue={val("lateAlertOccurrences", branch?.lateAlertOccurrences)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
+          <Field label="Send the alert to" error={err("lateAlertRecipientUserId")}>
+            {(p) => (
+              <Select
+                {...p}
+                name="lateAlertRecipientUserId"
+                defaultValue={val("lateAlertRecipientUserId", branch?.lateAlertRecipientUserId)}
+                disabled={isPending}
+              >
+                <option value="">No one (alert off)</option>
+                {managers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} (@{m.username})
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </CardContent>
+      </Card>
+
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button asChild variant="outline" disabled={isPending}>
           <Link href="/app/branches">Cancel</Link>
