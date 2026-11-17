@@ -2,6 +2,7 @@ import "server-only";
 
 import type { CurrentUser } from "@/lib/auth/session";
 import { addDays, zonedInstant } from "@/lib/dates";
+import { notifyLateCheckinAlert } from "@/lib/email/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -121,6 +122,17 @@ export async function record(
   };
 
   const { error } = await supabase.from("attendance_records").upsert(row, { onConflict: "shift_id" });
+
+  if (!error && c.lateMinutes !== null && c.lateMinutes > 0) {
+    await notifyLateCheckinAlert({
+      entityId: user.entity.id,
+      branchId: shift.branch_id,
+      doctorId: shift.doctor_id,
+      workDate: shift.shift_date,
+      lateMinutes: c.lateMinutes,
+    });
+  }
+
   return error ? error.message : null;
 }
 
