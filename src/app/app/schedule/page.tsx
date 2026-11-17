@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { addDays, formatDay, formatTime, isIsoDate, mondayOf, todayIn } from "@/lib/dates";
 import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib/schedule/actions";
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
@@ -24,8 +25,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);
   const monday = mondayOf(isIsoDate(params.week) ? params.week : today);
-  const branches = await listActiveBranches();
-  const branchId = typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : null;
+  const [branches, globalBranchId] = await Promise.all([listActiveBranches(), getActiveSelectedBranchId()]);
+  // The top-bar selector sets the default when the URL carries no branch of
+  // its own. An explicit `?branch=` — including the filter's own "All
+  // branches" (empty string) — overrides it, so navigating within the page
+  // never snaps back to the global choice.
+  const branchId =
+    typeof params.branch !== "string"
+      ? globalBranchId
+      : branches.some((b) => b.id === params.branch)
+        ? params.branch
+        : null;
   const notice = typeof params.notice === "string" ? params.notice : null;
 
   const week = await getWeek(monday, branchId);
