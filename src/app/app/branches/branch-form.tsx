@@ -209,6 +209,36 @@ export function BranchForm({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Scheduled report alerts</CardTitle>
+          <CardDescription>
+            This person gets the daily overtime alert, the weekly and monthly overtime roll-ups, and the
+            7th-consecutive-day alert for this branch. Leave blank to turn all four off.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Field label="Send scheduled alerts to" error={err("scheduledAlertRecipientUserId")}>
+            {(p) => (
+              <Select
+                {...p}
+                name="scheduledAlertRecipientUserId"
+                defaultValue={val("scheduledAlertRecipientUserId", branch?.scheduledAlertRecipientUserId)}
+                disabled={isPending}
+                className="sm:w-80"
+              >
+                <option value="">No one (alerts off)</option>
+                {managers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} (@{m.username})
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </CardContent>
+      </Card>
+
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button asChild variant="outline" disabled={isPending}>
           <Link href="/app/branches">Cancel</Link>
