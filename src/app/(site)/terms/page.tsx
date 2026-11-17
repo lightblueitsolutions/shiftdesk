@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
-import { SiteFooter } from "@/components/brand/site-footer";
 import { COMPANY_NAME, PRODUCT_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Terms & Conditions" };
 
 export default function TermsPage() {
   return (
-    <main className="flex flex-1 flex-col items-center gap-10 px-4 py-12">
+    <main className="flex flex-1 flex-col items-center gap-10 px-4 py-16">
       <div className="flex w-full max-w-2xl flex-col gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <ShiftDeskMark className="size-10" />
@@ -87,10 +86,6 @@ export default function TermsPage() {
             </p>
           </section>
         </div>
-      </div>
-
-      <div className="w-full max-w-3xl">
-        <SiteFooter />
       </div>
     </main>
   );

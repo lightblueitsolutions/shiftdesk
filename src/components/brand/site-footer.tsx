@@ -1,91 +1,100 @@
+import { HelpCircle, Mail } from "lucide-react";
+import Link from "next/link";
+
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
-import {
-  COMPANY_NAME,
-  HOMEDESK_URL,
-  SALES_EMAIL,
-  SUPPORT_EMAIL,
-  TAGLINE,
-} from "@/lib/brand";
+import { COMPANY_NAME, COMPANY_URL, HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 
-type Column = { heading: string; links: { label: string; href: string }[] };
-
-// ShiftDesk has no public marketing site yet (the root route redirects
-// straight to sign-in or the app), so "Quick Links" points only at
-// destinations that exist. Swap these in once /about, /pricing etc. land.
-const COLUMNS: Column[] = [
-  {
-    heading: "Quick Links",
-    links: [
-      { label: "Home", href: "/" },
-      { label: "Sign in", href: "/sign-in" },
-      { label: "Get access", href: `mailto:${SALES_EMAIL}?subject=ShiftDesk access request` },
-      { label: "Contact us", href: `mailto:${SUPPORT_EMAIL}` },
-    ],
-  },
-  {
-    heading: "Get in touch",
-    links: [
-      { label: SALES_EMAIL, href: `mailto:${SALES_EMAIL}` },
-      { label: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-    ],
-  },
-  {
-    heading: "Other products from Light Blue IT Solutions",
-    links: [{ label: "HomeDesk", href: HOMEDESK_URL }],
-  },
+const QUICK_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Features", href: "/features" },
+  { label: "How It Works", href: "/how-it-works" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "Login", href: "/sign-in" },
 ];
 
 /**
- * The full, HomeDesk-structured footer (Product Blueprint-adjacent, not
- * part of it): brand block, three link columns, bottom bar. Used on
- * sign-in, ShiftDesk's one page that plays the role a homepage would —
- * everywhere else in the app has no footer, so a
- * sitemap doesn't sit under every dashboard screen.
+ * The public site's footer, laid out as HomeDesk's: brand, quick links, how
+ * to reach us and the sibling product, then the company line. It sits on a
+ * pale navy-to-teal wash rather than HomeDesk's dark navy, because the
+ * ShiftDesk wordmark is navy and may not be recoloured.
  */
 export async function SiteFooter() {
-  // The wall-clock year is the only non-static value here. Caching it keeps
-  // this footer from forcing every page it sits on (sign-in, terms, privacy)
-  // into request-time rendering just to print a copyright line.
+  // Caching keeps the copyright year from forcing every page into
+  // request-time rendering.
   "use cache";
   return (
-    <footer className="w-full rounded-xl border bg-card">
-      <div className="grid gap-8 px-6 py-8 sm:grid-cols-[1.2fr_1fr_1fr_1fr]">
-        <div className="flex flex-col gap-2">
+    <footer className="relative overflow-hidden border-t border-[var(--line)] bg-gradient-to-b from-[#f4f8fc] to-[#e8f5f3]">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 size-[420px] rounded-full bg-[var(--teal)]/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -left-40 size-[420px] rounded-full bg-[var(--navy)]/10 blur-3xl" />
+
+      <div className="relative mx-auto grid max-w-[1240px] gap-12 px-5 pb-12 pt-16 sm:px-8 md:grid-cols-[1.4fr_1fr_1.3fr]">
+        <div className="flex flex-col gap-5">
           <ShiftDeskWordmark />
-          <p className="max-w-[22ch] text-sm text-muted-foreground">{TAGLINE}</p>
+          <p className="max-w-[38ch] text-[15px] leading-relaxed text-[var(--ink-soft)]">
+            Duty rostering, attendance, leave and doctor fee calculation for clinics, hospitals and medical groups. Every shift. Accounted for.
+          </p>
         </div>
 
-        {COLUMNS.map((col) => (
-          <div key={col.heading} className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">{col.heading}</h2>
-            <ul className="flex flex-col gap-2">
-              {col.links.map((link) => (
-                <li key={link.label}>
-                  <a
-                    href={link.href}
-                    target={link.href.startsWith("http") ? "_blank" : undefined}
-                    rel={link.href.startsWith("http") ? "noreferrer" : undefined}
-                    className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <div>
+          <h2 className="mb-5 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Quick Links</h2>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-1">
+            {QUICK_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="text-[15px] font-medium text-[var(--ink)] transition-colors hover:text-[var(--navy)]">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="mb-5 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Get in Touch</h2>
+          <ul className="flex flex-col gap-3.5">
+            <li>
+              <a href={`mailto:${SALES_EMAIL}`} className="inline-flex items-center gap-3 text-[15px] font-medium text-[var(--ink)] hover:text-[var(--navy)]">
+                <Mail className="size-[18px] text-[var(--teal)]" /> {SALES_EMAIL}
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center gap-3 text-[15px] font-medium text-[var(--ink)] hover:text-[var(--navy)]">
+                <HelpCircle className="size-[18px] text-[var(--teal)]" /> {SUPPORT_EMAIL}
+              </a>
+            </li>
+          </ul>
+          <div className="my-7 h-px bg-[var(--line)]" />
+          <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from {COMPANY_NAME}</h2>
+          <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+            HomeDesk
+          </a>
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-2 border-t px-6 py-4 text-center text-xs text-muted-foreground sm:flex-row sm:justify-between sm:text-left">
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
-          <a href="/terms" className="hover:text-foreground hover:underline">
-            Terms &amp; Conditions
-          </a>
-          <a href="/privacy" className="hover:text-foreground hover:underline">
-            Privacy Policy
-          </a>
-          <span>Made with ♥ in India 🇮🇳</span>
+      <div className="relative mx-auto max-w-[1240px] px-5 sm:px-8">
+        <div className="grid gap-4 border-t border-[#d6e0ea] py-7 text-[14px] text-[var(--ink-soft)] md:grid-cols-3 md:items-end">
+          <div className="flex flex-col gap-1.5">
+            <span>
+              ShiftDesk is a product of{" "}
+              <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="font-semibold uppercase tracking-wide text-[var(--ink)] hover:text-[var(--navy)]">
+                {COMPANY_NAME}
+              </a>
+            </span>
+            <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
+          </div>
+          <div className="flex items-center gap-3 md:justify-center">
+            <Link href="/terms" className="hover:text-[var(--ink)]">
+              Terms &amp; Conditions
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/privacy" className="hover:text-[var(--ink)]">
+              Privacy Policy
+            </Link>
+          </div>
+          <div className="md:text-right">
+            Made with <span className="text-[var(--red)]">♥</span> in India 🇮🇳
+          </div>
         </div>
       </div>
     </footer>
