@@ -1,42 +1,33 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The ShiftDesk mark: a rounded square holding a blocky "S", built from five
- * straight bars (the same shape a seven-segment "5" draws) rather than a
- * typeset letterform so it stays crisp down to a 16px favicon.
+ * The ShiftDesk app icon: the design system's own asset
+ * (`public/logos/shiftdesk-app-icon.svg` — a white exam table under a green
+ * EKG pulse on a navy rounded square), not a redrawn stand-in.
  *
- * Drawn rather than imported so it inherits currentColor and stays crisp at
- * the sizes the nav and the sign-in card use.
+ * It's multi-color and carries its own fills, so per the design system's
+ * Logos README it's rendered via `<img>`, never `currentColor`.
  */
 export function ShiftDeskMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 32 32"
+    <img
+      src="/logos/shiftdesk-app-icon.svg"
+      alt=""
       aria-hidden="true"
       className={cn("size-8", className)}
-    >
-      <rect width="32" height="32" rx="8" className="fill-primary" />
-      <g className="fill-white">
-        <rect x="9" y="7" width="14" height="4" rx="2" />
-        <rect x="9" y="7" width="4" height="9" rx="2" />
-        <rect x="9" y="14" width="14" height="4" rx="2" />
-        <rect x="19" y="15" width="4" height="9" rx="2" />
-        <rect x="9" y="21" width="14" height="4" rx="2" />
-      </g>
-    </svg>
+    />
   );
 }
 
 export function ShiftDeskWordmark({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-2 font-heading text-lg font-semibold tracking-tight",
-        className,
-      )}
-    >
-      <ShiftDeskMark className="size-7" />
-      ShiftDesk
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <ShiftDeskMark className="size-8" />
+      <img
+        src="/logos/shiftdesk-wordmark.svg"
+        alt="ShiftDesk"
+        className="h-5 w-auto"
+      />
     </span>
   );
 }
