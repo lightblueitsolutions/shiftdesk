@@ -4,57 +4,88 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * ShiftDesk brand tokens.
+ * ShiftDesk design-system tokens.
  *
- * Deep blue #1B4F8A, teal #19A99D, green #2ECC71.
- * DM Sans for headings, Inter for body, JetBrains Mono for IDs and codes.
- *
- * The semantic names below (background, foreground, primary, …) are the set
- * shadcn/ui components expect, so brand changes happen here rather than in
- * component files.
+ * These primitives are generated from the ShiftDesk Design System
+ * (docs/DESIGN-SYSTEM.md) and are the single source of truth for color,
+ * radius and shadow. The shadcn/ui semantic names below (background,
+ * foreground, primary, …) are aliases onto these primitives, so a brand
+ * change happens here once rather than in every component file.
  */
 
 :root {
-  --radius: 0.625rem;
+  /* ---- Design-system primitives (from tokens.css) -------------------- */
+  --navy: #1b4f8a;
+  --navy-dark: #153f6e;
+  --teal: #19a99d;
+  --teal-bg: #e7f6f4;
+  --green: #2ecc71;
+  --green-bg: #eafbf1;
+  --success-ink: #0e7a43;
+  --amber: #b45309;
+  --amber-bg: #fef3c7;
+  --red: #c0362c;
+  --red-bg: #fdecec;
+  --ink: #1a2230;
+  --ink-soft: #5b6475;
+  --line: #e3e7ee;
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-sunken: #fbfcfd;
+  --track-off: #d7dce4;
+  --neutral-bg: #f0f2f5;
+  --overlay: rgba(15, 23, 42, 0.4);
+  --on-brand: #ffffff;
 
-  /* Brand */
-  --brand-blue: #1b4f8a;
-  --brand-teal: #19a99d;
-  --brand-green: #2ecc71;
+  --shadow-menu: 0 14px 32px rgba(20, 30, 50, 0.1);
+  --shadow-raised: 0 10px 26px rgba(20, 30, 50, 0.14);
+  --shadow-popover: 0 14px 30px rgba(10, 20, 40, 0.28);
+  --shadow-drawer: -24px 0 60px rgba(10, 20, 40, 0.22);
 
-  /* Surfaces */
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  /* Legacy brand aliases some components already reference directly. */
+  --brand-blue: var(--navy);
+  --brand-teal: var(--teal);
+  --brand-green: var(--green);
 
-  /* Deep blue carries primary actions and the app chrome. */
-  --primary: #1b4f8a;
-  --primary-foreground: #ffffff;
+  /* ---- shadcn/ui semantic layer, aliased onto the primitives ---------- */
+  --radius: 0.5rem;
 
-  --secondary: #f1f5f9;
-  --secondary-foreground: #1b4f8a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  /* The app shell sits on `bg`; cards and panels float as `surface`. */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
 
-  /* Teal is the accent: selection, highlights, active nav. */
-  --accent: #19a99d;
-  --accent-foreground: #ffffff;
+  /* Navy carries primary actions and the app chrome. */
+  --primary: var(--navy);
+  --primary-foreground: var(--on-brand);
 
-  /* Green reads as "accounted for" — approved, present, published. */
-  --success: #2ecc71;
-  --success-foreground: #06301a;
+  --secondary: var(--neutral-bg);
+  --secondary-foreground: var(--ink);
+  --muted: var(--neutral-bg);
+  --muted-foreground: var(--ink-soft);
 
-  --warning: #d97706;
-  --warning-foreground: #ffffff;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
+  /* Teal is a tint accent for hover/selection, never a solid fill with
+     white text (it fails contrast) — pair it with `ink`, per the a11y rule. */
+  --accent: var(--teal-bg);
+  --accent-foreground: var(--ink);
 
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #19a99d;
+  /* Status pairs: tint background -> readable text. `green` itself is a
+     signal color (dots, toggle knob) and must never be used as text. */
+  --success: var(--green-bg);
+  --success-foreground: var(--success-ink);
+  --warning: var(--amber-bg);
+  --warning-foreground: var(--amber);
+  --destructive: var(--red);
+  --destructive-foreground: var(--on-brand);
+
+  --border: var(--line);
+  --input: var(--line);
+  /* Keyboard focus is navy, per the Field spec — teal is reserved for
+     selection/accent, not the focus ring. */
+  --ring: var(--navy);
 }
 
 .dark {
@@ -74,20 +105,19 @@
   --muted: #1b2436;
   --muted-foreground: #93a1b8;
 
-  --accent: #2ebfb0;
-  --accent-foreground: #06121f;
+  --accent: #1b2436;
+  --accent-foreground: #e8edf5;
 
-  --success: #46d98a;
-  --success-foreground: #06301a;
-
-  --warning: #f59e0b;
-  --warning-foreground: #1f1300;
+  --success: #16371f;
+  --success-foreground: #46d98a;
+  --warning: #3a2a0a;
+  --warning-foreground: #f5b94d;
   --destructive: #f05252;
   --destructive-foreground: #1f0606;
 
   --border: #26314a;
   --input: #26314a;
-  --ring: #2ebfb0;
+  --ring: #4d8ed6;
 }
 
 @theme inline {
@@ -123,10 +153,16 @@
   --font-heading: var(--font-dm-sans);
   --font-mono: var(--font-jetbrains-mono);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Radius ladders by surface size, per the design system — chips get
+     `xs`, buttons/inputs `md` (the default), panels `xl`, cards `2xl`. */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 8px;
+  --radius-lg: 9px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-pill: 20px;
+  --radius-full: 9999px;
 }
 
 @layer base {
@@ -149,6 +185,30 @@
   h6 {
     font-family: var(--font-heading), var(--font-sans), system-ui, sans-serif;
   }
+}
+
+/*
+ * Named type roles from the design system, for places that want the exact
+ * spec'd role rather than a Tailwind text-size utility. Optional: most of
+ * the app already reads correctly off `font-heading`/`font-sans`/`font-mono`
+ * plus Tailwind's text-size scale.
+ */
+@layer utilities {
+  .page-title { font-family: var(--font-heading); font-size: 22px; line-height: 28px; font-weight: 700; }
+  .section-title { font-family: var(--font-heading); font-size: 17px; line-height: 24px; font-weight: 700; }
+  .metric { font-family: var(--font-heading); font-size: 24px; line-height: 30px; font-weight: 700; }
+  .card-title-role { font-family: var(--font-heading); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .nav-role { font-family: var(--font-heading); font-size: 14px; line-height: 20px; font-weight: 500; }
+  .overline { font-family: var(--font-heading); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.06em; }
+  .body-role { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 400; }
+  .body-strong { font-family: var(--font-sans); font-size: 13.5px; line-height: 20px; font-weight: 600; }
+  .body-sm { font-family: var(--font-sans); font-size: 13px; line-height: 19px; font-weight: 400; }
+  .label-role { font-family: var(--font-sans); font-size: 12.5px; line-height: 18px; font-weight: 600; }
+  .caption { font-family: var(--font-sans); font-size: 12px; line-height: 17px; font-weight: 400; }
+  .micro { font-family: var(--font-sans); font-size: 11.5px; line-height: 15px; font-weight: 600; }
+  .chip { font-family: var(--font-sans); font-size: 10.5px; line-height: 14px; font-weight: 600; }
+  .mono-role { font-family: var(--font-mono); font-size: 13px; line-height: 19px; font-weight: 500; }
+  .mono-sm { font-family: var(--font-mono); font-size: 11px; line-height: 15px; font-weight: 500; }
 }
 
 /* Printing a fee slip: only the slip, on white. The browser's "Save as PDF"
