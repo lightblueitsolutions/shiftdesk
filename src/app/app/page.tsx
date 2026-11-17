@@ -8,6 +8,7 @@ import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-a
 import { LiveClock } from "@/components/dashboard/live-clock";
 import { WhosWorking, type BoardRow } from "@/components/dashboard/whos-working";
 import { SelfClock } from "@/components/timesheets/self-clock";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -16,10 +17,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge, EmptyState } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, formatTime, todayIn, wallTime } from "@/lib/dates";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
-import { doctorDays, type DayRow } from "@/lib/me/data";
+import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
 import { createClient } from "@/lib/supabase/server";
 import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
 import { cn } from "@/lib/utils";
@@ -39,23 +41,38 @@ const DAY_LABEL: Record<DayRow["dayType"], string> = {
   leave: "On leave",
 };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/app">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  // A doctor's own login has no dashboard; their day starts at their schedule.
-  if (user.doctorId && !can(user, "dashboard.view")) redirect("/app/my-schedule");
 
+  const params = await searchParams;
   const supabase = await createClient();
   const tz = user.entity.timezone;
   const today = todayIn(tz);
   const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
   const head = { count: "exact" as const, head: true };
 
+  // Staff who can see doctors may preview any one doctor's own panels below —
+  // their shift today, upcoming roster and recent check-ins, the same view
+  // that doctor's own login lands on. Never their clock-in control, which
+  // stays the doctor's own login to press.
+  const canPreview = can(user, "doctors.view");
+  const previewDoctors = canPreview ? await scheduleDoctors() : [];
+  const previewDoctorId =
+    canPreview && typeof params.doctor === "string" && previewDoctors.some((d) => d.id === params.doctor)
+      ? params.doctor
+      : null;
+  const meDoctorId = previewDoctorId ?? user.doctorId;
+  const isOwnDoctor = meDoctorId !== null && meDoctorId === user.doctorId;
+  const previewing = previewDoctorId !== null && !isOwnDoctor;
+  const previewName = previewing ? previewDoctors.find((d) => d.id === previewDoctorId)?.name ?? "Doctor" : null;
+  const poss = previewing ? `${previewName}’s` : "My";
+
   // What this login is allowed to see decides which panels are worth the
-  // query: a doctor gets their own clock and schedule, whoever can see
-  // attendance gets the branch board, and each approval row needs its own
-  // permission (mirrors who could act on it in its own module).
-  const showClock = canSelf(user, "self.clock") && user.doctorId !== null;
+  // query: a doctor (or a preview of one) gets their own clock and schedule,
+  // whoever can see attendance gets the branch board, and each approval row
+  // needs its own permission (mirrors who could act on it in its own module).
+  const showClock = canSelf(user, "self.clock") && meDoctorId !== null;
   const showBoard = can(user, "timesheets.view");
   const showSwaps = can(user, "requests.view");
   const showLeave = can(user, "leave.view") || can(user, "leave.approve");
@@ -80,13 +97,13 @@ export default async function DashboardPage() {
       ? count(supabase.from("shift_swap_requests").select("id", head).in("status", ["pending_counterparty", "pending_approver"]))
       : Promise.resolve(0),
     showSwaps ? count(supabase.from("shift_offers").select("id", head).eq("status", "claimed")) : Promise.resolve(0),
-    showClock ? supabase.from("doctors").select("checkin_mode").eq("id", user.doctorId as string).maybeSingle() : Promise.resolve({ data: null }),
+    showClock ? supabase.from("doctors").select("checkin_mode").eq("id", meDoctorId as string).maybeSingle() : Promise.resolve({ data: null }),
     showBoard ? getDay(today, null) : Promise.resolve([]),
     showBoard ? todayLeaveDoctors(today) : Promise.resolve([]),
     showLeave ? upcomingApprovedLeave(today, addDays(today, 6)) : Promise.resolve([]),
-    showClock ? doctorDays(user.doctorId as string, today, today) : Promise.resolve([]),
-    user.doctorId ? doctorDays(user.doctorId, today, addDays(today, 6)) : Promise.resolve([]),
-    user.doctorId ? doctorDays(user.doctorId, addDays(today, -7), today) : Promise.resolve([]),
+    showClock ? doctorDays(meDoctorId as string, today, today) : Promise.resolve([]),
+    meDoctorId ? doctorDays(meDoctorId, today, addDays(today, 6)) : Promise.resolve([]),
+    meDoctorId ? doctorDays(meDoctorId, addDays(today, -7), today) : Promise.resolve([]),
   ]);
 
   // ---- Time Clock: the doctor's own shift today, with their check-in control.
@@ -99,7 +116,7 @@ export default async function DashboardPage() {
     timeClockPanel = (
       <Card>
         <CardHeader>
-          <CardTitle>Time Clock</CardTitle>
+          <CardTitle>{previewing ? `${previewName}’s Time Clock` : "Time Clock"}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4 text-center">
           <LiveClock timeZone={tz} />
@@ -111,8 +128,12 @@ export default async function DashboardPage() {
               </div>
               {done2 ? (
                 <Badge tone="positive">Shift complete</Badge>
-              ) : doctorMeta.data?.checkin_mode === "self" ? (
+              ) : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
                 <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} />
+              ) : a?.actualIn ? (
+                <Badge tone="warning">Checked in</Badge>
+              ) : doctorMeta.data?.checkin_mode === "self" ? (
+                <p className="text-sm text-muted-foreground">Not checked in yet.</p>
               ) : (
                 <p className="text-sm text-muted-foreground">Check in at the branch counter.</p>
               )}
@@ -126,9 +147,11 @@ export default async function DashboardPage() {
           ) : (
             <div className="text-sm text-muted-foreground">{d ? DAY_LABEL[d.dayType] : "No shift scheduled"}</div>
           )}
-          <Link href="/app/time-clock" className="text-sm font-medium text-primary hover:underline">
-            Open Time Clock
-          </Link>
+          {isOwnDoctor ? (
+            <Link href="/app/time-clock" className="text-sm font-medium text-primary hover:underline">
+              Open Time Clock
+            </Link>
+          ) : null}
         </CardContent>
       </Card>
     );
@@ -309,15 +332,17 @@ export default async function DashboardPage() {
     upcomingLeavePanel,
   ].filter(Boolean);
 
-  // ---- My Upcoming Shifts / My Recent Time Entries: the doctor's own login only.
+  // ---- My/Their Upcoming Shifts and Recent Time Entries: a doctor's own
+  // login, or a staff preview of one doctor's own panels (see meDoctorId above).
   let upcomingPanel: React.ReactNode = null;
   let recentPanel: React.ReactNode = null;
-  if (user.doctorId) {
+  if (meDoctorId) {
+    const scheduleHref = previewing ? `/app/my-schedule?doctor=${meDoctorId}` : "/app/my-schedule";
     const upcoming = myUpcoming.filter((d) => d.date >= today);
     upcomingPanel = (
       <Card>
         <CardHeader>
-          <CardTitle>My Upcoming Shifts</CardTitle>
+          <CardTitle>{poss} Upcoming Shifts</CardTitle>
           <CardDescription>Next 7 days</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -337,7 +362,7 @@ export default async function DashboardPage() {
           ) : (
             <EmptyState title="Nothing rostered" description="No published shifts in the next 7 days." />
           )}
-          <Link href="/app/my-schedule" className="text-sm font-medium text-primary hover:underline">
+          <Link href={scheduleHref} className="text-sm font-medium text-primary hover:underline">
             View full schedule
           </Link>
         </CardContent>
@@ -352,7 +377,7 @@ export default async function DashboardPage() {
     recentPanel = (
       <Card>
         <CardHeader>
-          <CardTitle>My Recent Time Entries</CardTitle>
+          <CardTitle>{poss} Recent Time Entries</CardTitle>
           <CardDescription>Last 7 days</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -368,9 +393,9 @@ export default async function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <EmptyState title="No recent entries" description="Your check-ins from the last 7 days appear here." />
+            <EmptyState title="No recent entries" description="Check-ins from the last 7 days appear here." />
           )}
-          <Link href="/app/my-schedule" className="text-sm font-medium text-primary hover:underline">
+          <Link href={scheduleHref} className="text-sm font-medium text-primary hover:underline">
             View check-in history
           </Link>
         </CardContent>
@@ -380,12 +405,38 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{user.entity.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          Signed in as {user.fullName} · {formatDay(today)}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{user.entity.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            Signed in as {user.fullName} · {formatDay(today)}
+          </p>
+        </div>
+        {canPreview && previewDoctors.length > 0 ? (
+          <form method="get" className="flex items-center gap-2">
+            <label htmlFor="dashboard-doctor" className="sr-only">
+              Preview a doctor&apos;s dashboard
+            </label>
+            <Select id="dashboard-doctor" name="doctor" defaultValue={previewDoctorId ?? ""} className="w-56" aria-label="Preview a doctor's dashboard">
+              <option value="">— Preview a doctor —</option>
+              {previewDoctors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+            <Button type="submit" variant="outline">
+              Show
+            </Button>
+          </form>
+        ) : null}
       </div>
+
+      {previewing ? (
+        <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+          Previewing {previewName}’s dashboard. Nothing here can be clocked in or out on their behalf.
+        </p>
+      ) : null}
 
       {topPanels.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{topPanels}</div> : null}
       {upcomingPanel || recentPanel ? (
@@ -393,6 +444,9 @@ export default async function DashboardPage() {
           {upcomingPanel}
           {recentPanel}
         </div>
+      ) : null}
+      {!topPanels.length && !upcomingPanel && !recentPanel ? (
+        <EmptyState title="Nothing to show" description="Pick a doctor above to preview their dashboard." />
       ) : null}
     </div>
   );
