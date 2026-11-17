@@ -90,6 +90,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     myToday,
     myUpcoming,
     myRecent,
+    myPendingLeave,
+    myPendingReg,
   ] = await Promise.all([
     showLeave ? count(supabase.from("leave_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
     showReg ? count(supabase.from("regularisation_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
@@ -104,7 +106,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     showClock ? doctorDays(meDoctorId as string, today, today) : Promise.resolve([]),
     meDoctorId ? doctorDays(meDoctorId, today, addDays(today, 6)) : Promise.resolve([]),
     meDoctorId ? doctorDays(meDoctorId, addDays(today, -7), today) : Promise.resolve([]),
+    // This doctor's own outstanding requests, not the entity-wide "awaiting
+    // my approval" counts above — distinct even for an approver who is also
+    // a doctor, so the two never share a query.
+    meDoctorId ? count(supabase.from("leave_requests").select("id", head).eq("doctor_id", meDoctorId).eq("status", "pending")) : Promise.resolve(0),
+    meDoctorId
+      ? count(supabase.from("regularisation_requests").select("id", head).eq("doctor_id", meDoctorId).eq("status", "pending"))
+      : Promise.resolve(0),
   ]);
+
+  // ---- Shift-type filter for the Upcoming panel: no column for it, so it's
+  // derived from the scheduled start time (before 14:00 is Morning).
+  const shiftFilter = params.shift === "morning" || params.shift === "evening" ? params.shift : null;
+  const shiftOf = (start: string | null) => (start && start < "14:00" ? "morning" : "evening");
 
   // ---- Time Clock: the doctor's own shift today, with their check-in control.
   let timeClockPanel: React.ReactNode = null;
@@ -187,6 +201,59 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
             </span>
           </Link>
         ))}
+      </CardContent>
+    </Card>
+  ) : null;
+
+  // ---- My Requests: this doctor's own outstanding leave/regularisation
+  // submissions, distinct from the approval queue above.
+  const myRequestRows = meDoctorId
+    ? [
+        { label: "Leave requests", count: myPendingLeave, href: "/app/leave", icon: CalendarOff },
+        { label: "Regularisations", count: myPendingReg, href: "/app/regularisation", icon: ClipboardPen },
+      ]
+    : [];
+
+  const myRequestsPanel = myRequestRows.length ? (
+    <Card>
+      <CardHeader>
+        <CardTitle>{poss} Requests</CardTitle>
+        <CardDescription>Awaiting a decision</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-1">
+        {myRequestRows.map((r) =>
+          isOwnDoctor ? (
+            <Link key={r.label} href={r.href} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted/60">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <r.icon className="size-4 shrink-0" />
+                {r.label}
+              </span>
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                  r.count > 0 ? "bg-primary/10 text-primary" : "bg-secondary text-secondary-foreground",
+                )}
+              >
+                {r.count}
+              </span>
+            </Link>
+          ) : (
+            <div key={r.label} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <r.icon className="size-4 shrink-0" />
+                {r.label}
+              </span>
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                  r.count > 0 ? "bg-primary/10 text-primary" : "bg-secondary text-secondary-foreground",
+                )}
+              >
+                {r.count}
+              </span>
+            </div>
+          ),
+        )}
       </CardContent>
     </Card>
   ) : null;
@@ -325,6 +392,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
 
   const topPanels = [
     timeClockPanel,
+    myRequestsPanel,
     approvalsPanel,
     boardPanel,
     todaysShiftsPanel,
@@ -338,11 +406,36 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   let recentPanel: React.ReactNode = null;
   if (meDoctorId) {
     const scheduleHref = previewing ? `/app/my-schedule?doctor=${meDoctorId}` : "/app/my-schedule";
-    const upcoming = myUpcoming.filter((d) => d.date >= today);
+    const shiftHref = (shift: "morning" | "evening" | null) => {
+      const q = new URLSearchParams();
+      if (previewDoctorId) q.set("doctor", previewDoctorId);
+      if (shift) q.set("shift", shift);
+      const s = q.toString();
+      return s ? `/app?${s}` : "/app";
+    };
+    const upcoming = myUpcoming.filter(
+      (d) => d.date >= today && (!shiftFilter || d.dayType !== "working" || shiftOf(d.start) === shiftFilter),
+    );
     upcomingPanel = (
       <Card>
         <CardHeader>
-          <CardTitle>{poss} Upcoming Shifts</CardTitle>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle>{poss} Upcoming Shifts</CardTitle>
+            <div className="flex gap-1 text-xs">
+              {(["all", "morning", "evening"] as const).map((v) => (
+                <Link
+                  key={v}
+                  href={shiftHref(v === "all" ? null : v)}
+                  className={cn(
+                    "rounded-full px-2 py-0.5 capitalize",
+                    (shiftFilter ?? "all") === v ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {v}
+                </Link>
+              ))}
+            </div>
+          </div>
           <CardDescription>Next 7 days</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
