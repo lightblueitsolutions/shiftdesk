@@ -11,7 +11,8 @@ import { CATEGORIES, type FeedbackKind } from "./data";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function createFeedbackAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+/** Shared validation + insert for both the full-page and the dashboard quick-entry forms. */
+async function insertFeedback(formData: FormData): Promise<{ id: string } | FormState> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "feedback.create")) redirect("/app/feedback");
@@ -47,7 +48,20 @@ export async function createFeedbackAction(_p: FormState | null, formData: FormD
   });
   if (error) return { ok: false, error: `Could not save: ${error.message}`, values };
   revalidatePath("/app/feedback", "layout");
-  redirect(`/app/feedback/${id}?notice=${encodeURIComponent("Recorded. Entries cannot be edited once submitted.")}`);
+  return { id };
+}
+
+export async function createFeedbackAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const result = await insertFeedback(formData);
+  if ("ok" in result) return result;
+  redirect(`/app/feedback/${result.id}?notice=${encodeURIComponent("Recorded. Entries cannot be edited once submitted.")}`);
+}
+
+/** Same as createFeedbackAction, but returns to the dashboard instead of the feedback detail page — for the quick-entry panel there. */
+export async function createQuickFeedbackAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const result = await insertFeedback(formData);
+  if ("ok" in result) return result;
+  redirect(`/app?notice=${encodeURIComponent("Recorded. Entries cannot be edited once submitted.")}`);
 }
 
 export async function setVisibilityAction(id: string, visible: boolean) {

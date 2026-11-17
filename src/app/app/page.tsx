@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { clock as clockAt } from "@/components/regularisation/status";
 import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-arrivals";
 import { LiveClock } from "@/components/dashboard/live-clock";
+import { QuickFeedbackButton } from "@/components/dashboard/quick-feedback-button";
 import { WhosWorking, type BoardRow } from "@/components/dashboard/whos-working";
 import { SelfClock } from "@/components/timesheets/self-clock";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { Badge, EmptyState } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, formatTime, todayIn, wallTime } from "@/lib/dates";
+import { CATEGORIES, doctorBranchOptions } from "@/lib/feedback/data";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +60,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   // stays the doctor's own login to press.
   const canPreview = can(user, "doctors.view");
   const previewDoctors = canPreview ? await scheduleDoctors() : [];
+  const canLogFeedback = can(user, "feedback.create");
+  const feedbackTargets = canLogFeedback ? await doctorBranchOptions() : [];
   const previewDoctorId =
     canPreview && typeof params.doctor === "string" && previewDoctors.some((d) => d.id === params.doctor)
       ? params.doctor
@@ -505,24 +509,27 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
             Signed in as {user.fullName} · {formatDay(today)}
           </p>
         </div>
-        {canPreview && previewDoctors.length > 0 ? (
-          <form method="get" className="flex items-center gap-2">
-            <label htmlFor="dashboard-doctor" className="sr-only">
-              Preview a doctor&apos;s dashboard
-            </label>
-            <Select id="dashboard-doctor" name="doctor" defaultValue={previewDoctorId ?? ""} className="w-56" aria-label="Preview a doctor's dashboard">
-              <option value="">— Preview a doctor —</option>
-              {previewDoctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Button type="submit" variant="outline">
-              Show
-            </Button>
-          </form>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canLogFeedback ? <QuickFeedbackButton targets={feedbackTargets} categories={CATEGORIES} /> : null}
+          {canPreview && previewDoctors.length > 0 ? (
+            <form method="get" className="flex items-center gap-2">
+              <label htmlFor="dashboard-doctor" className="sr-only">
+                Preview a doctor&apos;s dashboard
+              </label>
+              <Select id="dashboard-doctor" name="doctor" defaultValue={previewDoctorId ?? ""} className="w-56" aria-label="Preview a doctor's dashboard">
+                <option value="">— Preview a doctor —</option>
+                {previewDoctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+              <Button type="submit" variant="outline">
+                Show
+              </Button>
+            </form>
+          ) : null}
+        </div>
       </div>
 
       {previewing ? (
