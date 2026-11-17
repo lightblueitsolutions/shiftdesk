@@ -54,7 +54,7 @@ export function BranchSelector({ branches, selectedBranchId }: BranchSelectorPro
       </button>
       <div
         className={cn(
-          "invisible absolute top-full left-0 z-60 min-w-[220px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[0_14px_32px_rgba(20,30,50,0.10)] transition-[opacity,transform,visibility] duration-150",
+          "invisible absolute top-full left-0 z-60 min-w-[220px] -translate-y-1.5 rounded-[10px] border bg-popover p-1.5 opacity-0 shadow-[var(--shadow-menu)] transition-[opacity,transform,visibility] duration-150",
           "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
           "group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
         )}
