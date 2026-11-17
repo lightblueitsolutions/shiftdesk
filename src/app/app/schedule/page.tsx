@@ -13,6 +13,8 @@ import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
 import { cn } from "@/lib/utils";
 
+import { ExportDayButton, type ExportDoctorRow } from "./export-day-button";
+
 export const instant = false;
 
 export const metadata: Metadata = { title: "Schedule" };
@@ -56,6 +58,26 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   for (const s of week.shifts) {
     const key = `${s.doctorId}|${s.date}`;
     byCell.set(key, [...(byCell.get(key) ?? []), s]);
+  }
+
+  // Export (spec §13) is one image per branch per day, so it only makes
+  // sense once the view already names a single branch — explicitly, or
+  // because the organisation only has the one.
+  const exportBranchId = branchId ?? (branches.length === 1 ? branches[0].id : null);
+  const exportBranchName = branches.find((b) => b.id === exportBranchId)?.name ?? "";
+  const exportRowsByDay = new Map<string, ExportDoctorRow[]>();
+  if (exportBranchId) {
+    for (const d of week.days) {
+      const rows = week.doctors
+        .map((doc) => {
+          const cell = (byCell.get(`${doc.id}|${d}`) ?? []).find((c) => c.dayType === "working" && c.start && c.end);
+          return cell ? { fullName: doc.fullName, time: `${formatTime(cell.start)} – ${formatTime(cell.end)}`, start: cell.start! } : null;
+        })
+        .filter((r): r is NonNullable<typeof r> => r !== null)
+        .sort((a, b) => a.start.localeCompare(b.start))
+        .map(({ fullName, time }) => ({ fullName, time }));
+      exportRowsByDay.set(d, rows);
+    }
   }
 
   return (
@@ -174,7 +196,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
                     scope="col"
                     className={cn("px-2 py-2 text-left font-medium", d === today && "text-primary")}
                   >
-                    {formatDay(d)}
+                    <span className="flex items-center gap-1">
+                      {formatDay(d)}
+                      {exportBranchId ? (
+                        <ExportDayButton
+                          branchName={exportBranchName}
+                          dayLabel={formatDay(d)}
+                          fileLabel={d}
+                          doctors={exportRowsByDay.get(d) ?? []}
+                        />
+                      ) : null}
+                    </span>
                   </th>
                 ))}
               </tr>

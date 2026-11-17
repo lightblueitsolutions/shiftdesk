@@ -43,7 +43,11 @@ const COLUMNS: Column[] = [
  * everywhere else in the app keeps the single-line `LightBlueFooter` so a
  * sitemap doesn't sit under every dashboard screen.
  */
-export function SiteFooter() {
+export async function SiteFooter() {
+  // The wall-clock year is the only non-static value here. Caching it keeps
+  // this footer from forcing every page it sits on (sign-in, terms, privacy)
+  // into request-time rendering just to print a copyright line.
+  "use cache";
   return (
     <footer className="w-full rounded-xl border bg-card">
       <div className="grid gap-8 px-6 py-8 sm:grid-cols-[1.2fr_1fr_1fr_1fr]">
@@ -82,10 +86,10 @@ export function SiteFooter() {
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
-          <a href="#" className="hover:text-foreground hover:underline">
+          <a href="/terms" className="hover:text-foreground hover:underline">
             Terms &amp; Conditions
           </a>
-          <a href="#" className="hover:text-foreground hover:underline">
+          <a href="/privacy" className="hover:text-foreground hover:underline">
             Privacy Policy
           </a>
           <span>Made with ♥ in India 🇮🇳</span>
