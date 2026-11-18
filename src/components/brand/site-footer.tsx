@@ -2,7 +2,7 @@ import { HelpCircle, Mail } from "lucide-react";
 import Link from "next/link";
 
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
-import { COMPANY_NAME, COMPANY_URL, HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
+import { HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -65,7 +65,7 @@ export async function SiteFooter() {
             </li>
           </ul>
           <div className="my-7 h-px bg-[var(--line)]" />
-          <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from {COMPANY_NAME}</h2>
+          <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from us</h2>
           <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
             HomeDesk
           </a>
@@ -75,13 +75,7 @@ export async function SiteFooter() {
       <div className="relative mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="grid gap-4 border-t border-[#d6e0ea] py-7 text-[14px] text-[var(--ink-soft)] md:grid-cols-3 md:items-end">
           <div className="flex flex-col gap-1.5">
-            <span>
-              ShiftDesk is a product of{" "}
-              <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="font-semibold uppercase tracking-wide text-[var(--ink)] hover:text-[var(--navy)]">
-                {COMPANY_NAME}
-              </a>
-            </span>
-            <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} LBE IT Solutions. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-3 md:justify-center">
             <Link href="/terms" className="hover:text-[var(--ink)]">
