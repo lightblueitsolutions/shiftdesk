@@ -1,6 +1,7 @@
 import { HelpCircle, Mail } from "lucide-react";
 import Link from "next/link";
 
+import { HomeDeskMark } from "@/components/brand/homedesk-logo";
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
 import { COMPANY_NAME, COMPANY_URL, HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 
@@ -65,8 +66,9 @@ export async function SiteFooter() {
             </li>
           </ul>
           <div className="my-7 h-px bg-[var(--line)]" />
-          <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from {COMPANY_NAME}</h2>
-          <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+          <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from us</h2>
+          <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+            <HomeDeskMark className="size-5 rounded-[6px]" />
             HomeDesk
           </a>
         </div>
@@ -81,7 +83,7 @@ export async function SiteFooter() {
                 {COMPANY_NAME}
               </a>
             </span>
-            <span>© {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} LB IT Solutions. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-3 md:justify-center">
             <Link href="/terms" className="hover:text-[var(--ink)]">
