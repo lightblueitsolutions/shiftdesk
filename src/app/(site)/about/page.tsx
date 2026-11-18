@@ -1,13 +1,32 @@
-import { Building2, HeartPulse, Lock, Scale, Smartphone, Users } from "lucide-react";
+import { ArrowUpRight, Building2, HeartPulse, Lock, Scale, Smartphone, Users } from "lucide-react";
 import type { Metadata } from "next";
 
+import { HomeDeskMark } from "@/components/brand/homedesk-logo";
+import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
 import { PhoneMock } from "@/components/site/mocks/phone";
-import { CheckList, CtaBand, Eyebrow, GridBackdrop, Section, SectionHead } from "@/components/site/ui";
-import { COMPANY_NAME, COMPANY_URL, HOMEDESK_URL } from "@/lib/brand";
+import { CtaBand, Eyebrow, GridBackdrop, Section, SectionHead } from "@/components/site/ui";
+import { HOMEDESK_URL, SHIFTDESK_URL } from "@/lib/brand";
+
+const PRODUCTS = [
+  {
+    mark: ShiftDeskMark,
+    name: "ShiftDesk",
+    body: "Doctor rostering, attendance, leave and fee calculation for clinics and hospitals.",
+    url: SHIFTDESK_URL,
+    label: "shiftdesk.in",
+  },
+  {
+    mark: HomeDeskMark,
+    name: "HomeDesk",
+    body: "Order management for pharmacies, clinics, labs and home-care teams.",
+    url: HOMEDESK_URL,
+    label: "homedesk.in",
+  },
+];
 
 export const metadata: Metadata = {
   title: "About Us",
-  description: "ShiftDesk is built by Light Blue IT Solutions for clinics and hospitals that roster and pay doctors by the hour.",
+  description: "ShiftDesk is built for clinics and hospitals that roster and pay doctors by the hour.",
 };
 
 const VALUES = [
@@ -33,7 +52,7 @@ export default function AboutPage() {
               <span className="bg-gradient-to-r from-[var(--navy)] to-[var(--teal)] bg-clip-text text-transparent">who keep clinics running</span>
             </>
           }
-          sub="ShiftDesk is made by Light Blue IT Solutions, a team that builds operations software for healthcare businesses in India."
+          sub="ShiftDesk is made by a team that builds operations software for healthcare businesses in India."
         />
       </section>
 
@@ -90,36 +109,27 @@ export default function AboutPage() {
       </Section>
 
       <Section tint>
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="flex flex-col gap-5">
-            <Eyebrow>The company</Eyebrow>
-            <h2 className="font-heading text-[30px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] sm:text-[40px]">{COMPANY_NAME}</h2>
-            <p className="text-[17px] leading-[1.8] text-[var(--ink-soft)]">
-              We design and build software products for healthcare and service businesses, with one rule: if a process can’t be followed by a new team member on their first day, it isn’t finished.
-            </p>
-            <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="self-start text-[16px] font-semibold text-[var(--navy)] hover:underline">
-              lightblueitsolutions.com
-            </a>
-          </div>
-          <div className="rounded-[28px] border border-[var(--line)] bg-white p-8 shadow-[0_30px_60px_-45px_rgba(27,79,138,0.5)]">
-            <p className="font-heading text-[13px] font-bold uppercase tracking-[0.2em] text-[var(--ink-soft)]">Our products</p>
-            <div className="mt-6 flex flex-col gap-6">
-              <div>
-                <p className="font-heading text-[20px] font-bold text-[var(--ink)]">ShiftDesk</p>
-                <CheckList className="mt-3 !gap-2.5" items={["Doctor rostering and attendance", "Swaps, leave and approvals", "Doctor fees with TDS"]} />
-              </div>
-              <div className="border-t border-[var(--line)] pt-6">
-                <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="font-heading text-[20px] font-bold text-[var(--ink)] hover:text-[var(--navy)]">
-                  HomeDesk
-                </a>
-                <p className="mt-2 text-[15.5px] leading-relaxed text-[var(--ink-soft)]">Order management for pharmacies, clinics, labs and home-care teams.</p>
-              </div>
+        <SectionHead eyebrow="What else we make" title="Other products from us" />
+        <div className="mt-12 grid gap-6 sm:grid-cols-2">
+          {PRODUCTS.map((p) => (
+            <div key={p.name} className="rounded-[28px] border border-[var(--line)] bg-white p-8 shadow-[0_30px_60px_-45px_rgba(27,79,138,0.5)]">
+              <p.mark className="size-14 rounded-[16px]" />
+              <p className="mt-6 font-heading text-[22px] font-bold text-[var(--ink)]">{p.name}</p>
+              <p className="mt-2.5 text-[15.5px] leading-relaxed text-[var(--ink-soft)]">{p.body}</p>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex items-center gap-1 text-[15px] font-semibold text-[var(--teal)] hover:text-[var(--navy)]"
+              >
+                {p.label} <ArrowUpRight className="size-4" />
+              </a>
             </div>
-          </div>
+          ))}
         </div>
       </Section>
 
-      <div className="pt-12">
+      <div className="pt-4">
         <CtaBand />
       </div>
     </main>

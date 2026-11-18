@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
-import { COMPANY_NAME, PRODUCT_NAME, SUPPORT_EMAIL } from "@/lib/brand";
+import { PRODUCT_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Terms & Conditions" };
 
@@ -18,7 +18,7 @@ export default function TermsPage() {
 
         <div className="flex flex-col gap-6 rounded-xl border bg-card p-6 text-sm leading-relaxed sm:p-8">
           <p>
-            {PRODUCT_NAME} is provided by {COMPANY_NAME} to healthcare organisations (&ldquo;Customers&rdquo;) for duty
+            {PRODUCT_NAME} is provided to healthcare organisations (&ldquo;Customers&rdquo;) for duty
             rostering, attendance tracking and professional-fee calculation for their doctors and staff. By
             provisioning or using an {PRODUCT_NAME} account, the Customer and its users agree to these terms.
           </p>
@@ -57,9 +57,8 @@ export default function TermsPage() {
             <h2 className="font-medium text-foreground">4. Subscription and availability</h2>
             <p>
               Access is provided on a subscription basis under the tier agreed with the Customer (Desk, Ward or
-              Campus). {COMPANY_NAME} will make reasonable efforts to keep the service available but does not
-              guarantee uninterrupted access, and may suspend an account for non-payment or misuse after
-              reasonable notice.
+              Campus). Reasonable efforts are made to keep the service available, but uninterrupted access is not
+              guaranteed, and an account may be suspended for non-payment or misuse after reasonable notice.
             </p>
           </section>
 
