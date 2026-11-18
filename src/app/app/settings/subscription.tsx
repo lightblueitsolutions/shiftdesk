@@ -58,7 +58,7 @@ export function SubscriptionPanel({ s, branches }: { s: OrgSettings; branches: {
           ) : (
             <div>
               <dt className="text-muted-foreground">Billing</dt>
-              <dd className="mt-0.5 font-medium">Invoiced by Light Blue IT Solutions</dd>
+              <dd className="mt-0.5 font-medium">Invoiced centrally</dd>
             </div>
           )}
         </dl>
@@ -110,7 +110,7 @@ export function SubscriptionPanel({ s, branches }: { s: OrgSettings; branches: {
       <section className="rounded-xl border bg-card p-5">
         <h2 className="font-heading text-lg font-semibold">Change your plan</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          To upgrade, add branches beyond your limit or change billing, contact your Light Blue account manager.
+          To upgrade, add branches beyond your limit or change billing, contact your account manager.
         </p>
       </section>
     </div>

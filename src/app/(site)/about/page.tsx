@@ -5,7 +5,7 @@ import { HomeDeskMark } from "@/components/brand/homedesk-logo";
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
 import { PhoneMock } from "@/components/site/mocks/phone";
 import { CtaBand, Eyebrow, GridBackdrop, Section, SectionHead } from "@/components/site/ui";
-import { COMPANY_NAME, COMPANY_URL, HOMEDESK_URL, SHIFTDESK_URL } from "@/lib/brand";
+import { HOMEDESK_URL, SHIFTDESK_URL } from "@/lib/brand";
 
 const PRODUCTS = [
   {
@@ -26,7 +26,7 @@ const PRODUCTS = [
 
 export const metadata: Metadata = {
   title: "About Us",
-  description: "ShiftDesk is built by Light Blue IT Solutions for clinics and hospitals that roster and pay doctors by the hour.",
+  description: "ShiftDesk is built for clinics and hospitals that roster and pay doctors by the hour.",
 };
 
 const VALUES = [
@@ -52,7 +52,7 @@ export default function AboutPage() {
               <span className="bg-gradient-to-r from-[var(--navy)] to-[var(--teal)] bg-clip-text text-transparent">who keep clinics running</span>
             </>
           }
-          sub="ShiftDesk is made by Light Blue IT Solutions, a team that builds operations software for healthcare businesses in India."
+          sub="ShiftDesk is made by a team that builds operations software for healthcare businesses in India."
         />
       </section>
 
@@ -109,19 +109,6 @@ export default function AboutPage() {
       </Section>
 
       <Section tint>
-        <div className="flex flex-col gap-5 text-center">
-          <Eyebrow className="mx-auto">The company</Eyebrow>
-          <h2 className="font-heading text-[30px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] sm:text-[40px]">{COMPANY_NAME}</h2>
-          <p className="mx-auto max-w-[62ch] text-[17px] leading-[1.8] text-[var(--ink-soft)]">
-            We design and build software products for healthcare and service businesses, with one rule: if a process can’t be followed by a new team member on their first day, it isn’t finished.
-          </p>
-          <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="mx-auto text-[16px] font-semibold text-[var(--navy)] hover:underline">
-            lightblueitsolutions.com
-          </a>
-        </div>
-      </Section>
-
-      <Section>
         <SectionHead eyebrow="What else we make" title="Other products from us" />
         <div className="mt-12 grid gap-6 sm:grid-cols-2">
           {PRODUCTS.map((p) => (

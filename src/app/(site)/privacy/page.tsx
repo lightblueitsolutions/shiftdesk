@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
-import { COMPANY_NAME, PRODUCT_NAME, SUPPORT_EMAIL } from "@/lib/brand";
+import { PRODUCT_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
 
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
           <p>
             {PRODUCT_NAME} is a workforce-management product: it holds information about the doctors and staff
             of the healthcare organisations (&ldquo;Customers&rdquo;) that use it, not about Customers&apos; patients.
-            {COMPANY_NAME} does not collect or process patient data through {PRODUCT_NAME}.
+            No patient data is collected or processed through {PRODUCT_NAME}.
           </p>
 
           <section className="flex flex-col gap-2">
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
               Data stays within the Customer&apos;s own account, isolated from every other Customer on the
               platform. It is not sold, and is not shared outside the Customer&apos;s organisation except with
               the infrastructure providers that run the service (currently Supabase for data storage and Vercel
-              for hosting), who process it only to operate {PRODUCT_NAME} on {COMPANY_NAME}&apos;s instruction.
+              for hosting), who process it only to operate {PRODUCT_NAME}.
             </p>
           </section>
 
