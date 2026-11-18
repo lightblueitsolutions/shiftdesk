@@ -17,6 +17,9 @@ export const COMPANY_URL = "https://lightblueitsolutions.com";
 /** The sibling product this footer's "Other products" column points to. */
 export const HOMEDESK_URL = "https://www.homedesk.in";
 
+/** ShiftDesk's own marketing site, linked from the "Other products" cards. */
+export const SHIFTDESK_URL = "https://www.shiftdesk.in";
+
 /**
  * Where a link inside a notification email points back to.
  *

@@ -21,7 +21,7 @@ export default async function PlatformSignInPage() {
           <ShiftDeskMark className="size-10" />
           <div className="flex flex-col gap-1.5">
             <CardTitle as="h1">ShiftDesk Platform</CardTitle>
-            <CardDescription>Light Blue staff only — sign in with your platform admin email.</CardDescription>
+            <CardDescription>Platform staff only — sign in with your platform admin email.</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
