@@ -72,10 +72,12 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "doctors.view",
     matches: ["/app/doctors", "/app/feedback"],
     children: [
-      { label: "All Doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
-      { label: "Permanent Doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
-      { label: "On-Call Doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
-      { label: "Add Doctor", href: "/app/doctors/new", permission: "doctors.manage" },
+      // Trimmed to just the three views Ibrahim asked for; "Add Doctor" is
+      // dropped from here since it already has its own button on the People
+      // page ("Add person" -> the doctor/category flow), not a filtered view.
+      { label: "View all doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
+      { label: "View permanent doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
+      { label: "View on-call doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
       { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
       { label: "My Feedback", href: "/app/feedback/mine", permission: "self.feedback" },
     ],
