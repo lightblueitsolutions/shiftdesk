@@ -88,8 +88,11 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "schedule.view",
     matches: ["/app/schedule", "/app/requests", "/app/my-schedule", "/app/availability"],
     children: [
+      // "Shift Templates" dropped: the Schedule Editor page (this heading's
+      // own landing page) already has its own "Shift templates" button in
+      // the toolbar, so the nav entry just pointed at the same place a
+      // second way. The route itself is untouched.
       { label: "Schedule Editor", href: "/app/schedule", permission: "schedule.view" },
-      { label: "Shift Templates", href: "/app/schedule/presets", permission: "schedule.view" },
       { label: "My Schedule", href: "/app/my-schedule", permission: "self.schedule" },
       { label: "On-Call Availability", href: "/app/availability", permission: "schedule.view" },
       { label: "Shift Swaps", href: "/app/requests", permission: "requests.view" },
