@@ -83,6 +83,30 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
           </Field>
         </CardContent>
       </Card>
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <h2 className="text-base font-semibold sm:col-span-2">Attendance</h2>
+          <Field
+            label="Forgotten check-out warning (hours)"
+            required
+            error={err("checkinOverdueHours")}
+            hint="A shift left open this long prompts the doctor to regularise it instead of checking out as normal."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                name="checkinOverdueHours"
+                type="number"
+                step="1"
+                min="1"
+                max="72"
+                defaultValue={v.checkinOverdueHours ?? String(s.checkinOverdueHours)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
+        </CardContent>
+      </Card>
       <Save pending={isPending} />
     </form>
   );

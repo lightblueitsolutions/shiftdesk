@@ -337,6 +337,7 @@ export type Database = {
           min_rest_minutes: number | null
           min_weekly_off_days: number
           phone: string | null
+          push_notifications_enabled: boolean
           round_off_step_minutes: number
           scheduled_alert_recipient_user_id: string | null
           short_name: string
@@ -363,6 +364,7 @@ export type Database = {
           min_rest_minutes?: number | null
           min_weekly_off_days?: number
           phone?: string | null
+          push_notifications_enabled?: boolean
           round_off_step_minutes?: number
           scheduled_alert_recipient_user_id?: string | null
           short_name: string
@@ -389,6 +391,7 @@ export type Database = {
           min_rest_minutes?: number | null
           min_weekly_off_days?: number
           phone?: string | null
+          push_notifications_enabled?: boolean
           round_off_step_minutes?: number
           scheduled_alert_recipient_user_id?: string | null
           short_name?: string
@@ -781,6 +784,7 @@ export type Database = {
       }
       entities: {
         Row: {
+          checkin_overdue_hours: number
           cin_llpin: string | null
           created_at: string
           default_tds_rate: number
@@ -815,6 +819,7 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
           default_tds_rate?: number
@@ -849,6 +854,7 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
           default_tds_rate?: number

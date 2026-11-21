@@ -19,6 +19,13 @@ function ensureVapid(): boolean {
 
 type Payload = { title: string; body: string; url?: string };
 
+/** The branch's own admin toggle (Settings → branch), defaulting to on if the branch can't be read. */
+async function branchAllowsPush(branchId: string): Promise<boolean> {
+  const supabase = createAdminClient();
+  const { data } = await supabase.from("branches").select("push_notifications_enabled").eq("id", branchId).maybeSingle();
+  return data?.push_notifications_enabled ?? true;
+}
+
 /**
  * Push to every active subscription a user holds (spec §10/§15 — a doctor
  * may have the app installed on a phone and a tablet). Runs with the
@@ -27,12 +34,18 @@ type Payload = { title: string; body: string; url?: string };
  * leave-decision notifications are sent by whoever triggered the action, not
  * by the recipient themselves. No-ops silently if VAPID keys aren't set, the
  * same convention as `lib/email/resend.ts` for `RESEND_API_KEY`.
+ *
+ * `branchId` is the branch the notification concerns (a doctor's home
+ * branch, or the shift's branch for a swap/offer) — pass it so an admin who
+ * has switched push off for that branch is honoured. Omit it only when the
+ * notification has no single branch to check against.
  */
-export async function sendPush(entityId: string, userId: string, payload: Payload): Promise<void> {
+export async function sendPush(entityId: string, userId: string, payload: Payload, branchId?: string | null): Promise<void> {
   if (!ensureVapid()) {
     console.warn("Push notification skipped: VAPID keys are not configured.");
     return;
   }
+  if (branchId && !(await branchAllowsPush(branchId))) return;
 
   const supabase = createAdminClient();
   const { data: subs } = await supabase

@@ -23,7 +23,7 @@ export async function notifySchedulePublished(doctorIds: string[]): Promise<void
   const supabase = await createClient();
   const { data: doctors } = await supabase
     .from("doctors")
-    .select("full_name, email, entity_id, user_id")
+    .select("full_name, email, entity_id, user_id, home_branch_id")
     .in("id", [...new Set(doctorIds)]);
 
   await Promise.allSettled(
@@ -43,11 +43,16 @@ export async function notifySchedulePublished(doctorIds: string[]): Promise<void
       }
       if (d.user_id) {
         tasks.push(
-          sendPush(d.entity_id, d.user_id, {
-            title: "Your schedule has been updated",
-            body: "A roster change you're part of has just been published.",
-            url: "/app/my-schedule",
-          }),
+          sendPush(
+            d.entity_id,
+            d.user_id,
+            {
+              title: "Your schedule has been updated",
+              body: "A roster change you're part of has just been published.",
+              url: "/app/my-schedule",
+            },
+            d.home_branch_id,
+          ),
         );
       }
       return tasks;
@@ -60,12 +65,12 @@ export async function notifyLeaveDecision(requestId: string): Promise<void> {
   const supabase = await createClient();
   const { data: r } = await supabase
     .from("leave_requests")
-    .select("entity_id, status, decision_note, doctors(full_name, email, user_id), leave_request_dates(leave_date)")
+    .select("entity_id, status, decision_note, doctors(full_name, email, user_id, home_branch_id), leave_request_dates(leave_date)")
     .eq("id", requestId)
     .maybeSingle();
 
   if (!r || (r.status !== "approved" && r.status !== "rejected")) return;
-  const doctor = r.doctors as unknown as { full_name: string; email: string | null; user_id: string | null } | null;
+  const doctor = r.doctors as unknown as { full_name: string; email: string | null; user_id: string | null; home_branch_id: string | null } | null;
   if (!doctor) return;
 
   const dates = (r.leave_request_dates ?? []).map((d) => d.leave_date).sort();
@@ -85,11 +90,102 @@ export async function notifyLeaveDecision(requestId: string): Promise<void> {
         })
       : Promise.resolve(),
     doctor.user_id
-      ? sendPush(r.entity_id, doctor.user_id, {
-          title: `Your leave request was ${verb}`,
-          body: range ? `For ${range}` : `Open the request to see details.`,
-          url: `/app/leave/${requestId}`,
+      ? sendPush(
+          r.entity_id,
+          doctor.user_id,
+          {
+            title: `Your leave request was ${verb}`,
+            body: range ? `For ${range}` : `Open the request to see details.`,
+            url: `/app/leave/${requestId}`,
+          },
+          doctor.home_branch_id,
+        )
+      : Promise.resolve(),
+  ]);
+}
+
+/** Tells both doctors in a swap, or the one who raised it solo, that the final decision is in. */
+export async function notifySwapDecision(swapId: string): Promise<void> {
+  const supabase = await createClient();
+  const { data: r } = await supabase
+    .from("shift_swap_requests")
+    .select(
+      "entity_id, status, requester:doctors!shift_swap_requests_requester_fkey(full_name, email, user_id, home_branch_id), counterparty:doctors!shift_swap_requests_counterparty_fkey(full_name, email, user_id, home_branch_id)",
+    )
+    .eq("id", swapId)
+    .maybeSingle();
+  if (!r || (r.status !== "approved" && r.status !== "rejected")) return;
+
+  type DoctorRef = { full_name: string; email: string | null; user_id: string | null; home_branch_id: string | null } | null;
+  const requester = r.requester as unknown as DoctorRef;
+  const counterparty = r.counterparty as unknown as DoctorRef;
+  const approved = r.status === "approved";
+  const verb = approved ? "approved" : "rejected";
+
+  await Promise.allSettled(
+    [requester, counterparty].filter((d): d is NonNullable<DoctorRef> => !!d).flatMap((d) => {
+      const tasks: Promise<unknown>[] = [];
+      if (d.email) {
+        tasks.push(
+          sendEmail({
+            to: d.email,
+            subject: `Your shift swap was ${verb}`,
+            html: emailShell(
+              `Hi ${d.full_name.split(" ")[0]}, the swap you're part of was ${verb}`,
+              emailButton(`${APP_URL}/app/requests/swap/${swapId}`, "View request"),
+            ),
+          }),
+        );
+      }
+      if (d.user_id) {
+        tasks.push(
+          sendPush(
+            r.entity_id,
+            d.user_id,
+            { title: `Your shift swap was ${verb}`, body: "Open the request to see details.", url: `/app/requests/swap/${swapId}` },
+            d.home_branch_id,
+          ),
+        );
+      }
+      return tasks;
+    }),
+  );
+}
+
+/**
+ * Tells one claiming doctor whether their claim on an open shift was
+ * confirmed or turned down. `doctorId` is the claimant whose claim was just
+ * decided — the caller must capture this *before* calling `confirm_offer`,
+ * because a decline recycles the claims row's "won" status onto the next
+ * claimant in line, so looking the winner up afterwards would name the
+ * wrong doctor.
+ */
+export async function notifyOfferDecision(offerId: string, doctorId: string, confirmed: boolean): Promise<void> {
+  const supabase = await createClient();
+  const { data: r } = await supabase.from("shift_offers").select("entity_id, branch_id").eq("id", offerId).maybeSingle();
+  if (!r) return;
+  const { data: claimant } = await supabase.from("doctors").select("full_name, email, user_id").eq("id", doctorId).maybeSingle();
+  if (!claimant) return;
+  const verb = confirmed ? "confirmed" : "turned down";
+
+  await Promise.allSettled([
+    claimant.email
+      ? sendEmail({
+          to: claimant.email,
+          subject: `Your shift claim was ${verb}`,
+          html: emailShell(
+            `Hi ${claimant.full_name.split(" ")[0]}, your claim on an open shift was ${verb}`,
+            emailButton(`${APP_URL}/app/requests/offer/${offerId}`, "View request"),
+          ),
         })
+      : Promise.resolve(),
+    claimant.user_id
+      ? sendPush(
+          r.entity_id,
+          claimant.user_id,
+          { title: `Your shift claim was ${verb}`, body: "Open the request to see details.", url: `/app/requests/offer/${offerId}` },
+          r.branch_id,
+        )
       : Promise.resolve(),
   ]);
 }

@@ -27,6 +27,7 @@ import { CATEGORIES, doctorBranchOptions } from "@/lib/feedback/data";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
 import { recentNotifications } from "@/lib/notifications/data";
+import { getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { formatDurationWorked } from "@/lib/duration";
 import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
@@ -103,6 +104,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     myRecent,
     myPendingLeave,
     myPendingReg,
+    overdueHours,
   ] = await Promise.all([
     showLeave ? count(supabase.from("leave_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
     showReg ? count(supabase.from("regularisation_requests").select("id", head).eq("status", "pending")) : Promise.resolve(0),
@@ -124,6 +126,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     meDoctorId
       ? count(supabase.from("regularisation_requests").select("id", head).eq("doctor_id", meDoctorId).eq("status", "pending"))
       : Promise.resolve(0),
+    showClock ? getCheckinOverdueHours(user.entity.id) : Promise.resolve(18),
   ]);
 
   // ---- Shift-type filter for the Upcoming panel: no column for it, so it's
@@ -205,7 +208,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           )}
 
           {done2 ? null : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
-            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} tone="light" />
+            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} overdueHours={overdueHours} tone="light" />
           ) : a?.actualIn ? (
             <Badge tone="warning">Checked in</Badge>
           ) : doctorMeta.data?.checkin_mode === "self" ? (
