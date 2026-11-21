@@ -787,7 +787,9 @@ export type Database = {
           checkin_overdue_hours: number
           cin_llpin: string | null
           created_at: string
+          default_pay_type_note: string
           default_tds_rate: number
+          email_notifications_master_enabled: boolean
           entity_type: string | null
           grace_until: string | null
           id: string
@@ -798,6 +800,7 @@ export type Database = {
           onboarding_dismissed_at: string | null
           org_id: number
           pan: string | null
+          push_notifications_master_enabled: boolean
           session_timeout_minutes: number
           shift_drop_enabled: boolean
           shift_offer_enabled: boolean
@@ -822,7 +825,9 @@ export type Database = {
           checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
+          default_pay_type_note?: string
           default_tds_rate?: number
+          email_notifications_master_enabled?: boolean
           entity_type?: string | null
           grace_until?: string | null
           id?: string
@@ -833,6 +838,7 @@ export type Database = {
           onboarding_dismissed_at?: string | null
           org_id?: number
           pan?: string | null
+          push_notifications_master_enabled?: boolean
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
           shift_offer_enabled?: boolean
@@ -857,7 +863,9 @@ export type Database = {
           checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
+          default_pay_type_note?: string
           default_tds_rate?: number
+          email_notifications_master_enabled?: boolean
           entity_type?: string | null
           grace_until?: string | null
           id?: string
@@ -868,6 +876,7 @@ export type Database = {
           onboarding_dismissed_at?: string | null
           org_id?: number
           pan?: string | null
+          push_notifications_master_enabled?: boolean
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
           shift_offer_enabled?: boolean
@@ -1330,6 +1339,54 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      message_templates: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          entity_id: string
+          id: string
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id: string
+          id?: string
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id?: string
+          id?: string
+          key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_templates_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "message_templates_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       onboarding_steps: {
         Row: {
