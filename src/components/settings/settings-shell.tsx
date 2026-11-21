@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  Bell,
   Building,
   Building2,
   CalendarClock,
@@ -26,6 +27,7 @@ export const SETTINGS_TABS = [
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
   { value: "approvals", label: "Approval Rules" },
+  { value: "notifications", label: "Notifications" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
@@ -75,6 +77,11 @@ export const SETTINGS_GROUPS: Group[] = [
       { key: "requests", label: "Shift Swap & Offer", icon: Repeat, tab: "requests", permission: ORG_SETTINGS },
       { key: "approvals", label: "Approval Rules", icon: Workflow, tab: "approvals", permission: ORG_SETTINGS },
     ],
+  },
+  {
+    label: "Notifications",
+    icon: Bell,
+    items: [{ key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS }],
   },
   {
     label: "Pay",

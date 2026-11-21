@@ -4,12 +4,15 @@ import { notFound, redirect } from "next/navigation";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { SETTINGS_TABS, SettingsShell } from "@/components/settings/settings-shell";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { listDoctorChoices } from "@/lib/notifications/data";
+import { listTemplateOverrides } from "@/lib/notifications/templates-data";
 import { listApprovalRules, listApproverChoices } from "@/lib/settings/approvals";
 import { countBranches, getOrgSettings } from "@/lib/settings/data";
 import { timeZones } from "@/lib/settings/zones";
 
 import { ApprovalRules } from "./approvals";
 import { OrganisationForm, RequestsForm, WageForm } from "./forms";
+import { NotificationTogglesForm, TemplatesSection, TestNotificationForm } from "./notifications";
 import { SubscriptionPanel } from "./subscription";
 
 export const instant = false;
@@ -29,6 +32,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const branchCount = tab === "subscription" ? await countBranches(user.entity.id) : null;
   const approvals =
     tab === "approvals" ? await Promise.all([listApprovalRules(), listApproverChoices()]) : null;
+  const notifications =
+    tab === "notifications" ? await Promise.all([listTemplateOverrides(user.entity.id), listDoctorChoices()]) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -52,6 +57,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
         {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
         {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
+        {notifications ? (
+          <div className="flex flex-col gap-8">
+            <NotificationTogglesForm key={JSON.stringify(s)} s={s} />
+            <TemplatesSection overrides={notifications[0]} />
+            <TestNotificationForm doctors={notifications[1]} />
+          </div>
+        ) : null}
       </SettingsShell>
     </div>
   );
