@@ -76,6 +76,31 @@ export async function selfClockAction(
   const att = Array.isArray(shift.attendance_records) ? shift.attendance_records[0] : shift.attendance_records;
   if (att?.actual_in_at && att.actual_out_at) return { ok: false, message: "This shift is already checked in and out." };
 
+  // A doctor cannot be checked into two shifts at once. There is no safe
+  // auto-checkout for this (some doctors genuinely work through the night,
+  // so a fixed cutoff time would wrongly close a real shift) — so a new
+  // check-in is refused outright while an earlier one is still open, rather
+  // than silently letting both run at the same time.
+  if (!att?.actual_in_at) {
+    const { data: open } = await supabase
+      .from("attendance_records")
+      .select("shift_id, shifts(shift_date)")
+      .eq("doctor_id", user.doctorId)
+      .not("actual_in_at", "is", null)
+      .is("actual_out_at", null)
+      .neq("shift_id", shiftId)
+      .order("actual_in_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (open) {
+      const openShift = Array.isArray(open.shifts) ? open.shifts[0] : open.shifts;
+      return {
+        ok: false,
+        message: `You're still checked in from ${openShift?.shift_date ?? "an earlier shift"} and never checked out. Check out of that shift, or regularise it, before checking in again.`,
+      };
+    }
+  }
+
   const now = new Date();
   const error = att?.actual_in_at
     ? await record(user, shift.id, {

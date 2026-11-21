@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { Badge } from "@/components/ui/page-header";
@@ -15,10 +16,12 @@ export function DoctorLoginCard({
   doctorId,
   login,
   canCreate,
+  canManageUsers,
 }: {
   doctorId: string;
-  login: { username: string; isActive: boolean } | null;
+  login: { userId: string; username: string; isActive: boolean } | null;
   canCreate: boolean;
+  canManageUsers: boolean;
 }) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
     createDoctorLoginAction.bind(null, doctorId),
@@ -41,7 +44,13 @@ export function DoctorLoginCard({
           <p className="flex flex-wrap items-center gap-2 text-sm">
             Signs in as <span className="font-mono">@{login.username}</span>
             <Badge tone={login.isActive ? "positive" : "neutral"}>{login.isActive ? "Active" : "Deactivated"}</Badge>
-            <span className="text-muted-foreground">Password resets and deactivation are under Users.</span>
+            {canManageUsers ? (
+              <Link href={`/app/users/${login.userId}`} className="text-primary underline underline-offset-2">
+                Reset password, change username or deactivate
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">Password resets and deactivation are under Users.</span>
+            )}
           </p>
         ) : !canCreate ? (
           <p className="text-muted-foreground text-sm">No login yet. Someone who manages users and doctors can create one here.</p>

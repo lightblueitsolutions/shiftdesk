@@ -109,18 +109,28 @@ export type RegularisableShift = {
   end: string;
   branchName: string;
   status: string;
+  /** "HH:MM" the doctor actually checked in at, when they did but never checked out. */
+  actualInTime: string | null;
 };
 
+/** "HH:MM" on the organisation's clock, for prefilling a time input. */
+function clockHM(iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+}
+
 /**
- * Past working shifts in the last 30 days with no worked attendance and no
- * pending request: the ones a doctor can still ask to have paid.
+ * Past working shifts in the last 30 days a doctor can still ask to have
+ * paid: either nothing was recorded at all, or they checked in and never
+ * checked out (the "forgot to check out" case) — and either way, nothing is
+ * already waiting on a decision. A shift that finished normally, or was
+ * already regularised, is left out.
  */
-export async function regularisableShifts(today: string, doctorId: string | null): Promise<RegularisableShift[]> {
+export async function regularisableShifts(today: string, doctorId: string | null, timeZone: string): Promise<RegularisableShift[]> {
   const supabase = await createClient();
   let q = supabase
     .from("shifts")
     .select(
-      "id, doctor_id, shift_date, start_time, end_time, doctors(full_name), branches(short_name), attendance_records(status), regularisation_requests(status)",
+      "id, doctor_id, shift_date, start_time, end_time, doctors(full_name), branches(short_name), attendance_records(status, actual_in_at, actual_out_at), regularisation_requests(status)",
     )
     .eq("day_type", "working")
     .gte("shift_date", addDays(today, -30))
@@ -130,6 +140,7 @@ export async function regularisableShifts(today: string, doctorId: string | null
   if (doctorId) q = q.eq("doctor_id", doctorId);
   const { data, error } = await q;
   if (error) throw new Error(`Could not load shifts: ${error.message}`);
+  type Attendance = { status: string; actual_in_at: string | null; actual_out_at: string | null };
   type S = {
     id: string;
     doctor_id: string;
@@ -138,22 +149,32 @@ export async function regularisableShifts(today: string, doctorId: string | null
     end_time: string | null;
     doctors: { full_name: string } | null;
     branches: { short_name: string } | null;
-    attendance_records: { status: string }[] | { status: string } | null;
+    attendance_records: Attendance[] | Attendance | null;
     regularisation_requests: { status: string }[] | null;
   };
   const list = (v: S["attendance_records"]) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   return ((data ?? []) as unknown as S[])
     .filter((s) => s.start_time && s.end_time)
-    .filter((s) => !list(s.attendance_records).some((a) => a.status === "present" || a.status === "regularised"))
+    .filter((s) => {
+      const a = list(s.attendance_records)[0];
+      if (!a) return true; // nothing recorded at all
+      if (a.status === "regularised") return false; // already fixed
+      if (a.status === "present" && a.actual_in_at && !a.actual_out_at) return true; // checked in, never checked out
+      return a.status !== "present"; // a completed shift needs no regularisation
+    })
     .filter((s) => !(s.regularisation_requests ?? []).some((r) => r.status === "pending"))
-    .map((s) => ({
-      id: s.id,
-      doctorId: s.doctor_id,
-      doctorName: s.doctors?.full_name ?? "—",
-      date: s.shift_date,
-      start: s.start_time!,
-      end: s.end_time!,
-      branchName: s.branches?.short_name ?? "—",
-      status: list(s.attendance_records)[0]?.status ?? "none",
-    }));
+    .map((s) => {
+      const a = list(s.attendance_records)[0];
+      return {
+        id: s.id,
+        doctorId: s.doctor_id,
+        doctorName: s.doctors?.full_name ?? "—",
+        date: s.shift_date,
+        start: s.start_time!,
+        end: s.end_time!,
+        branchName: s.branches?.short_name ?? "—",
+        status: a?.status ?? "none",
+        actualInTime: a?.actual_in_at ? clockHM(a.actual_in_at, timeZone) : null,
+      };
+    });
 }

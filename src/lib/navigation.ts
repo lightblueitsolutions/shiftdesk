@@ -75,8 +75,8 @@ export const NAV_MENU: readonly NavMenu[] = [
       // Trimmed to just the three views Ibrahim asked for; "Add Doctor" is
       // dropped from here since it already has its own button on the People
       // page ("Add person" -> the doctor/category flow), not a filtered view.
-      { label: "View all doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
-      { label: "View permanent doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
+      { label: "Manage doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
+      { label: "View full-time doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
       { label: "View on-call doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
       { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
       { label: "My Feedback", href: "/app/feedback/mine", permission: "self.feedback" },

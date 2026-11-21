@@ -32,6 +32,10 @@ export function RegularisationForm({
   const initial = v.shiftId ?? (shifts.some((s) => s.id === preset) ? preset : shifts[0].id);
   const [shiftId, setShiftId] = useState(initial);
   const chosen = shifts.find((s) => s.id === shiftId);
+  // When they checked in and just forgot to check out, the check-in time is
+  // already known precisely — only the checkout needs filling in, so it is
+  // left blank rather than defaulted to the scheduled end.
+  const forgotCheckout = Boolean(chosen?.actualInTime);
 
   return (
     <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
@@ -46,19 +50,65 @@ export function RegularisationForm({
                     {showDoctor ? `${s.doctorName} · ` : ""}
                     {day(s.date)} · {s.start.slice(0, 5)}–{s.end.slice(0, 5)} · {s.branchName}
                     {s.status === "missed" ? " (marked missed)" : ""}
+                    {s.actualInTime ? ` (checked in at ${s.actualInTime}, no checkout)` : ""}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-          <Field label="Started at" required error={err("in")}>
-            {(p) => <Input {...p} type="time" name="in" defaultValue={v.in ?? chosen?.start.slice(0, 5) ?? ""} disabled={isPending} />}
+          <Field
+            label="Started at"
+            required
+            error={err("in")}
+            hint={forgotCheckout ? "Already recorded from their check-in." : undefined}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="time"
+                name="in"
+                // readOnly, not disabled: a disabled input submits nothing,
+                // and the known check-in time still has to travel with the
+                // form.
+                defaultValue={v.in ?? chosen?.actualInTime ?? chosen?.start.slice(0, 5) ?? ""}
+                disabled={isPending}
+                readOnly={forgotCheckout}
+                onKeyDown={forgotCheckout ? (e) => e.preventDefault() : undefined}
+              />
+            )}
           </Field>
-          <Field label="Finished at" required error={err("out")} hint="A time before the start counts as the next day.">
-            {(p) => <Input {...p} type="time" name="out" defaultValue={v.out ?? chosen?.end.slice(0, 5) ?? ""} disabled={isPending} />}
+          <Field
+            label="Finished at"
+            required
+            error={err("out")}
+            hint="A time before the start counts as the next day."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="time"
+                name="out"
+                defaultValue={v.out ?? (forgotCheckout ? "" : (chosen?.end.slice(0, 5) ?? ""))}
+                disabled={isPending}
+              />
+            )}
           </Field>
-          <Field label="Why was the check-in missed?" required error={err("reason")} className="sm:col-span-2">
-            {(p) => <Textarea {...p} name="reason" rows={3} maxLength={500} defaultValue={v.reason ?? ""} disabled={isPending} />}
+          <Field
+            label={forgotCheckout ? "Why does the checkout need fixing?" : "Why was the check-in missed?"}
+            required
+            error={err("reason")}
+            className="sm:col-span-2"
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                name="reason"
+                rows={3}
+                maxLength={500}
+                defaultValue={v.reason ?? (forgotCheckout ? "Forgot to check out at the end of the shift." : "")}
+                disabled={isPending}
+              />
+            )}
           </Field>
         </CardContent>
       </Card>
