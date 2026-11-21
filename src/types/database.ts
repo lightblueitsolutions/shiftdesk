@@ -784,6 +784,7 @@ export type Database = {
       }
       entities: {
         Row: {
+          checkin_overdue_hours: number
           cin_llpin: string | null
           created_at: string
           default_tds_rate: number
@@ -818,6 +819,7 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
           default_tds_rate?: number
@@ -852,6 +854,7 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
           default_tds_rate?: number

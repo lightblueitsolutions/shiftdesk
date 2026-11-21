@@ -55,6 +55,11 @@ const orgSchema = z.object({
   supportPhone: optionalPhone,
   website: text(200),
   timezone: z.string().refine((v) => ZONES.has(v), "Choose a time zone."),
+  checkinOverdueHours: z.coerce
+    .number()
+    .int("Enter a whole number of hours.")
+    .min(1, "Must be at least 1 hour.")
+    .max(72, "Must be 72 hours or less."),
 });
 
 function strings(formData: FormData) {
@@ -89,6 +94,7 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
       support_phone: v.supportPhone,
       website: v.website,
       timezone: v.timezone,
+      checkin_overdue_hours: v.checkinOverdueHours,
     },
     "organisation",
     user.entity.id,

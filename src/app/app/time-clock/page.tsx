@@ -13,6 +13,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, formatTime, todayIn } from "@/lib/dates";
 import { doctorDays } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
+import { getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay } from "@/lib/timesheets/data";
@@ -38,7 +39,10 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
   if (user.doctorId) {
     const supabase = await createClient();
     const { data: me } = await supabase.from("doctors").select("checkin_mode").eq("id", user.doctorId).maybeSingle();
-    const week = await doctorDays(user.doctorId, addDays(today, -7), today);
+    const [week, overdueHours] = await Promise.all([
+      doctorDays(user.doctorId, addDays(today, -7), today),
+      getCheckinOverdueHours(user.entity.id),
+    ]);
     // An earlier shift still checked in blocks a new one (selfClockAction
     // refuses it), so it is the only thing shown here until it is resolved
     // — showing today's "Check in" alongside it would just invite the
@@ -75,7 +79,7 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
                   {done ? (
                     <Badge tone="positive">Done</Badge>
                   ) : me?.checkin_mode === "self" ? (
-                    <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} />
+                    <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} overdueHours={overdueHours} />
                   ) : (
                     <span className="text-sm text-muted-foreground">Check in at the branch counter.</span>
                   )}

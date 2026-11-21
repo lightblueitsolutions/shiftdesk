@@ -8,9 +8,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { selfClockAction } from "@/lib/timesheets/clock-actions";
 
-/** A shift left open this long is almost certainly a forgotten checkout, not a long day. */
-const OVERDUE_HOURS = 14;
-
 /**
  * Reads the device position, then asks the server to check the geofence and
  * record the time. Check-in uses the brand teal→green gradient from the
@@ -22,12 +19,15 @@ export function SelfClock({
   shiftId,
   checkedIn,
   actualInAt,
+  overdueHours,
   tone = "default",
 }: {
   shiftId: string;
   checkedIn: boolean;
   /** ISO timestamp of the check-in, when checked in — used to catch a forgotten checkout. */
   actualInAt?: string | null;
+  /** The org's "forgot to check out" threshold, from Settings → Organisation Profile. */
+  overdueHours: number;
   tone?: "default" | "light";
 }) {
   const router = useRouter();
@@ -74,7 +74,7 @@ export function SelfClock({
   function handlePress() {
     if (checkedIn && actualInAt) {
       const hoursSince = (Date.now() - new Date(actualInAt).getTime()) / 3_600_000;
-      if (hoursSince > OVERDUE_HOURS) {
+      if (hoursSince > overdueHours) {
         setConfirmingOverdue(true);
         return;
       }
