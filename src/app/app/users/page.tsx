@@ -7,6 +7,7 @@ import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
+import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -38,6 +39,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
     type: params.type === "doctor" || params.type === "staff" ? params.type : null,
     branchId: typeof params.branch === "string" ? (branches.some((b) => b.id === params.branch) ? params.branch : null) : globalBranch,
     userType: str(params.ut),
+    q: str(params.q),
   };
   const { rows, more } = await listPeople(filter, page, { doctors: seeDoctors, users: seeUsers });
   const canAddUser = can(user, "users.manage");
@@ -48,6 +50,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
     if (filter.type) q.set("type", filter.type);
     q.set("branch", filter.branchId ?? "");
     if (filter.userType) q.set("ut", filter.userType);
+    if (filter.q) q.set("q", filter.q);
     if (p > 1) q.set("page", String(p));
     return `/app/users?${q.toString()}`;
   };
@@ -80,6 +83,13 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
         ) : null}
 
         <form method="get" action="/app/users" className="flex flex-wrap items-end gap-2">
+          <Input
+            name="q"
+            defaultValue={filter.q ?? ""}
+            placeholder="Search by name, phone or username"
+            aria-label="Search"
+            className="w-64"
+          />
           <Select name="type" defaultValue={filter.type ?? ""} aria-label="Doctors or staff" className="w-40">
             <option value="">Everyone</option>
             {seeDoctors ? <option value="doctor">Doctors</option> : null}
