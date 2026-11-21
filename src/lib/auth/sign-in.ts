@@ -37,6 +37,25 @@ export async function signInWithUsername(
   }
 
   const admin = createAdminClient();
+
+  // A super admin onboarded from the provisioning page is told their email is
+  // their username, and their auth email is that real address. Only an
+  // active user whose stored email matches exactly is let through this path;
+  // staff with synthetic addresses keep signing in by username.
+  if (trimmedUsername.includes("@")) {
+    const { data: match } = await admin
+      .from("users")
+      .select("email")
+      .ilike("email", trimmedUsername.replace(/[\\%_]/g, "\\$&"))
+      .eq("is_active", true)
+      .not("auth_user_id", "is", null)
+      .limit(2);
+    if (match?.length !== 1) return genericFailure;
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithPassword({ email: match[0].email, password });
+    return error ? genericFailure : { ok: true };
+  }
+
   const { data: email, error: lookupError } = await admin.rpc(
     "resolve_login_email",
     { lookup_username: trimmedUsername },
