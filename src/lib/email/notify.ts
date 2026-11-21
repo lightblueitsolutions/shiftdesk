@@ -3,9 +3,24 @@ import "server-only";
 import { APP_URL } from "@/lib/brand";
 import { emailButton, emailShell } from "@/lib/email/template";
 import { sendEmail } from "@/lib/email/resend";
+import { getTemplateBody } from "@/lib/notifications/templates-data";
+import { brandVars, renderTemplate } from "@/lib/notifications/templates";
 import { sendPush } from "@/lib/push/send";
+import { getNotificationMasterToggles } from "@/lib/settings/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+
+/** Whether to even attempt an email to doctors for this entity — the org-wide switch in Settings → Notifications. */
+async function emailAllowed(entityId: string): Promise<boolean> {
+  return (await getNotificationMasterToggles(entityId)).email;
+}
+
+/** The entity's display name for a template's {{entity_name}} — trade name if set, else the legal name. */
+async function entityName(entityId: string): Promise<string> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("entities").select("legal_name, trade_name").eq("id", entityId).maybeSingle();
+  return data?.trade_name || data?.legal_name || "";
+}
 
 /**
  * Tells every doctor named in `doctorIds` that their schedule changed.
@@ -25,11 +40,19 @@ export async function notifySchedulePublished(doctorIds: string[]): Promise<void
     .from("doctors")
     .select("full_name, email, entity_id, user_id, home_branch_id")
     .in("id", [...new Set(doctorIds)]);
+  if (!doctors || doctors.length === 0) return;
+
+  const entityId = doctors[0].entity_id;
+  const [canEmail, pushBody, name] = await Promise.all([
+    emailAllowed(entityId),
+    getTemplateBody(entityId, "push_shift_assigned"),
+    entityName(entityId),
+  ]);
 
   await Promise.allSettled(
-    (doctors ?? []).flatMap((d) => {
+    doctors.flatMap((d) => {
       const tasks: Promise<unknown>[] = [];
-      if (d.email) {
+      if (d.email && canEmail) {
         tasks.push(
           sendEmail({
             to: d.email,
@@ -48,7 +71,7 @@ export async function notifySchedulePublished(doctorIds: string[]): Promise<void
             d.user_id,
             {
               title: "Your schedule has been updated",
-              body: "A roster change you're part of has just been published.",
+              body: renderTemplate(pushBody, { doctor_name: d.full_name.split(" ")[0], ...brandVars(name) }),
               url: "/app/my-schedule",
             },
             d.home_branch_id,
@@ -77,9 +100,14 @@ export async function notifyLeaveDecision(requestId: string): Promise<void> {
   const range = dates.length ? (dates.length === 1 ? dates[0] : `${dates[0]} to ${dates[dates.length - 1]}`) : "";
   const approved = r.status === "approved";
   const verb = approved ? "approved" : "rejected";
+  const [canEmail, pushBody, name] = await Promise.all([
+    emailAllowed(r.entity_id),
+    getTemplateBody(r.entity_id, "push_leave_decision"),
+    entityName(r.entity_id),
+  ]);
 
   await Promise.allSettled([
-    doctor.email
+    doctor.email && canEmail
       ? sendEmail({
           to: doctor.email,
           subject: `Your leave request was ${verb}`,
@@ -95,7 +123,12 @@ export async function notifyLeaveDecision(requestId: string): Promise<void> {
           doctor.user_id,
           {
             title: `Your leave request was ${verb}`,
-            body: range ? `For ${range}` : `Open the request to see details.`,
+            body: renderTemplate(pushBody, {
+              doctor_name: doctor.full_name.split(" ")[0],
+              decision: verb,
+              date_range: range ? `For ${range}` : "Open the request to see details.",
+              ...brandVars(name),
+            }),
             url: `/app/leave/${requestId}`,
           },
           doctor.home_branch_id,
@@ -121,11 +154,16 @@ export async function notifySwapDecision(swapId: string): Promise<void> {
   const counterparty = r.counterparty as unknown as DoctorRef;
   const approved = r.status === "approved";
   const verb = approved ? "approved" : "rejected";
+  const [canEmail, pushBody, name] = await Promise.all([
+    emailAllowed(r.entity_id),
+    getTemplateBody(r.entity_id, "push_swap_decision"),
+    entityName(r.entity_id),
+  ]);
 
   await Promise.allSettled(
     [requester, counterparty].filter((d): d is NonNullable<DoctorRef> => !!d).flatMap((d) => {
       const tasks: Promise<unknown>[] = [];
-      if (d.email) {
+      if (d.email && canEmail) {
         tasks.push(
           sendEmail({
             to: d.email,
@@ -142,7 +180,11 @@ export async function notifySwapDecision(swapId: string): Promise<void> {
           sendPush(
             r.entity_id,
             d.user_id,
-            { title: `Your shift swap was ${verb}`, body: "Open the request to see details.", url: `/app/requests/swap/${swapId}` },
+            {
+              title: `Your shift swap was ${verb}`,
+              body: renderTemplate(pushBody, { doctor_name: d.full_name.split(" ")[0], decision: verb, ...brandVars(name) }),
+              url: `/app/requests/swap/${swapId}`,
+            },
             d.home_branch_id,
           ),
         );
@@ -167,9 +209,14 @@ export async function notifyOfferDecision(offerId: string, doctorId: string, con
   const { data: claimant } = await supabase.from("doctors").select("full_name, email, user_id").eq("id", doctorId).maybeSingle();
   if (!claimant) return;
   const verb = confirmed ? "confirmed" : "turned down";
+  const [canEmail, pushBody, name] = await Promise.all([
+    emailAllowed(r.entity_id),
+    getTemplateBody(r.entity_id, "push_offer_decision"),
+    entityName(r.entity_id),
+  ]);
 
   await Promise.allSettled([
-    claimant.email
+    claimant.email && canEmail
       ? sendEmail({
           to: claimant.email,
           subject: `Your shift claim was ${verb}`,
@@ -183,7 +230,11 @@ export async function notifyOfferDecision(offerId: string, doctorId: string, con
       ? sendPush(
           r.entity_id,
           claimant.user_id,
-          { title: `Your shift claim was ${verb}`, body: "Open the request to see details.", url: `/app/requests/offer/${offerId}` },
+          {
+            title: `Your shift claim was ${verb}`,
+            body: renderTemplate(pushBody, { doctor_name: claimant.full_name.split(" ")[0], decision: verb, ...brandVars(name) }),
+            url: `/app/requests/offer/${offerId}`,
+          },
           r.branch_id,
         )
       : Promise.resolve(),

@@ -26,6 +26,13 @@ async function branchAllowsPush(branchId: string): Promise<boolean> {
   return data?.push_notifications_enabled ?? true;
 }
 
+/** The entity-wide master switch (Settings → Notifications), checked before the per-branch one. */
+async function entityAllowsPush(entityId: string): Promise<boolean> {
+  const supabase = createAdminClient();
+  const { data } = await supabase.from("entities").select("push_notifications_master_enabled").eq("id", entityId).maybeSingle();
+  return data?.push_notifications_master_enabled ?? true;
+}
+
 /**
  * Push to every active subscription a user holds (spec §10/§15 — a doctor
  * may have the app installed on a phone and a tablet). Runs with the
@@ -45,6 +52,7 @@ export async function sendPush(entityId: string, userId: string, payload: Payloa
     console.warn("Push notification skipped: VAPID keys are not configured.");
     return;
   }
+  if (!(await entityAllowsPush(entityId))) return;
   if (branchId && !(await branchAllowsPush(branchId))) return;
 
   const supabase = createAdminClient();
