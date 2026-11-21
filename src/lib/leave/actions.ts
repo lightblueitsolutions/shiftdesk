@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { addDays, isIsoDate } from "@/lib/dates";
-import { notifyLeaveDecision } from "@/lib/email/notify";
+import { notifyLeaveDecision, notifyLeaveFiled, notifyLeaveSecondStage } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +32,7 @@ function range(from: string, to: string): string[] {
 }
 
 export async function applyLeaveAction(_previous: FormState | null, formData: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const values = {
     doctorId: String(formData.get("doctorId") ?? ""),
     type: String(formData.get("type") ?? ""),
@@ -60,6 +60,7 @@ export async function applyLeaveAction(_previous: FormState | null, formData: Fo
   });
   if (error) return { ok: false, error: error.message, values };
 
+  await notifyLeaveFiled(data, user.userId);
   done(["/app/schedule", "/app/timesheets"]);
   redirect(`/app/leave/${data}?notice=${encodeURIComponent("Leave request filed.")}`);
 }
@@ -78,7 +79,7 @@ async function act(
 }
 
 export async function approveLeaveAction(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
   const { data: step } = await supabase.rpc("leave_step", { p_request_id: id });
   await act(
@@ -87,19 +88,20 @@ export async function approveLeaveAction(id: string, formData: FormData) {
     step === "first"
       ? "First approval recorded. It now goes to the second approver."
       : "Approved. The roster now shows these days as leave.",
-    // A first-of-two approval isn't a decision yet — only email once it's final.
-    step === "first" ? undefined : () => notifyLeaveDecision(id),
+    // A first-of-two approval isn't a decision yet: it goes on to the second
+    // approver, and the doctor only hears once it's final.
+    step === "first" ? () => notifyLeaveSecondStage(id, user.userId) : () => notifyLeaveDecision(id, user.userId),
   );
 }
 
 export async function rejectLeaveAction(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
   await act(
     id,
     () => supabase.rpc("decide_leave", { p_request_id: id, p_approve: false, p_note: String(formData.get("note") ?? "") }),
     "Rejected.",
-    () => notifyLeaveDecision(id),
+    () => notifyLeaveDecision(id, user.userId),
   );
 }
 
