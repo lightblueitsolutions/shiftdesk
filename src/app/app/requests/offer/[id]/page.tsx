@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Check, ChevronLeft, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, MessageCircle, Undo2, X } from "lucide-react";
 
 import { Notice, OfferBadge, shiftLabel } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { brandVars, renderTemplate, shiftHours, shiftTypeName } from "@/lib/notifications/templates";
+import { getEntityNotificationVars, getTemplateBody } from "@/lib/notifications/templates-data";
+import { whatsAppHref } from "@/lib/phone";
 import { claimOfferAction, confirmOfferAction, declineClaimAction, withdrawOfferAction } from "@/lib/requests/actions";
-import { getOffer, permanentDoctorsAt } from "@/lib/requests/data";
+import { getOffer, hourlyRatesAt, permanentDoctorsAt } from "@/lib/requests/data";
 
 export const instant = false;
 
@@ -30,6 +33,29 @@ export default async function OfferPage({ params, searchParams }: PageProps<"/ap
   const winner = o.claims.find((c) => c.status === "won");
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+
+  const [rates, waTemplate, { entityName, payType }] =
+    live && canManage && candidates.length
+      ? await Promise.all([
+          hourlyRatesAt(o.shift.branchId, candidates.map((c) => c.id), o.shift.date),
+          getTemplateBody(user.entity.id, "whatsapp_open_shift"),
+          getEntityNotificationVars(user.entity.id),
+        ])
+      : [new Map<string, number>(), "", { entityName: "", payType: "" }];
+  const weekday = new Date(`${o.shift.date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
+  const dateLabel = new Date(`${o.shift.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const waMessageFor = (rate: number | undefined) =>
+    renderTemplate(waTemplate, {
+      weekday,
+      date: dateLabel,
+      shift_name: shiftTypeName(o.shift.start),
+      start_time: o.shift.start,
+      end_time: o.shift.end,
+      pay_rate: rate != null ? String(rate) : "—",
+      total_hours: String(shiftHours(o.shift.start, o.shift.end)),
+      pay_type: payType,
+      ...brandVars(entityName),
+    });
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -87,6 +113,27 @@ export default async function OfferPage({ params, searchParams }: PageProps<"/ap
             Record claim
           </Button>
         </form>
+      ) : null}
+
+      {canManage && live && candidates.length ? (
+        <Card>
+          <CardContent className="flex flex-col gap-2 pt-6 text-sm">
+            <div className="font-medium">Notify a candidate by WhatsApp</div>
+            <ul className="flex flex-col gap-1.5">
+              {candidates.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-2">
+                  {d.name}
+                  <Button asChild variant="outline" size="sm">
+                    <a href={whatsAppHref(d.mobile, waMessageFor(rates.get(d.id)))} target="_blank" rel="noreferrer">
+                      <MessageCircle />
+                      WhatsApp
+                    </a>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
 
       {canManage && live ? (
