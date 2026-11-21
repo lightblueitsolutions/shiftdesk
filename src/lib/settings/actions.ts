@@ -55,6 +55,11 @@ const orgSchema = z.object({
   supportPhone: optionalPhone,
   website: text(200),
   timezone: z.string().refine((v) => ZONES.has(v), "Choose a time zone."),
+  checkinOverdueHours: z.coerce
+    .number()
+    .int("Enter a whole number of hours.")
+    .min(1, "Must be at least 1 hour.")
+    .max(72, "Must be 72 hours or less."),
 });
 
 function strings(formData: FormData) {
@@ -89,6 +94,7 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
       support_phone: v.supportPhone,
       website: v.website,
       timezone: v.timezone,
+      checkin_overdue_hours: v.checkinOverdueHours,
     },
     "organisation",
     user.entity.id,
@@ -103,6 +109,23 @@ export async function saveWageAction(_p: FormState | null, formData: FormData): 
     return { ok: false, error: "Check the highlighted fields.", fields: { defaultTdsRate: "Enter a rate from 0 to 100." }, values };
   }
   return save({ default_tds_rate: Math.round(rate * 100) / 100 }, "wage", user.entity.id);
+}
+
+export async function saveNotificationTogglesAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const payTypeNote = String(formData.get("defaultPayTypeNote") ?? "").trim();
+  if (payTypeNote.length < 2 || payTypeNote.length > 200) {
+    return { ok: false, error: "Check the highlighted fields.", fields: { defaultPayTypeNote: "Enter a short pay-type note." } };
+  }
+  return save(
+    {
+      push_notifications_master_enabled: formData.get("pushMasterEnabled") === "on",
+      email_notifications_master_enabled: formData.get("emailMasterEnabled") === "on",
+      default_pay_type_note: payTypeNote,
+    },
+    "notifications",
+    user.entity.id,
+  );
 }
 
 export async function saveRequestsAction(_p: FormState | null, formData: FormData): Promise<FormState> {

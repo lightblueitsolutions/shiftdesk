@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { sweepExpiredRequests } from "@/lib/email/notify";
 import { runScheduledAlerts } from "@/lib/reports/scheduled-alerts";
 
 /**
  * Vercel Cron hits this once a day (see vercel.json). It runs all four
  * spec §14 scheduled alerts — daily/weekly/monthly overtime, 7th-consecutive-day
- * — for every tenant in one pass.
+ * — for every tenant in one pass, then marks overdue swaps and open shifts
+ * expired and sends their auto-rejected notices.
  *
  * Vercel sends `Authorization: Bearer $CRON_SECRET` on cron-invoked requests
  * once that env var is set; without it, any caller who knows the path could
@@ -19,5 +21,6 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await runScheduledAlerts();
-  return NextResponse.json(result);
+  const expired = await sweepExpiredRequests();
+  return NextResponse.json({ ...result, expired });
 }

@@ -33,12 +33,13 @@ export type BranchDetail = {
   lateAlertOccurrences: number | null;
   lateAlertRecipientUserId: string | null;
   scheduledAlertRecipientUserId: string | null;
+  pushNotificationsEnabled: boolean;
 };
 
 const LIST_COLUMNS =
   "id, full_name, short_name, branch_code, phone, email, is_active, branch_manager_user_id";
 
-const DETAIL_COLUMNS = `${LIST_COLUMNS}, address, round_off_step_minutes, min_weekly_off_days, min_rest_minutes, max_hours_per_day, default_casual_leave_quota, default_late_waiver_quota, late_alert_threshold_minutes, late_alert_occurrences, late_alert_recipient_user_id, scheduled_alert_recipient_user_id`;
+const DETAIL_COLUMNS = `${LIST_COLUMNS}, address, round_off_step_minutes, min_weekly_off_days, min_rest_minutes, max_hours_per_day, default_casual_leave_quota, default_late_waiver_quota, late_alert_threshold_minutes, late_alert_occurrences, late_alert_recipient_user_id, scheduled_alert_recipient_user_id, push_notifications_enabled`;
 
 /**
  * Every branch the caller may see.
@@ -122,6 +123,7 @@ export async function getBranch(id: string): Promise<BranchDetail | null> {
     lateAlertOccurrences: data.late_alert_occurrences,
     lateAlertRecipientUserId: data.late_alert_recipient_user_id,
     scheduledAlertRecipientUserId: data.scheduled_alert_recipient_user_id,
+    pushNotificationsEnabled: data.push_notifications_enabled,
   };
 }
 

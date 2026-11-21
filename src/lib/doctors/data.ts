@@ -38,7 +38,7 @@ export type DoctorDetail = {
   availableTill: string | null;
   isActive: boolean;
   /** The doctor's own sign-in, when one has been created (Permanent only). */
-  login: { username: string; isActive: boolean } | null;
+  login: { userId: string; username: string; isActive: boolean } | null;
   /** branch id → current hourly rate (null when assigned without a rate). */
   rates: Record<string, number | null>;
 };
@@ -129,7 +129,7 @@ export async function getDoctor(id: string, today: string): Promise<DoctorDetail
   if (!d) return null;
 
   const { data: login } = d.user_id
-    ? await supabase.from("users").select("username, is_active").eq("id", d.user_id).maybeSingle()
+    ? await supabase.from("users").select("id, username, is_active").eq("id", d.user_id).maybeSingle()
     : { data: null };
 
   const current: Record<string, number | null> = {};
@@ -156,7 +156,7 @@ export async function getDoctor(id: string, today: string): Promise<DoctorDetail
     availability: d.availability as Availability | null,
     availableTill: d.available_till,
     isActive: d.is_active,
-    login: login ? { username: login.username, isActive: login.is_active } : null,
+    login: login ? { userId: login.id, username: login.username, isActive: login.is_active } : null,
     rates: current,
   };
 }

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import {
+  Bell,
   Building,
   Building2,
   CalendarClock,
   CreditCard,
+  Gift,
   IndianRupee,
   Landmark,
   Repeat,
@@ -25,6 +27,7 @@ export const SETTINGS_TABS = [
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
   { value: "approvals", label: "Approval Rules" },
+  { value: "notifications", label: "Notifications" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
@@ -76,9 +79,17 @@ export const SETTINGS_GROUPS: Group[] = [
     ],
   },
   {
+    label: "Notifications",
+    icon: Bell,
+    items: [{ key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS }],
+  },
+  {
     label: "Pay",
     icon: IndianRupee,
-    items: [{ key: "wage", label: "Wage & Tax", icon: IndianRupee, tab: "wage", permission: ORG_SETTINGS }],
+    items: [
+      { key: "wage", label: "Wage & Tax", icon: IndianRupee, tab: "wage", permission: ORG_SETTINGS },
+      { key: "incentives", label: "Incentive Types", icon: Gift, href: "/app/settings/incentives", permission: "settings.wage.manage" },
+    ],
   },
   {
     label: "Compliance",

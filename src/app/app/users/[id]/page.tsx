@@ -6,6 +6,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { getUser, listBranchOptions, listRoleOptions } from "@/lib/users/data";
 
 import { UserForm } from "../user-form";
+import { ChangeUsername } from "./change-username";
 import { ResetPassword } from "./reset-password";
 
 export const instant = false;
@@ -43,7 +44,12 @@ export default async function EditUserPage({ params }: PageProps<"/app/users/[id
       {canEdit ? (
         <>
           <UserForm key={JSON.stringify(user)} user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} isSelf={isSelf} />
-          {isSelf ? null : <ResetPassword userId={user.id} />}
+          {isSelf ? null : (
+            <>
+              <ChangeUsername userId={user.id} username={user.username} />
+              <ResetPassword userId={user.id} />
+            </>
+          )}
         </>
       ) : (
         <dl className="grid gap-4 rounded-lg border p-6 text-sm sm:grid-cols-2">

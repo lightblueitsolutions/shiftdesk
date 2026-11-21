@@ -23,6 +23,8 @@ export type PeopleFilter = {
   branchId: string | null;
   /** "permanent", "on_call", "admin" or a role id. */
   userType: string | null;
+  /** Matched against name, username and mobile — case-insensitive, trimmed. */
+  q: string | null;
 };
 
 export const PEOPLE_PAGE_SIZE = 50;
@@ -124,6 +126,8 @@ export async function listPeople(
   }
 
   rows.sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
+  const needle = filter.q?.trim().toLowerCase();
+  const filtered = needle ? rows.filter((r) => r.name.toLowerCase().includes(needle) || r.sub.toLowerCase().includes(needle)) : rows;
   const start = (page - 1) * PEOPLE_PAGE_SIZE;
-  return { rows: rows.slice(start, start + PEOPLE_PAGE_SIZE), more: rows.length > start + PEOPLE_PAGE_SIZE };
+  return { rows: filtered.slice(start, start + PEOPLE_PAGE_SIZE), more: filtered.length > start + PEOPLE_PAGE_SIZE };
 }

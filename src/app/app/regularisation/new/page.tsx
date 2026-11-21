@@ -21,7 +21,7 @@ export default async function NewRegularisationPage({ searchParams }: PageProps<
   if (!staff && !user.doctorId) redirect("/app/regularisation");
 
   const params = await searchParams;
-  const shifts = await regularisableShifts(todayIn(user.entity.timezone), staff ? null : user.doctorId);
+  const shifts = await regularisableShifts(todayIn(user.entity.timezone), staff ? null : user.doctorId, user.entity.timezone);
   const preset = typeof params.shift === "string" ? params.shift : "";
 
   return (

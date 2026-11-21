@@ -15,9 +15,15 @@ export async function GET(request: NextRequest) {
   }
 
   const period = await getPeriod(branch, month);
+  // One column per incentive type paid this month, so the file can be
+  // imported line by line; the total column follows them.
+  const types = new Map<string, string>();
+  for (const r of period.rows) for (const i of r.incentives) if (!types.has(i.typeId)) types.set(i.typeId, i.label);
+  const incentiveCols = [...types].sort((a, b) => a[1].localeCompare(b[1]));
   const header = [
     "Doctor", "Days worked", "Workable days", "Regular hours", "OT hours", "Lates waived", "Lates deducted",
-    "Hourly rate", "Professional fee", "Other heads", "Bonus", "Ad hoc deduction", "Gross", "TDS rate %", "TDS", "Amount credited",
+    "Hourly rate", "Consultation fee", ...incentiveCols.map(([, label]) => label), "Incentives total", "Other heads", "Bonus",
+    "Ad hoc deduction", "Gross", "TDS rate %", "TDS", "Amount credited",
   ];
   // Quote every cell, and neutralise a leading =+-@ so a name can't run as a spreadsheet formula.
   const cell = (v: string | number) => {
@@ -26,7 +32,12 @@ export async function GET(request: NextRequest) {
   };
   const lines = [header, ...period.rows.map((r) => [
     r.doctorName, r.daysWorked, r.workableDays, (r.regularMinutes / 60).toFixed(2), (r.otMinutes / 60).toFixed(2),
-    r.latesWaived, r.latesDeducted, r.hourlyRate.toFixed(2), r.professionalFee.toFixed(2), r.otherHeads.toFixed(2),
+    r.latesWaived, r.latesDeducted, r.hourlyRate.toFixed(2), r.professionalFee.toFixed(2),
+    ...incentiveCols.map(([id]) => {
+      const line = r.incentives.find((i) => i.typeId === id);
+      return line ? line.amount.toFixed(2) : "";
+    }),
+    r.incentivesTotal.toFixed(2), r.otherHeads.toFixed(2),
     r.bonus.toFixed(2), r.adhocDeduction.toFixed(2), r.grossTotal.toFixed(2), r.tdsRate, r.tds.toFixed(2), r.credited.toFixed(2),
   ])].map((row) => row.map(cell).join(","));
 

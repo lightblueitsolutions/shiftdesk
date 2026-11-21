@@ -65,7 +65,9 @@ export function UserForm({
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">Username</span>
               <span className="font-mono text-sm">@{user.username}</span>
-              <span className="text-xs text-muted-foreground">Usernames cannot be changed.</span>
+              <span className="text-xs text-muted-foreground">
+                {isSelf ? "You cannot change your own username. Ask another entity admin." : "Changed below, not here."}
+              </span>
             </div>
           ) : (
             <Field label="Username" required hint="What they type to sign in. Letters, numbers, dots, dashes." error={err("username")}>

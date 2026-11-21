@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, Menu, Settings } from "lucide-react";
+import { ChevronDown, LogOut, Menu, RotateCw, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -75,6 +75,22 @@ export function TopBar({
       <TopNav menu={menu} />
 
       <div className="flex-1" />
+
+      {/*
+        Staff mostly run this as a phone web app with no browser chrome of
+        their own, so there is no native reload button to reach for. This one
+        is always visible (never tucked behind an lg: breakpoint or inside a
+        menu) on both the desktop and mobile layouts.
+      */}
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        aria-label="Refresh page"
+        title="Refresh"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted"
+      >
+        <RotateCw className="size-[18px]" />
+      </button>
 
       <ClockPill />
 

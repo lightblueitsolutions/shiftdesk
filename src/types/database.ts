@@ -14,6 +14,235 @@ export type Database = {
   }
   public: {
     Tables: {
+      entity_module_grants: {
+        Row: {
+          created_at: string
+          entity_id: string
+          kind: Database["public"]["Enums"]["module_grant_kind"]
+          module_key: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          kind: Database["public"]["Enums"]["module_grant_kind"]
+          module_key: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          kind?: Database["public"]["Enums"]["module_grant_kind"]
+          module_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_module_grants_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entity_module_grants_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "platform_modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      entity_subscription_snapshots: {
+        Row: {
+          agreed_monthly_rate_inr: number
+          created_at: string
+          created_by_email: string
+          entity_id: string
+          id: string
+          modules_added: string[]
+          modules_granted: string[]
+          modules_removed: string[]
+          onboarded_on: string
+          plan_default_modules: string[]
+          plan_list_price_inr: number | null
+          plan_name: string
+          reason: string
+          tier: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Insert: {
+          agreed_monthly_rate_inr: number
+          created_at?: string
+          created_by_email: string
+          entity_id: string
+          id?: string
+          modules_added?: string[]
+          modules_granted: string[]
+          modules_removed?: string[]
+          onboarded_on: string
+          plan_default_modules: string[]
+          plan_list_price_inr?: number | null
+          plan_name: string
+          reason?: string
+          tier: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Update: {
+          agreed_monthly_rate_inr?: number
+          created_at?: string
+          created_by_email?: string
+          entity_id?: string
+          id?: string
+          modules_added?: string[]
+          modules_granted?: string[]
+          modules_removed?: string[]
+          onboarded_on?: string
+          plan_default_modules?: string[]
+          plan_list_price_inr?: number | null
+          plan_name?: string
+          reason?: string
+          tier?: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_subscription_snapshots_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_modules: {
+        Row: {
+          module_key: string
+          tier: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Insert: {
+          module_key: string
+          tier: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Update: {
+          module_key?: string
+          tier?: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_modules_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "platform_modules"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "plan_modules_tier_fkey"
+            columns: ["tier"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["tier"]
+          },
+        ]
+      }
+      plans: {
+        Row: {
+          list_price_inr: number | null
+          name: string
+          sort_order: number
+          tier: Database["public"]["Enums"]["subscription_tier"]
+          updated_at: string
+        }
+        Insert: {
+          list_price_inr?: number | null
+          name: string
+          sort_order: number
+          tier: Database["public"]["Enums"]["subscription_tier"]
+          updated_at?: string
+        }
+        Update: {
+          list_price_inr?: number | null
+          name?: string
+          sort_order?: number
+          tier?: Database["public"]["Enums"]["subscription_tier"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_modules: {
+        Row: {
+          description: string
+          key: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          description: string
+          key: string
+          name: string
+          sort_order: number
+        }
+        Update: {
+          description?: string
+          key?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      provisioning_challenges: {
+        Row: {
+          burned_at: string | null
+          consumed_at: string | null
+          consumed_entity_id: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          ip: string | null
+          otp_attempts: number
+          otp_hash: string
+          otp_verified_at: string | null
+          passphrase_verified_at: string | null
+          session_hash: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          burned_at?: string | null
+          consumed_at?: string | null
+          consumed_entity_id?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          ip?: string | null
+          otp_attempts?: number
+          otp_hash: string
+          otp_verified_at?: string | null
+          passphrase_verified_at?: string | null
+          session_hash?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          burned_at?: string | null
+          consumed_at?: string | null
+          consumed_entity_id?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          ip?: string | null
+          otp_attempts?: number
+          otp_hash?: string
+          otp_verified_at?: string | null
+          passphrase_verified_at?: string | null
+          session_hash?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provisioning_challenges_consumed_entity_id_fkey"
+            columns: ["consumed_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance_records: {
         Row: {
           actual_in_at: string | null
@@ -337,6 +566,7 @@ export type Database = {
           min_rest_minutes: number | null
           min_weekly_off_days: number
           phone: string | null
+          push_notifications_enabled: boolean
           round_off_step_minutes: number
           scheduled_alert_recipient_user_id: string | null
           short_name: string
@@ -363,6 +593,7 @@ export type Database = {
           min_rest_minutes?: number | null
           min_weekly_off_days?: number
           phone?: string | null
+          push_notifications_enabled?: boolean
           round_off_step_minutes?: number
           scheduled_alert_recipient_user_id?: string | null
           short_name: string
@@ -389,6 +620,7 @@ export type Database = {
           min_rest_minutes?: number | null
           min_weekly_off_days?: number
           phone?: string | null
+          push_notifications_enabled?: boolean
           round_off_step_minutes?: number
           scheduled_alert_recipient_user_id?: string | null
           short_name?: string
@@ -781,9 +1013,12 @@ export type Database = {
       }
       entities: {
         Row: {
+          checkin_overdue_hours: number
           cin_llpin: string | null
           created_at: string
+          default_pay_type_note: string
           default_tds_rate: number
+          email_notifications_master_enabled: boolean
           entity_type: string | null
           grace_until: string | null
           id: string
@@ -794,6 +1029,7 @@ export type Database = {
           onboarding_dismissed_at: string | null
           org_id: number
           pan: string | null
+          push_notifications_master_enabled: boolean
           session_timeout_minutes: number
           shift_drop_enabled: boolean
           shift_offer_enabled: boolean
@@ -815,9 +1051,12 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
+          default_pay_type_note?: string
           default_tds_rate?: number
+          email_notifications_master_enabled?: boolean
           entity_type?: string | null
           grace_until?: string | null
           id?: string
@@ -828,6 +1067,7 @@ export type Database = {
           onboarding_dismissed_at?: string | null
           org_id?: number
           pan?: string | null
+          push_notifications_master_enabled?: boolean
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
           shift_offer_enabled?: boolean
@@ -849,9 +1089,12 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          checkin_overdue_hours?: number
           cin_llpin?: string | null
           created_at?: string
+          default_pay_type_note?: string
           default_tds_rate?: number
+          email_notifications_master_enabled?: boolean
           entity_type?: string | null
           grace_until?: string | null
           id?: string
@@ -862,6 +1105,7 @@ export type Database = {
           onboarding_dismissed_at?: string | null
           org_id?: number
           pan?: string | null
+          push_notifications_master_enabled?: boolean
           session_timeout_minutes?: number
           shift_drop_enabled?: boolean
           shift_offer_enabled?: boolean
@@ -947,6 +1191,7 @@ export type Database = {
           lates_waived: number
           ot_days: number
           ot_minutes: number
+          incentives_total: number
           other_heads_total: number
           probable_income: number
           regular_minutes: number
@@ -975,6 +1220,7 @@ export type Database = {
           lates_waived?: number
           ot_days?: number
           ot_minutes?: number
+          incentives_total?: number
           other_heads_total?: number
           probable_income?: number
           regular_minutes?: number
@@ -1003,6 +1249,7 @@ export type Database = {
           lates_waived?: number
           ot_days?: number
           ot_minutes?: number
+          incentives_total?: number
           other_heads_total?: number
           probable_income?: number
           regular_minutes?: number
@@ -1044,6 +1291,7 @@ export type Database = {
           entity_id: string
           fee_calculation_id: string
           id: string
+          incentive_type_id: string | null
           kind: Database["public"]["Enums"]["fee_line_kind"]
           label: string
           updated_at: string
@@ -1055,6 +1303,7 @@ export type Database = {
           entity_id: string
           fee_calculation_id: string
           id?: string
+          incentive_type_id?: string | null
           kind?: Database["public"]["Enums"]["fee_line_kind"]
           label: string
           updated_at?: string
@@ -1066,6 +1315,7 @@ export type Database = {
           entity_id?: string
           fee_calculation_id?: string
           id?: string
+          incentive_type_id?: string | null
           kind?: Database["public"]["Enums"]["fee_line_kind"]
           label?: string
           updated_at?: string
@@ -1079,11 +1329,63 @@ export type Database = {
             referencedColumns: ["entity_id", "id"]
           },
           {
+            foreignKeyName: "fee_line_items_incentive_type_fkey"
+            columns: ["entity_id", "incentive_type_id"]
+            isOneToOne: false
+            referencedRelation: "incentive_types"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
             foreignKeyName: "fee_line_items_created_by_fkey"
             columns: ["entity_id", "created_by_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
+      incentive_types: {
+        Row: {
+          created_at: string
+          created_by_user_id: string | null
+          entity_id: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incentive_types_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "incentive_types_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1266,6 +1568,117 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      message_templates: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          entity_id: string
+          id: string
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id: string
+          id?: string
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id?: string
+          id?: string
+          key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_templates_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "message_templates_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_rules: {
+        Row: {
+          audiences: string[]
+          created_at: string
+          created_by_user_id: string | null
+          email_body: string | null
+          email_enabled: boolean
+          email_subject: string | null
+          entity_id: string
+          event_key: string
+          id: string
+          push_body: string | null
+          push_enabled: boolean
+          push_title: string | null
+          updated_at: string
+        }
+        Insert: {
+          audiences?: string[]
+          created_at?: string
+          created_by_user_id?: string | null
+          email_body?: string | null
+          email_enabled?: boolean
+          email_subject?: string | null
+          entity_id: string
+          event_key: string
+          id?: string
+          push_body?: string | null
+          push_enabled?: boolean
+          push_title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          audiences?: string[]
+          created_at?: string
+          created_by_user_id?: string | null
+          email_body?: string | null
+          email_enabled?: boolean
+          email_subject?: string | null
+          entity_id?: string
+          event_key?: string
+          id?: string
+          push_body?: string | null
+          push_enabled?: boolean
+          push_title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_rules_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "notification_rules_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       onboarding_steps: {
         Row: {
@@ -2287,6 +2700,7 @@ export type Database = {
           entity_id: string | null
           financial_year_start: number | null
           months_counted: number | null
+          ytd_incentives: number | null
           ytd_net: number | null
           ytd_other_heads: number | null
           ytd_professional_fees: number | null
@@ -2304,6 +2718,25 @@ export type Database = {
       }
     }
     Functions: {
+      provision_tenant: {
+        Args: {
+          p_admin_email: string
+          p_admin_full_name: string
+          p_admin_username: string
+          p_agreed_rate: number
+          p_auth_user_id: string
+          p_branch_full_name: string
+          p_branch_short_name: string
+          p_created_by_email: string
+          p_legal_name: string
+          p_modules: string[]
+          p_tier: Database["public"]["Enums"]["subscription_tier"]
+        }
+        Returns: {
+          entity_id: string
+          org_id: number
+        }[]
+      }
       complete_password_change: {
         Args: never
         Returns: undefined
@@ -2407,6 +2840,7 @@ export type Database = {
       }
     }
     Enums: {
+      module_grant_kind: "add" | "remove"
       attendance_status:
         | "scheduled"
         | "present"
@@ -2577,6 +3011,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      module_grant_kind: ["add", "remove"],
       attendance_status: [
         "scheduled",
         "present",

@@ -20,18 +20,27 @@ export function ResetPassword({ userId }: { userId: string }) {
     <Card>
       <CardHeader>
         <CardTitle as="h2">Reset password</CardTitle>
-        <CardDescription>
-          Set a temporary password. They will be made to choose their own when they next sign in.
-        </CardDescription>
+        <CardDescription>Set a new password for this person.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <form action={formAction} className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <Field label="Temporary password" error={failed?.fields?.password} className="flex-1">
-            {(p) => <Input {...p} name="password" type="text" autoComplete="off" spellCheck={false} required disabled={isPending} />}
-          </Field>
-          <Button type="submit" variant="outline" disabled={isPending}>
-            {isPending ? "Resetting…" : "Reset password"}
-          </Button>
+      <CardContent className="flex flex-col gap-4">
+        <form action={formAction} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <Field label="New password" error={failed?.fields?.password} className="flex-1">
+              {(p) => <Input {...p} name="password" type="text" autoComplete="off" spellCheck={false} required disabled={isPending} />}
+            </Field>
+            <Button type="submit" variant="outline" disabled={isPending}>
+              {isPending ? "Resetting…" : "Reset password"}
+            </Button>
+          </div>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="forceChange" defaultChecked className="mt-0.5 size-4 accent-primary" disabled={isPending} />
+            <span className="flex flex-col">
+              <span className="font-medium">Force a password change at next sign-in</span>
+              <span className="text-xs text-muted-foreground">
+                On: they must choose their own password the next time they sign in. Off: this password stands as-is.
+              </span>
+            </span>
+          </label>
         </form>
         <div className="mt-3">
           {failed && !failed.fields ? <FormError>{failed.error}</FormError> : null}

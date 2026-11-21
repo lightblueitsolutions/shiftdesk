@@ -96,6 +96,7 @@ const branchSchema = z.object({
     .trim()
     .optional()
     .transform((v) => (v ? v : null)),
+  pushNotificationsEnabled: z.coerce.boolean(),
 }).refine(
   (v) => {
     const set = [v.lateAlertThresholdMinutes != null, v.lateAlertOccurrences != null, v.lateAlertRecipientUserId != null];
@@ -124,6 +125,7 @@ function readForm(formData: FormData) {
     lateAlertOccurrences: String(formData.get("lateAlertOccurrences") ?? ""),
     lateAlertRecipientUserId: String(formData.get("lateAlertRecipientUserId") ?? ""),
     scheduledAlertRecipientUserId: String(formData.get("scheduledAlertRecipientUserId") ?? ""),
+    pushNotificationsEnabled: formData.get("pushNotificationsEnabled") === "on",
   };
 }
 
@@ -168,15 +170,25 @@ export async function saveBranchAction(
     late_alert_occurrences: v.lateAlertOccurrences,
     late_alert_recipient_user_id: v.lateAlertRecipientUserId,
     scheduled_alert_recipient_user_id: v.scheduledAlertRecipientUserId,
+    push_notifications_enabled: v.pushNotificationsEnabled,
   };
 
   const supabase = await createClient();
 
-  const { error } = branchId
-    ? await supabase.from("branches").update(row).eq("id", branchId)
+  // Needed below to tell "no one has chosen an approver yet" apart from "this
+  // branch already had a manager assigned" once the update below overwrites it.
+  const previousManagerId = branchId
+    ? (await supabase.from("branches").select("branch_manager_user_id").eq("id", branchId).single()).data
+        ?.branch_manager_user_id ?? null
+    : null;
+
+  const { data: saved, error } = branchId
+    ? await supabase.from("branches").update(row).eq("id", branchId).select("id").single()
     : await supabase
         .from("branches")
-        .insert({ ...row, entity_id: user.entity.id });
+        .insert({ ...row, entity_id: user.entity.id })
+        .select("id")
+        .single();
 
   if (error) {
     // 23505 is a unique violation; the only unique key a user can collide on
@@ -196,6 +208,59 @@ export async function saveBranchAction(
     };
   }
 
+  if (saved && v.branchManagerUserId !== previousManagerId) {
+    await applyManagerAsDefaultApprover(supabase, user.entity.id, saved.id, previousManagerId, v.branchManagerUserId);
+  }
+
   revalidatePath("/app", "layout");
   redirect("/app/branches");
+}
+
+/**
+ * Ibrahim: "the branch manager will, by default, be the approver for that
+ * branch... this can be changed, obviously." So assigning or changing a
+ * branch's manager carries that person over to `branch_approval_rules` as
+ * the first approver for both leave and regularisation at this branch —
+ * but only where the rule is still following the manager (no rule yet, or
+ * the rule's first approver is the manager being replaced). A rule someone
+ * deliberately pointed at a different person is left alone; Settings >
+ * Approvals remains the place to override or clear it by hand.
+ */
+async function applyManagerAsDefaultApprover(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  entityId: string,
+  branchId: string,
+  previousManagerId: string | null,
+  newManagerId: string | null,
+) {
+  const { data: rules } = await supabase
+    .from("branch_approval_rules")
+    .select("kind, first_approver_user_id, second_approver_user_id")
+    .eq("branch_id", branchId);
+  const byKind = new Map((rules ?? []).map((r) => [r.kind, r]));
+
+  for (const kind of ["leave", "regularisation"] as const) {
+    const existing = byKind.get(kind);
+    const followsManager = !existing || existing.first_approver_user_id === previousManagerId;
+    if (!followsManager) continue;
+
+    if (!newManagerId) {
+      if (existing) await supabase.from("branch_approval_rules").delete().eq("branch_id", branchId).eq("kind", kind);
+      continue;
+    }
+    // The second approver must differ from the first; if the new manager is
+    // already the named second approver, leave this rule for a human to sort out.
+    if (existing?.second_approver_user_id === newManagerId) continue;
+
+    await supabase.from("branch_approval_rules").upsert(
+      {
+        entity_id: entityId,
+        branch_id: branchId,
+        kind,
+        first_approver_user_id: newManagerId,
+        second_approver_user_id: existing?.second_approver_user_id ?? null,
+      },
+      { onConflict: "entity_id,branch_id,kind" },
+    );
+  }
 }

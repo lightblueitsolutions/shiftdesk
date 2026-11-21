@@ -119,3 +119,10 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
 
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LIMIT);
 }
+
+/** Active doctors, for the "send to" picker on the test-notification form. */
+export async function listDoctorChoices(): Promise<{ id: string; fullName: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("doctors").select("id, full_name").eq("is_active", true).order("full_name");
+  return (data ?? []).map((d) => ({ id: d.id, fullName: d.full_name }));
+}

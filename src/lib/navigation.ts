@@ -72,10 +72,12 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "doctors.view",
     matches: ["/app/doctors", "/app/feedback"],
     children: [
-      { label: "All Doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
-      { label: "Permanent Doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
-      { label: "On-Call Doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
-      { label: "Add Doctor", href: "/app/doctors/new", permission: "doctors.manage" },
+      // Trimmed to just the three views Ibrahim asked for; "Add Doctor" is
+      // dropped from here since it already has its own button on the People
+      // page ("Add person" -> the doctor/category flow), not a filtered view.
+      { label: "Manage doctors", href: "/app/users?type=doctor", permission: "doctors.view" },
+      { label: "View full-time doctors", href: "/app/users?type=doctor&ut=permanent", permission: "doctors.view" },
+      { label: "View on-call doctors", href: "/app/users?type=doctor&ut=on_call", permission: "doctors.view" },
       { label: "Complaints & Reviews", href: "/app/feedback", permission: "feedback.view" },
       { label: "My Feedback", href: "/app/feedback/mine", permission: "self.feedback" },
     ],
@@ -86,8 +88,11 @@ export const NAV_MENU: readonly NavMenu[] = [
     permission: "schedule.view",
     matches: ["/app/schedule", "/app/requests", "/app/my-schedule", "/app/availability"],
     children: [
+      // "Shift Templates" dropped: the Schedule Editor page (this heading's
+      // own landing page) already has its own "Shift templates" button in
+      // the toolbar, so the nav entry just pointed at the same place a
+      // second way. The route itself is untouched.
       { label: "Schedule Editor", href: "/app/schedule", permission: "schedule.view" },
-      { label: "Shift Templates", href: "/app/schedule/presets", permission: "schedule.view" },
       { label: "My Schedule", href: "/app/my-schedule", permission: "self.schedule" },
       { label: "On-Call Availability", href: "/app/availability", permission: "schedule.view" },
       { label: "Shift Swaps", href: "/app/requests", permission: "requests.view" },
