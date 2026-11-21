@@ -187,7 +187,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           )}
 
           {done2 ? null : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
-            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} tone="light" />
+            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} tone="light" />
           ) : a?.actualIn ? (
             <Badge tone="warning">Checked in</Badge>
           ) : doctorMeta.data?.checkin_mode === "self" ? (

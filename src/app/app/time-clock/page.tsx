@@ -67,7 +67,7 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
                   {done ? (
                     <Badge tone="positive">Done</Badge>
                   ) : me?.checkin_mode === "self" ? (
-                    <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} />
+                    <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} />
                   ) : (
                     <span className="text-sm text-muted-foreground">Check in at the branch counter.</span>
                   )}

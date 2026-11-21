@@ -37,7 +37,7 @@ export async function submitRegularisationAction(_previous: FormState | null, fo
   if (!UUID.test(values.shiftId)) fields.shiftId = "Choose the shift.";
   if (!TIME.test(values.in)) fields.in = "Enter the time you started.";
   if (!TIME.test(values.out)) fields.out = "Enter the time you finished.";
-  if (values.reason.length < 3) fields.reason = "Say why the check-in was missed.";
+  if (values.reason.length < 3) fields.reason = "Say what happened.";
   if (values.reason.length > 500) fields.reason = "Keep the reason under 500 characters.";
   if (Object.keys(fields).length) return { ok: false, error: "Check the highlighted fields.", fields, values };
 
