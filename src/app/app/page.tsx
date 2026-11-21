@@ -138,11 +138,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   // once they're in, and a completed shift shows the total worked instead.
   let timeClockPanel: React.ReactNode = null;
   if (showClock) {
-    const d = myToday[0] ?? null;
+    // A doctor can be checked into only one shift at a time (selfClockAction
+    // refuses a new check-in otherwise), so an earlier day still open always
+    // takes priority over today's own shift here — there is nothing to show
+    // for today until that one is resolved.
+    const openPrior = isOwnDoctor
+      ? [...myRecent].reverse().find((r) => r.date < today && r.attendance?.actualIn && !r.attendance.actualOut)
+      : undefined;
+    const d = openPrior ?? myToday[0] ?? null;
     const a = d?.attendance ?? null;
     const isWorking = d?.dayType === "working";
     const done2 = Boolean(a?.actualIn && a?.actualOut);
-    const title = previewing ? `${previewName}’s Time Clock` : "Time Clock";
+    const title = openPrior
+      ? "Still checked in"
+      : previewing
+        ? `${previewName}’s Time Clock`
+        : "Time Clock";
 
     timeClockPanel = !isWorking ? (
       <Card>
@@ -165,11 +176,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
         <CardHeader>
           <CardTitle className="text-primary-foreground">{title}</CardTitle>
           <CardDescription className="text-primary-foreground/80">
+            {openPrior ? `${formatDay(d!.date)} · ` : ""}
             {formatTime(d!.start)} – {formatTime(d!.end)}
             {d!.branchName ? ` · ${d!.branchName}` : ""}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4 text-center">
+          {openPrior ? (
+            <p className="text-sm text-primary-foreground/80">
+              You never checked out of this shift. Check out below, or regularise it, before today's shift opens up here.
+            </p>
+          ) : null}
           {done2 ? (
             <>
               <div className="font-mono text-4xl font-semibold tabular-nums tracking-tight">
@@ -187,7 +204,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           )}
 
           {done2 ? null : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
-            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} tone="light" />
+            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} tone="light" />
           ) : a?.actualIn ? (
             <Badge tone="warning">Checked in</Badge>
           ) : doctorMeta.data?.checkin_mode === "self" ? (

@@ -61,6 +61,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
           doctorId={doctor.id}
           login={doctor.login}
           canCreate={canManage && can(user, "users.manage")}
+          canManageUsers={can(user, "users.manage")}
         />
       ) : null}
     </div>

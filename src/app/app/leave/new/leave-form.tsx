@@ -30,6 +30,7 @@ export function LeaveForm({
   const err = (n: string) => failed?.fields?.[n];
   const [doctor, setDoctor] = useState(v.doctorId ?? doctorId);
   const [type, setType] = useState(v.type ?? types[0]?.code ?? "");
+  const [multiDay, setMultiDay] = useState(Boolean(v.to && v.to !== v.from));
   const chosen = doctors.find((d) => d.id === doctor);
   const t = types.find((x) => x.code === type);
 
@@ -70,9 +71,21 @@ export function LeaveForm({
           <Field label="First day" required error={err("from")}>
             {(p) => <Input {...p} type="date" name="from" defaultValue={v.from ?? today} disabled={isPending} />}
           </Field>
-          <Field label="Last day" hint="Leave blank for a single day." error={err("to")}>
-            {(p) => <Input {...p} type="date" name="to" defaultValue={v.to ?? ""} disabled={isPending} />}
-          </Field>
+          <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={multiDay}
+              onChange={(e) => setMultiDay(e.target.checked)}
+              disabled={isPending}
+              className="size-4 accent-primary"
+            />
+            Apply for more than 1 day?
+          </label>
+          {multiDay ? (
+            <Field label="Last day" error={err("to")}>
+              {(p) => <Input {...p} type="date" name="to" defaultValue={v.to ?? ""} disabled={isPending} />}
+            </Field>
+          ) : null}
           <Field label="Reason" error={err("reason")} className="sm:col-span-2">
             {(p) => <Textarea {...p} name="reason" rows={3} maxLength={500} defaultValue={v.reason ?? ""} disabled={isPending} />}
           </Field>
