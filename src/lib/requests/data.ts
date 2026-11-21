@@ -76,16 +76,33 @@ export async function getShiftRef(id: string): Promise<ShiftRef | null> {
 }
 
 /** Active Permanent doctors assigned to a branch. */
-export async function permanentDoctorsAt(branchId: string): Promise<{ id: string; name: string }[]> {
+export async function permanentDoctorsAt(branchId: string): Promise<{ id: string; name: string; mobile: string }[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("doctors")
-    .select("id, full_name, doctor_branches!inner(branch_id)")
+    .select("id, full_name, mobile, doctor_branches!inner(branch_id)")
     .eq("is_active", true)
     .eq("category_code", "permanent")
     .eq("doctor_branches.branch_id", branchId)
     .order("full_name");
-  return (data ?? []).map((d) => ({ id: d.id, name: d.full_name }));
+  return (data ?? []).map((d) => ({ id: d.id, name: d.full_name, mobile: d.mobile }));
+}
+
+/** Each doctor's hourly rate at a branch, in force on `date` — for the WhatsApp open-shift message's pay rate. */
+export async function hourlyRatesAt(branchId: string, doctorIds: string[], date: string): Promise<Map<string, number>> {
+  if (doctorIds.length === 0) return new Map();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("doctor_branch_rates")
+    .select("doctor_id, hourly_rate, effective_from")
+    .eq("branch_id", branchId)
+    .in("doctor_id", doctorIds)
+    .lte("effective_from", date)
+    .or(`effective_to.is.null,effective_to.gte.${date}`)
+    .order("effective_from", { ascending: false });
+  const out = new Map<string, number>();
+  for (const r of data ?? []) if (!out.has(r.doctor_id)) out.set(r.doctor_id, Number(r.hourly_rate));
+  return out;
 }
 
 export type SwapStatus = "pending_counterparty" | "pending_approver" | "approved" | "rejected" | "withdrawn" | "expired";

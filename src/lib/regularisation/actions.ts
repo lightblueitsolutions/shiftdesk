@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, zonedInstant } from "@/lib/dates";
+import { notifyRegularisationAwaiting, notifyRegularisationDecision } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { record } from "@/lib/timesheets/record";
@@ -76,6 +77,7 @@ export async function submitRegularisationAction(_previous: FormState | null, fo
     const message = error.code === "23505" ? "A request for this shift is already waiting for a decision." : error.message;
     return { ok: false, error: message, values };
   }
+  await notifyRegularisationAwaiting(id, "first", user.userId);
   done();
   redirect(`/app/regularisation/${id}?notice=${encodeURIComponent("Submitted. An approver will review it.")}`);
 }
@@ -117,6 +119,10 @@ export async function approveRegularisationAction(id: string, formData: FormData
       firstStage = step === "first";
     }
   }
+  if (!error) {
+    if (firstStage) await notifyRegularisationAwaiting(id, "second", user.userId);
+    else await notifyRegularisationDecision(id, user.userId);
+  }
   done();
   redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not approve: ${error}` : firstStage
           ? "First approval recorded. It now goes to the second approver."
@@ -124,7 +130,7 @@ export async function approveRegularisationAction(id: string, formData: FormData
 }
 
 export async function rejectRegularisationAction(id: string, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   if (!UUID.test(id)) redirect("/app/regularisation");
   const supabase = await createClient();
   const { error } = await supabase.rpc("decide_regularisation", {
@@ -132,6 +138,7 @@ export async function rejectRegularisationAction(id: string, formData: FormData)
     p_approve: false,
     p_note: String(formData.get("note") ?? ""),
   });
+  if (!error) await notifyRegularisationDecision(id, user.userId);
   done();
   redirect(`/app/regularisation/${id}?notice=${encodeURIComponent(error ? `Could not reject: ${error.message}` : "Rejected.")}`);
 }

@@ -111,6 +111,23 @@ export async function saveWageAction(_p: FormState | null, formData: FormData): 
   return save({ default_tds_rate: Math.round(rate * 100) / 100 }, "wage", user.entity.id);
 }
 
+export async function saveNotificationTogglesAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const payTypeNote = String(formData.get("defaultPayTypeNote") ?? "").trim();
+  if (payTypeNote.length < 2 || payTypeNote.length > 200) {
+    return { ok: false, error: "Check the highlighted fields.", fields: { defaultPayTypeNote: "Enter a short pay-type note." } };
+  }
+  return save(
+    {
+      push_notifications_master_enabled: formData.get("pushMasterEnabled") === "on",
+      email_notifications_master_enabled: formData.get("emailMasterEnabled") === "on",
+      default_pay_type_note: payTypeNote,
+    },
+    "notifications",
+    user.entity.id,
+  );
+}
+
 export async function saveRequestsAction(_p: FormState | null, formData: FormData): Promise<FormState> {
   const user = await requireAdmin();
   const mode = String(formData.get("offerInitiator") ?? "both");

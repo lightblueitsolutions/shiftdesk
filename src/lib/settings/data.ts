@@ -27,6 +27,9 @@ export type OrgSettings = {
   offerEnabled: boolean;
   offerInitiator: "doctor_only" | "staff_only" | "both";
   checkinOverdueHours: number;
+  pushMasterEnabled: boolean;
+  emailMasterEnabled: boolean;
+  defaultPayTypeNote: string;
 };
 
 export async function getOrgSettings(entityId: string): Promise<OrgSettings | null> {
@@ -34,7 +37,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -64,6 +67,9 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     offerEnabled: e.shift_offer_enabled,
     offerInitiator: e.shift_offer_initiator_mode as OrgSettings["offerInitiator"],
     checkinOverdueHours: e.checkin_overdue_hours,
+    pushMasterEnabled: e.push_notifications_master_enabled,
+    emailMasterEnabled: e.email_notifications_master_enabled,
+    defaultPayTypeNote: e.default_pay_type_note,
   };
 }
 
