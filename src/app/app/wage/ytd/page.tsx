@@ -11,6 +11,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { todayIn } from "@/lib/dates";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { financialYear, ytdSummary } from "@/lib/wage/data";
+import { listIncentiveTypes } from "@/lib/wage/incentives";
 import { rupees } from "@/lib/wage/format";
 
 export const instant = false;
@@ -29,18 +30,22 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
   const fy = financialYear(`${fyStart}-04`);
   const branches = await listActiveBranches();
   const branchId = typeof params.branch === "string" && branches.some((b) => b.id === params.branch) ? params.branch : null;
-  const rows = await ytdSummary(`${fyStart}-04`, branchId);
+  const [{ rows, incentiveTypes }, catalogue] = await Promise.all([ytdSummary(`${fyStart}-04`, branchId), listIncentiveTypes()]);
+  // Head each column with the type's current name; fall back to the name it was paid under.
+  const names = new Map(catalogue.map((t) => [t.id, t.name]));
+  const incentiveCols = incentiveTypes.map((t) => ({ id: t.id, label: names.get(t.id) ?? t.label }));
   const total = rows.reduce(
     (t, r) => ({ p: t.p + r.professional, o: t.o + r.otherHeads, tds: t.tds + r.tds, net: t.net + r.net }),
     { p: 0, o: 0, tds: 0, net: 0 },
   );
+  const incentiveTotal = (id: string) => rows.reduce((t, r) => t + (r.incentives[id] ?? 0), 0);
   const href = (y: number) => `/app/wage/ytd?fy=${y}${branchId ? `&branch=${branchId}` : ""}`;
 
   return (
     <div className="flex w-full flex-col gap-5">
       <PageHeader
         title="YTD Summary"
-        description="Professional fees, TDS and net paid per doctor for the financial year (April to March). Only months whose fee report has been generated and locked are counted."
+        description="Consultation fees, each incentive, TDS and net paid per doctor for the financial year (April to March). Only months whose fee report has been generated and locked are counted."
       />
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
@@ -79,7 +84,12 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
               <TableRow>
                 <TableHead>Doctor</TableHead>
                 <TableHead className="text-right">Months</TableHead>
-                <TableHead className="text-right">Professional fees</TableHead>
+                <TableHead className="text-right">Consultation fees</TableHead>
+                {incentiveCols.map((c) => (
+                  <TableHead key={c.id} className="text-right">
+                    {c.label}
+                  </TableHead>
+                ))}
                 <TableHead className="text-right">Other heads</TableHead>
                 <TableHead className="text-right">TDS</TableHead>
                 <TableHead className="text-right">Net paid</TableHead>
@@ -91,6 +101,11 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
                   <TableCell className="font-medium">{r.doctorName}</TableCell>
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">{r.months}</TableCell>
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.professional)}</TableCell>
+                  {incentiveCols.map((c) => (
+                    <TableCell key={c.id} className="text-right font-mono text-[13px] tabular-nums">
+                      {rupees(r.incentives[c.id] ?? 0)}
+                    </TableCell>
+                  ))}
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.otherHeads)}</TableCell>
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.tds)}</TableCell>
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.net)}</TableCell>
@@ -100,6 +115,11 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
                 <TableCell>Total</TableCell>
                 <TableCell />
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.p)}</TableCell>
+                {incentiveCols.map((c) => (
+                  <TableCell key={c.id} className="text-right font-mono text-[13px] tabular-nums">
+                    {rupees(incentiveTotal(c.id))}
+                  </TableCell>
+                ))}
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.o)}</TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.tds)}</TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.net)}</TableCell>

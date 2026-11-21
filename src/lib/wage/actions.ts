@@ -136,3 +136,53 @@ export async function removeLineItemAction(itemId: string, feeId: string) {
   await supabase.from("fee_line_items").delete().eq("id", itemId).eq("fee_calculation_id", feeId);
   await afterChange(feeId);
 }
+
+/**
+ * Adds an incentive line to one doctor's run, or updates its amount if that
+ * type is already on the run: one line per type per month keeps the YTD per
+ * type unambiguous. Zero is a valid amount, so a type can appear on the slip
+ * with nothing paid. Incentives are earnings, so they join gross before TDS.
+ */
+export async function saveIncentiveAction(feeId: string, _p: FormState | null, formData: FormData): Promise<FormState> {
+  const user = await requireManager();
+  const typeId = String(formData.get("incentiveTypeId") ?? "");
+  const rawAmount = String(formData.get("amount") ?? "").trim();
+  const amount = rawAmount === "" ? null : money(rawAmount);
+  const fields: Record<string, string> = {};
+  if (!/^[0-9a-f-]{36}$/i.test(typeId)) fields.incentiveTypeId = "Pick an incentive.";
+  if (amount === null) fields.amount = "Enter an amount of 0 or more.";
+  if (Object.keys(fields).length) {
+    return { ok: false, error: "Check the highlighted fields.", fields, values: { incentiveTypeId: typeId, amount: rawAmount } };
+  }
+
+  const supabase = await createClient();
+  const { data: type } = await supabase
+    .from("incentive_types")
+    .select("name, is_active")
+    .eq("id", typeId)
+    .maybeSingle();
+  if (!type || !type.is_active) {
+    return { ok: false, error: "That incentive is no longer available. Pick another.", values: { incentiveTypeId: "", amount: rawAmount } };
+  }
+
+  const { data: existing } = await supabase
+    .from("fee_line_items")
+    .select("id")
+    .eq("fee_calculation_id", feeId)
+    .eq("incentive_type_id", typeId)
+    .maybeSingle();
+  const { error } = existing
+    ? await supabase.from("fee_line_items").update({ amount: amount!, label: type.name }).eq("id", existing.id)
+    : await supabase.from("fee_line_items").insert({
+        entity_id: user.entity.id,
+        fee_calculation_id: feeId,
+        incentive_type_id: typeId,
+        label: type.name,
+        amount: amount!,
+        kind: "earning",
+        created_by_user_id: user.userId,
+      });
+  if (error) return { ok: false, error: error.message, values: { incentiveTypeId: typeId, amount: rawAmount } };
+  await afterChange(feeId);
+  return { ok: true, message: existing ? `Updated ${type.name}.` : `Added ${type.name}.` };
+}

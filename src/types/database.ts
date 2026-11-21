@@ -947,6 +947,7 @@ export type Database = {
           lates_waived: number
           ot_days: number
           ot_minutes: number
+          incentives_total: number
           other_heads_total: number
           probable_income: number
           regular_minutes: number
@@ -975,6 +976,7 @@ export type Database = {
           lates_waived?: number
           ot_days?: number
           ot_minutes?: number
+          incentives_total?: number
           other_heads_total?: number
           probable_income?: number
           regular_minutes?: number
@@ -1003,6 +1005,7 @@ export type Database = {
           lates_waived?: number
           ot_days?: number
           ot_minutes?: number
+          incentives_total?: number
           other_heads_total?: number
           probable_income?: number
           regular_minutes?: number
@@ -1044,6 +1047,7 @@ export type Database = {
           entity_id: string
           fee_calculation_id: string
           id: string
+          incentive_type_id: string | null
           kind: Database["public"]["Enums"]["fee_line_kind"]
           label: string
           updated_at: string
@@ -1055,6 +1059,7 @@ export type Database = {
           entity_id: string
           fee_calculation_id: string
           id?: string
+          incentive_type_id?: string | null
           kind?: Database["public"]["Enums"]["fee_line_kind"]
           label: string
           updated_at?: string
@@ -1066,6 +1071,7 @@ export type Database = {
           entity_id?: string
           fee_calculation_id?: string
           id?: string
+          incentive_type_id?: string | null
           kind?: Database["public"]["Enums"]["fee_line_kind"]
           label?: string
           updated_at?: string
@@ -1079,11 +1085,63 @@ export type Database = {
             referencedColumns: ["entity_id", "id"]
           },
           {
+            foreignKeyName: "fee_line_items_incentive_type_fkey"
+            columns: ["entity_id", "incentive_type_id"]
+            isOneToOne: false
+            referencedRelation: "incentive_types"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
             foreignKeyName: "fee_line_items_created_by_fkey"
             columns: ["entity_id", "created_by_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
+      incentive_types: {
+        Row: {
+          created_at: string
+          created_by_user_id: string | null
+          entity_id: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_user_id?: string | null
+          entity_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incentive_types_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "incentive_types_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2287,6 +2345,7 @@ export type Database = {
           entity_id: string | null
           financial_year_start: number | null
           months_counted: number | null
+          ytd_incentives: number | null
           ytd_net: number | null
           ytd_other_heads: number | null
           ytd_professional_fees: number | null

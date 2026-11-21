@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getSlip } from "@/lib/wage/data";
+import { listIncentiveTypes } from "@/lib/wage/incentives";
 import { hours, monthLabel, rupees } from "@/lib/wage/format";
 
 import { Adjustments, PrintButton } from "./adjustments";
@@ -27,6 +28,7 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
   if (!staff && (slip.doctorId !== user.doctorId || !slip.locked)) notFound();
 
   const editable = can(user, "wage.manage") && !slip.locked;
+  const incentiveTypes = editable ? await listIncentiveTypes({ activeOnly: true }) : [];
   const line = (label: string, value: string, strong = false) => (
     <div className={`flex justify-between gap-4 py-1.5 ${strong ? "font-semibold" : ""}`}>
       <dt>{label}</dt>
@@ -73,7 +75,18 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
           <section>
             <h3 className="mb-1 font-medium">Fee</h3>
             <dl className="divide-y">
-              {line("Professional fee", rupees(slip.professionalFee))}
+              {line("Consultation fee (from shifts)", rupees(slip.professionalFee))}
+              {slip.incentives.map((i) => (
+                <div key={i.id} className="flex justify-between gap-4 py-1.5">
+                  <dt>
+                    {i.label}
+                    <span className="block text-xs text-muted-foreground">
+                      YTD {slip.ytd.fyLabel}: {rupees(slip.ytd.byIncentive[i.typeId] ?? 0)}
+                    </span>
+                  </dt>
+                  <dd className="tabular-nums">{rupees(i.amount)}</dd>
+                </div>
+              ))}
               {slip.items.filter((i) => i.kind === "earning").map((i) => line(i.label, rupees(i.amount)))}
               {slip.bonus ? line("Bonus", rupees(slip.bonus)) : null}
               {line("Gross", rupees(slip.grossTotal), true)}
@@ -93,19 +106,22 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
           <section>
             <h3 className="mb-1 font-medium">Year to date, {slip.ytd.fyLabel}</h3>
             <dl className="divide-y">
-              {line("Professional fees", rupees(slip.ytd.professional))}
+              {line("Consultation fees", rupees(slip.ytd.professional))}
+              {slip.ytd.incentives ? line("Incentives", rupees(slip.ytd.incentives)) : null}
               {line("TDS", rupees(slip.ytd.tds))}
               {line("Net", rupees(slip.ytd.net))}
               {line("Other heads", rupees(slip.ytd.otherHeads))}
             </dl>
-            <p className="mt-1 text-xs text-muted-foreground">Finalised months only.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Finalised months up to {monthLabel(slip.month)} only.</p>
           </section>
         </div>
       </article>
 
       {/* Keyed on the slip only: the save itself changes the figures, and a
           data key would remount the form and swallow its confirmation. */}
-      {editable ? <Adjustments key={slip.id} slip={slip} /> : null}
+      {editable ? (
+        <Adjustments key={slip.id} slip={slip} incentiveTypes={incentiveTypes} canManageTypes={can(user, "settings.wage.manage")} />
+      ) : null}
     </div>
   );
 }
