@@ -73,7 +73,7 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
     <div className="flex w-full flex-col gap-5">
       <PageHeader
         title="Wage & Fee"
-        description="Professional fees under section 194J: effective hours × the doctor's rate at the branch, less TDS."
+        description="Professional fees under section 194J: effective hours × the doctor's rate at the branch, plus incentives and other heads, less TDS."
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -172,7 +172,8 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
               <TableHead className="text-right">Regular</TableHead>
               <TableHead className="text-right">OT</TableHead>
               <TableHead className="text-right">Lates W/D</TableHead>
-              <TableHead className="text-right">Prof. fee</TableHead>
+              <TableHead className="text-right">Consult. fee</TableHead>
+              <TableHead className="text-right">Incentives</TableHead>
               <TableHead className="text-right">Other</TableHead>
               <TableHead className="text-right">Gross</TableHead>
               <TableHead className="text-right">TDS</TableHead>
@@ -197,6 +198,9 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
                   {r.latesWaived}/{r.latesDeducted}
                 </TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.professionalFee)}</TableCell>
+                <TableCell className="text-right font-mono text-[13px] tabular-nums" title={r.incentives.map((i) => `${i.label}: ${rupees(i.amount)}`).join("\n") || undefined}>
+                  {rupees(r.incentivesTotal)}
+                </TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.otherHeads + r.bonus - r.adhocDeduction)}</TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.grossTotal)}</TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(r.tds)}</TableCell>
@@ -204,7 +208,7 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
               </TableRow>
             ))}
             <TableRow className="font-medium">
-              <TableCell colSpan={7}>Total</TableCell>
+              <TableCell colSpan={8}>Total</TableCell>
               <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.gross)}</TableCell>
               <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.tds)}</TableCell>
               <TableCell className="text-right font-mono text-[13px] tabular-nums">{rupees(total.credited)}</TableCell>
