@@ -240,6 +240,28 @@ export function BranchForm({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Push notifications</CardTitle>
+          <CardDescription>
+            Schedule, leave and request updates are pushed to a doctor&apos;s installed app. Switch this off to stop
+            pushes for this branch without touching anyone&apos;s subscription.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="flex items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="pushNotificationsEnabled"
+              defaultChecked={failed?.values ? failed.values.pushNotificationsEnabled === "on" : (branch?.pushNotificationsEnabled ?? true)}
+              disabled={isPending}
+              className="size-4 accent-primary"
+            />
+            Send push notifications for this branch
+          </label>
+        </CardContent>
+      </Card>
+
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button asChild variant="outline" disabled={isPending}>
           <Link href="/app/branches">Cancel</Link>
