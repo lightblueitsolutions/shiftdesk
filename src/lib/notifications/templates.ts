@@ -1,44 +1,16 @@
 /**
- * Pure template definitions and helpers — no server-only imports, so the
- * Settings → Notifications client form can read `TEMPLATE_DEFS` directly.
- * Per-entity reads/writes against `message_templates` live in
- * `lib/notifications/templates-data.ts` instead.
+ * WhatsApp message templates (sent by hand from a wa.me link) and the
+ * placeholder helpers shared with push/email rendering. No server imports,
+ * so the Settings form can read `TEMPLATE_DEFS` directly; per-entity reads
+ * live in `lib/notifications/templates-data.ts`.
  */
 import { PRODUCT_NAME } from "@/lib/brand";
 
-export type TemplateKey = "push_shift_assigned" | "push_leave_decision" | "push_swap_decision" | "push_offer_decision" | "whatsapp_open_shift";
+export type TemplateKey = "whatsapp_open_shift";
 
-export type TemplateChannel = "push" | "whatsapp";
+export type TemplateChannel = "whatsapp";
 
 export const TEMPLATE_DEFS: { key: TemplateKey; channel: TemplateChannel; label: string; placeholders: string[]; default: string }[] = [
-  {
-    key: "push_shift_assigned",
-    channel: "push",
-    label: "Schedule published",
-    placeholders: ["doctor_name", "brand_name", "entity_name"],
-    default: "A roster change you're part of has just been published. Open My Schedule to see what's new.",
-  },
-  {
-    key: "push_leave_decision",
-    channel: "push",
-    label: "Leave decision",
-    placeholders: ["doctor_name", "decision", "date_range", "brand_name", "entity_name"],
-    default: "Your leave request was {{decision}}. {{date_range}}",
-  },
-  {
-    key: "push_swap_decision",
-    channel: "push",
-    label: "Shift swap decision",
-    placeholders: ["doctor_name", "decision", "brand_name", "entity_name"],
-    default: "Your shift swap was {{decision}}. Open the request to see details.",
-  },
-  {
-    key: "push_offer_decision",
-    channel: "push",
-    label: "Open-shift claim decision",
-    placeholders: ["doctor_name", "decision", "brand_name", "entity_name"],
-    default: "Your shift claim was {{decision}}. Open the request to see details.",
-  },
   {
     key: "whatsapp_open_shift",
     channel: "whatsapp",

@@ -73,17 +73,6 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   };
 }
 
-/** Just the org-wide push/email switches, for the gate in `lib/push/send.ts` and `lib/email/notify.ts`. */
-export async function getNotificationMasterToggles(entityId: string): Promise<{ push: boolean; email: boolean }> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("entities")
-    .select("push_notifications_master_enabled, email_notifications_master_enabled")
-    .eq("id", entityId)
-    .maybeSingle();
-  return { push: data?.push_notifications_master_enabled ?? true, email: data?.email_notifications_master_enabled ?? true };
-}
-
 /** Just the "forgot to check out" threshold, for the self check-in/out button — cheaper than the full OrgSettings read. */
 export async function getCheckinOverdueHours(entityId: string): Promise<number> {
   const supabase = await createClient();
