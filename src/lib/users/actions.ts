@@ -275,6 +275,11 @@ export async function resetPasswordAction(
   if (!parsed.success) {
     return { ok: false, error: "Check the highlighted fields.", fields: { password: parsed.error.issues[0].message } };
   }
+  // An unticked checkbox submits nothing, so its absence means "off". The UI
+  // defaults it to ticked: the common case stays "set a temporary password,
+  // make them choose their own". Unticking it lets the password the admin
+  // just typed stand as-is, with no forced change on next sign-in.
+  const forceChange = formData.get("forceChange") === "on";
 
   const supabase = await createClient();
 
@@ -296,7 +301,7 @@ export async function resetPasswordAction(
   // password is never touched.
   const { error: flagError } = await supabase
     .from("users")
-    .update({ must_change_password: true })
+    .update({ must_change_password: forceChange })
     .eq("id", userId);
   if (flagError) return { ok: false, error: explain(flagError, "Could not reset the password") };
 
@@ -305,7 +310,63 @@ export async function resetPasswordAction(
   });
   if (error) return { ok: false, error: `Could not reset the password: ${error.message}` };
 
-  return { ok: true, message: "Password reset. They will be asked to choose a new one when they next sign in." };
+  return {
+    ok: true,
+    message: forceChange
+      ? "Password reset. They will be asked to choose a new one when they next sign in."
+      : "Password reset. This password is in effect now — they will not be asked to change it.",
+  };
+}
+
+// ---------------------------------------------------------------- change username
+
+const usernameChangeSchema = z.object({ username });
+
+export async function changeUsernameAction(
+  userId: string,
+  _previous: FormState | null,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireManager();
+  if (isFormState(actor)) return actor;
+
+  const echo = formValues(formData);
+  const parsed = usernameChangeSchema.safeParse({ username: String(formData.get("username") ?? "") });
+  if (!parsed.success) {
+    return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error), values: echo };
+  }
+
+  const supabase = await createClient();
+  const { data: target } = await supabase
+    .from("users")
+    .select("id, username, is_entity_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!target) return { ok: false, error: "That user no longer exists." };
+  if (target.is_entity_admin && !actor.isEntityAdmin) {
+    return { ok: false, error: "Only an entity admin can change an entity admin's username." };
+  }
+
+  const nextUsername = parsed.data.username;
+  if (nextUsername.toLowerCase() === target.username.toLowerCase()) {
+    return { ok: true, message: "That is already their username." };
+  }
+
+  const admin = createAdminClient();
+  if (await usernameTaken(admin, nextUsername)) {
+    return { ok: false, error: "Check the highlighted fields.", fields: { username: "That username is taken." }, values: echo };
+  }
+
+  const { error } = await supabase.from("users").update({ username: nextUsername }).eq("id", userId);
+  if (error) {
+    return error.code === "23505"
+      ? { ok: false, error: "Check the highlighted fields.", fields: { username: "That username is taken." }, values: echo }
+      : { ok: false, error: explain(error, "Could not change the username"), values: echo };
+  }
+
+  revalidatePath("/app/users", "layout");
+  revalidatePath(`/app/users/${userId}`);
+  return { ok: true, message: `Username changed to @${nextUsername}.` };
 }
 
 // ---------------------------------------------------------------- roles
