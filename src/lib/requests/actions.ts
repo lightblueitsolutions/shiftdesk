@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { notifyOfferDecision, notifySwapDecision } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,6 +56,7 @@ async function swapStep(id: string, fn: "respond_swap" | "decide_swap" | "withdr
       : fn === "respond_swap"
         ? await supabase.rpc("respond_swap", { p_swap_id: id, p_accept: yes, p_reason: reason })
         : await supabase.rpc("decide_swap", { p_swap_id: id, p_approve: yes, p_reason: reason });
+  if (!error && fn === "decide_swap") await notifySwapDecision(id);
   refresh();
   go(`/app/requests/swap/${id}`, error ? `Could not save: ${error.message}` : ok);
 }
@@ -102,11 +104,25 @@ export async function claimOfferAction(id: string, f: FormData) {
   const doctorId = String(f.get("doctorId") ?? "");
   await offerStep(id, (s) => s.rpc("claim_offer", { p_offer_id: id, p_doctor_id: doctorId }), "Claim recorded.");
 }
+async function decideOffer(id: string, approve: boolean, ok: string) {
+  await requireManager();
+  if (!UUID.test(id)) redirect("/app/requests");
+  const supabase = await createClient();
+  // The winning claimant, captured before the call: a decline recycles this
+  // row's "won" status onto the next claimant in line, so this is the only
+  // point at which the doctor being decided on can still be read.
+  const { data: winner } = await supabase.from("shift_offer_claims").select("doctor_id").eq("offer_id", id).eq("status", "won").maybeSingle();
+  const { error } = await supabase.rpc("confirm_offer", { p_offer_id: id, p_approve: approve });
+  if (!error && winner) await notifyOfferDecision(id, winner.doctor_id, approve);
+  refresh();
+  go(`/app/requests/offer/${id}`, error ? `Could not save: ${error.message}` : ok);
+}
+
 export async function confirmOfferAction(id: string) {
-  await offerStep(id, (s) => s.rpc("confirm_offer", { p_offer_id: id, p_approve: true }), "Confirmed. The shift has moved to the winning doctor.");
+  await decideOffer(id, true, "Confirmed. The shift has moved to the winning doctor.");
 }
 export async function declineClaimAction(id: string) {
-  await offerStep(id, (s) => s.rpc("confirm_offer", { p_offer_id: id, p_approve: false }), "Claim turned down. The next claimant, if any, is now first.");
+  await decideOffer(id, false, "Claim turned down. The next claimant, if any, is now first.");
 }
 export async function withdrawOfferAction(id: string) {
   await offerStep(id, (s) => s.rpc("withdraw_offer", { p_offer_id: id }), "Offer withdrawn.");
