@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { clock as clockAt } from "@/components/regularisation/status";
 import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-arrivals";
-import { ElapsedSince, formatDurationWorked } from "@/components/dashboard/elapsed-time";
+import { ElapsedSince } from "@/components/dashboard/elapsed-time";
 import { LiveClock } from "@/components/dashboard/live-clock";
 import { QuickFeedbackButton } from "@/components/dashboard/quick-feedback-button";
 import { NotificationsTile } from "@/components/dashboard/notifications-tile";
@@ -28,6 +28,7 @@ import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
 import { recentNotifications } from "@/lib/notifications/data";
 import { createClient } from "@/lib/supabase/server";
+import { formatDurationWorked } from "@/lib/duration";
 import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
 import { cn } from "@/lib/utils";
 
