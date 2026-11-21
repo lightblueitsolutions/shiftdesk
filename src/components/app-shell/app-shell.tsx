@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { BranchOption } from "./branch-selector";
 import { DrawerNav } from "./nav-list";
+import { PushPrompt } from "./push-prompt";
 import { TopBar } from "./top-bar";
 import { UpdateButton } from "./update-button";
 
@@ -61,6 +62,7 @@ export function AppShell({ menu, admin, children, ...bar }: AppShellProps) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <UpdateButton />
+      <PushPrompt />
       <header className="sticky top-0 z-30" data-print="hide">
         <TopBar {...bar} menu={menu} admin={admin} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
       </header>
