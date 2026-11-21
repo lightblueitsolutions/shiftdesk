@@ -188,7 +188,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
         <CardContent className="flex flex-col items-center gap-4 text-center">
           {openPrior ? (
             <p className="text-sm text-primary-foreground/80">
-              You never checked out of this shift. Check out below, or regularise it, before today's shift opens up here.
+              You never checked out of this shift. Check out below, or regularise it, before today&apos;s shift opens up here.
             </p>
           ) : null}
           {done2 ? (

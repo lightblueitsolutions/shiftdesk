@@ -56,7 +56,7 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
         <h2 className="text-base font-semibold">Your shifts</h2>
         {openPrior ? (
           <p className="text-sm text-muted-foreground">
-            You never checked out of this shift. Check out below, or regularise it, before today's shift opens up.
+            You never checked out of this shift. Check out below, or regularise it, before today&apos;s shift opens up.
           </p>
         ) : null}
         {days.length ? (
