@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarClock,
   CreditCard,
+  Gift,
   IndianRupee,
   Landmark,
   Repeat,
@@ -78,7 +79,10 @@ export const SETTINGS_GROUPS: Group[] = [
   {
     label: "Pay",
     icon: IndianRupee,
-    items: [{ key: "wage", label: "Wage & Tax", icon: IndianRupee, tab: "wage", permission: ORG_SETTINGS }],
+    items: [
+      { key: "wage", label: "Wage & Tax", icon: IndianRupee, tab: "wage", permission: ORG_SETTINGS },
+      { key: "incentives", label: "Incentive Types", icon: Gift, href: "/app/settings/incentives", permission: "settings.wage.manage" },
+    ],
   },
   {
     label: "Compliance",
