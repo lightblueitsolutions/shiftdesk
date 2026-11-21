@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { clock as clockAt } from "@/components/regularisation/status";
 import { LateArrivals, type LateArrivalRow } from "@/components/dashboard/late-arrivals";
+import { ElapsedSince, formatDurationWorked } from "@/components/dashboard/elapsed-time";
 import { LiveClock } from "@/components/dashboard/live-clock";
 import { QuickFeedbackButton } from "@/components/dashboard/quick-feedback-button";
 import { NotificationsTile } from "@/components/dashboard/notifications-tile";
@@ -129,49 +130,81 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const shiftFilter = params.shift === "morning" || params.shift === "evening" ? params.shift : null;
   const shiftOf = (start: string | null) => (start && start < "14:00" ? "morning" : "evening");
 
-  // ---- Time Clock: the doctor's own shift today, with their check-in control.
+  // ---- Time Clock: the doctor's own shift today, with their check-in
+  // control. No shift today means no check-in control at all — just a calm
+  // "free day" message rather than the bland "No shift scheduled" text that
+  // used to sit there. A shift today gets the navy card Ibrahim asked for,
+  // a 12-hour ticking clock that becomes a ticking "time since check-in"
+  // once they're in, and a completed shift shows the total worked instead.
   let timeClockPanel: React.ReactNode = null;
   if (showClock) {
     const d = myToday[0] ?? null;
     const a = d?.attendance ?? null;
     const isWorking = d?.dayType === "working";
     const done2 = Boolean(a?.actualIn && a?.actualOut);
-    timeClockPanel = (
+    const title = previewing ? `${previewName}’s Time Clock` : "Time Clock";
+
+    timeClockPanel = !isWorking ? (
       <Card>
         <CardHeader>
-          <CardTitle>{previewing ? `${previewName}’s Time Clock` : "Time Clock"}</CardTitle>
+          <CardTitle>{title}</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col items-center gap-4 text-center">
-          <LiveClock timeZone={tz} />
-          {isWorking && d ? (
-            <>
-              <div className="text-sm text-muted-foreground">
-                {formatTime(d.start)} – {formatTime(d.end)}
-                {d.branchName ? ` · ${d.branchName}` : ""}
-              </div>
-              {done2 ? (
-                <Badge tone="positive">Shift complete</Badge>
-              ) : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
-                <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} />
-              ) : a?.actualIn ? (
-                <Badge tone="warning">Checked in</Badge>
-              ) : doctorMeta.data?.checkin_mode === "self" ? (
-                <p className="text-sm text-muted-foreground">Not checked in yet.</p>
-              ) : (
-                <p className="text-sm text-muted-foreground">Check in at the branch counter.</p>
-              )}
-              {a?.actualIn ? (
-                <p className="text-xs text-muted-foreground">
-                  In at {clockAt(a.actualIn, tz)}
-                  {a.actualOut ? ` · out at ${clockAt(a.actualOut, tz)}` : ""}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <div className="text-sm text-muted-foreground">{d ? DAY_LABEL[d.dayType] : "No shift scheduled"}</div>
-          )}
+        <CardContent className="flex flex-col items-center gap-2 py-6 text-center">
+          <p className="text-lg font-medium text-[var(--success-ink)]">
+            {d?.dayType === "leave" ? "On leave today." : "Today’s a free day. Take some rest! 🌿"}
+          </p>
           {isOwnDoctor ? (
             <Link href="/app/time-clock" className="text-sm font-medium text-primary hover:underline">
+              Open Time Clock
+            </Link>
+          ) : null}
+        </CardContent>
+      </Card>
+    ) : (
+      <Card className="border-transparent bg-primary text-primary-foreground">
+        <CardHeader>
+          <CardTitle className="text-primary-foreground">{title}</CardTitle>
+          <CardDescription className="text-primary-foreground/80">
+            {formatTime(d!.start)} – {formatTime(d!.end)}
+            {d!.branchName ? ` · ${d!.branchName}` : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          {done2 ? (
+            <>
+              <div className="font-mono text-4xl font-semibold tabular-nums tracking-tight">
+                {formatDurationWorked(a!.actualIn!, a!.actualOut!)}
+              </div>
+              <Badge tone="positive">Shift complete</Badge>
+            </>
+          ) : a?.actualIn ? (
+            <>
+              <p className="text-xs uppercase tracking-wide text-primary-foreground/70">Time since check-in</p>
+              <ElapsedSince sinceIso={a.actualIn} />
+            </>
+          ) : (
+            <LiveClock timeZone={tz} hour12 />
+          )}
+
+          {done2 ? null : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
+            <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} tone="light" />
+          ) : a?.actualIn ? (
+            <Badge tone="warning">Checked in</Badge>
+          ) : doctorMeta.data?.checkin_mode === "self" ? (
+            <p className="text-sm text-primary-foreground/80">Not checked in yet.</p>
+          ) : (
+            <p className="text-sm text-primary-foreground/80">Check in at the branch counter.</p>
+          )}
+
+          {a?.actualIn ? (
+            <p className="text-xs text-primary-foreground/70">
+              In at {clockAt(a.actualIn, tz)}
+              {a.actualOut ? ` · out at ${clockAt(a.actualOut, tz)}` : ""}
+            </p>
+          ) : null}
+
+          {isOwnDoctor ? (
+            <Link href="/app/time-clock" className="text-sm font-medium text-primary-foreground underline underline-offset-2 hover:text-white">
               Open Time Clock
             </Link>
           ) : null}
@@ -509,13 +542,27 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     );
   }
 
+  // ---- Greeting: a doctor's own login (never a staff preview) gets a
+  // personal "Hello, Dr. X" instead of the generic entity-name header, since
+  // this page is the first thing they see after signing in.
+  const greeting = (() => {
+    const hour = Number(
+      new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()),
+    );
+    const timeOfDay = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
+    return `${timeOfDay}, Dr. ${firstName}`;
+  })();
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">{user.entity.name}</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+            {isOwnDoctor ? greeting : user.entity.name}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Signed in as {user.fullName} · {formatDay(today)}
+            {isOwnDoctor ? user.entity.name : `Signed in as ${user.fullName}`} · {formatDay(today)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
