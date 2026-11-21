@@ -1388,6 +1388,69 @@ export type Database = {
           },
         ]
       }
+      notification_rules: {
+        Row: {
+          audiences: string[]
+          created_at: string
+          created_by_user_id: string | null
+          email_body: string | null
+          email_enabled: boolean
+          email_subject: string | null
+          entity_id: string
+          event_key: string
+          id: string
+          push_body: string | null
+          push_enabled: boolean
+          push_title: string | null
+          updated_at: string
+        }
+        Insert: {
+          audiences?: string[]
+          created_at?: string
+          created_by_user_id?: string | null
+          email_body?: string | null
+          email_enabled?: boolean
+          email_subject?: string | null
+          entity_id: string
+          event_key: string
+          id?: string
+          push_body?: string | null
+          push_enabled?: boolean
+          push_title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          audiences?: string[]
+          created_at?: string
+          created_by_user_id?: string | null
+          email_body?: string | null
+          email_enabled?: boolean
+          email_subject?: string | null
+          entity_id?: string
+          event_key?: string
+          id?: string
+          push_body?: string | null
+          push_enabled?: boolean
+          push_title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_rules_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "notification_rules_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       onboarding_steps: {
         Row: {
           created_at: string
