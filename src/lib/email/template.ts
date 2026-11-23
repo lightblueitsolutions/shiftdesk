@@ -1,6 +1,6 @@
 import "server-only";
 
-import { PRODUCT_NAME, TAGLINE } from "@/lib/brand";
+import { PRODUCT_NAME } from "@/lib/brand";
 
 /** The one HTML shell every ShiftDesk email uses, so a new notification is one function, not a new layout. */
 export function emailShell(heading: string, bodyHtml: string): string {
@@ -14,7 +14,6 @@ export function emailShell(heading: string, bodyHtml: string): string {
             <tr>
               <td style="background:#1b4f8a;padding:28px 32px;">
                 <span style="color:#ffffff;font-size:22px;font-weight:600;">${PRODUCT_NAME}</span>
-                <div style="color:#ffffff;opacity:0.85;font-size:13px;margin-top:4px;">${TAGLINE}</div>
               </td>
             </tr>
             <tr>
@@ -25,7 +24,7 @@ export function emailShell(heading: string, bodyHtml: string): string {
             </tr>
             <tr>
               <td style="padding:20px 32px;border-top:1px solid #e2e6ed;color:#8490a4;font-size:12px;">
-                &copy; ${new Date().getFullYear()} LB IT Solutions
+                &copy; ${new Date().getFullYear()} LBE IT Solutions
               </td>
             </tr>
           </table>
