@@ -85,6 +85,19 @@ export function zonedInstant(date: string, time: string, timeZone: string): Date
   return new Date(utc);
 }
 
+/**
+ * Whether a shift's scheduled end has passed. An end at or before the start
+ * means the shift runs past midnight. A shift that ended with no check-in is
+ * a missed shift: check-in closes and regularisation takes over (Demo audit
+ * B-06).
+ */
+export function shiftHasEnded(date: string, start: string, end: string, timeZone: string): boolean {
+  const s = zonedInstant(date, start, timeZone);
+  let e = zonedInstant(date, end, timeZone);
+  if (e <= s) e = zonedInstant(addDays(date, 1), end, timeZone);
+  return e.getTime() <= Date.now();
+}
+
 /** An instant as "HH:MM" on the organisation's clock. */
 export function wallTime(instant: string | Date | null, timeZone: string): string {
   if (!instant) return "";

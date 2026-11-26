@@ -111,6 +111,15 @@ export type RegularisableShift = {
   status: string;
   /** "HH:MM" the doctor actually checked in at, when they did but never checked out. */
   actualInTime: string | null;
+  /**
+   * What the request fixes: nothing was recorded ("missed"), a check-in with
+   * no check-out ("open"), or a finished shift whose times are wrong
+   * ("correction" — e.g. a forgotten checkout that the counter closed the
+   * next morning).
+   */
+  kind: "missed" | "open" | "correction";
+  /** "HH:MM" of the recorded check-out, for a correction. */
+  actualOutTime: string | null;
 };
 
 /** "HH:MM" on the organisation's clock, for prefilling a time input. */
@@ -120,10 +129,11 @@ function clockHM(iso: string, timeZone: string) {
 
 /**
  * Past working shifts in the last 30 days a doctor can still ask to have
- * paid: either nothing was recorded at all, or they checked in and never
- * checked out (the "forgot to check out" case) — and either way, nothing is
- * already waiting on a decision. A shift that finished normally, or was
- * already regularised, is left out.
+ * paid or corrected: nothing was recorded, they checked in and never checked
+ * out (the "forgot to check out" case), or the recorded times are wrong — a
+ * checkout pressed hours late at the counter credits overtime that was never
+ * worked (Demo audit B-04/B-15). Only shifts with a request already waiting,
+ * or already regularised, are left out.
  */
 export async function regularisableShifts(today: string, doctorId: string | null, timeZone: string): Promise<RegularisableShift[]> {
   const supabase = await createClient();
@@ -159,8 +169,7 @@ export async function regularisableShifts(today: string, doctorId: string | null
       const a = list(s.attendance_records)[0];
       if (!a) return true; // nothing recorded at all
       if (a.status === "regularised") return false; // already fixed
-      if (a.status === "present" && a.actual_in_at && !a.actual_out_at) return true; // checked in, never checked out
-      return a.status !== "present"; // a completed shift needs no regularisation
+      return true; // missed, open, or finished with times that may need correcting
     })
     .filter((s) => !(s.regularisation_requests ?? []).some((r) => r.status === "pending"))
     .map((s) => {
@@ -175,6 +184,8 @@ export async function regularisableShifts(today: string, doctorId: string | null
         branchName: s.branches?.short_name ?? "—",
         status: a?.status ?? "none",
         actualInTime: a?.actual_in_at ? clockHM(a.actual_in_at, timeZone) : null,
+        actualOutTime: a?.actual_out_at ? clockHM(a.actual_out_at, timeZone) : null,
+        kind: !a?.actual_in_at ? "missed" : a.actual_out_at ? "correction" : "open",
       };
     });
 }

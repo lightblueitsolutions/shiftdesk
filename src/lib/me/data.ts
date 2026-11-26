@@ -16,6 +16,7 @@ export type DayRow = {
     status: string;
     actualIn: string | null;
     actualOut: string | null;
+    lateMinutes: number | null;
     lateTreatment: string;
     regularMinutes: number | null;
     otMinutes: number | null;
@@ -29,7 +30,7 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
   const { data, error } = await supabase
     .from("shifts")
     .select(
-      "id, shift_date, day_type, start_time, end_time, note, publish_status, branches(short_name), attendance_records(status, actual_in_at, actual_out_at, late_treatment, regular_minutes, ot_minutes), regularisation_requests(status)",
+      "id, shift_date, day_type, start_time, end_time, note, publish_status, branches(short_name), attendance_records(status, actual_in_at, actual_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes), regularisation_requests(status)",
     )
     .eq("doctor_id", doctorId)
     .gte("shift_date", from)
@@ -41,6 +42,7 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
     status: string;
     actual_in_at: string | null;
     actual_out_at: string | null;
+    late_minutes: number | null;
     late_treatment: string;
     regular_minutes: number | null;
     ot_minutes: number | null;
@@ -73,6 +75,7 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
             status: a.status,
             actualIn: a.actual_in_at,
             actualOut: a.actual_out_at,
+            lateMinutes: a.late_minutes,
             lateTreatment: a.late_treatment,
             regularMinutes: a.regular_minutes,
             otMinutes: a.ot_minutes,

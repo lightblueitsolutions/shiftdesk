@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { formatDay, formatTime, todayIn } from "@/lib/dates";
 import { doctorDays, scheduleDoctors, windowAround, type DayRow } from "@/lib/me/data";
+import { lateRoundOff } from "@/lib/timesheets/engine";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -190,8 +191,14 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-2">
                           {status ? <Badge tone={status.tone}>{status.label}</Badge> : <Badge tone="danger">No check-in</Badge>}
-                          {a?.lateTreatment === "deducted" ? <Badge tone="warning">Late, deducted</Badge> : null}
-                          {a?.lateTreatment === "waived" ? <Badge>Late, waived</Badge> : null}
+                          {a?.lateTreatment === "deducted" ? (
+                            // Say what it cost: the pay cut is the round-off
+                            // band, already out of the hours shown (Demo audit B-03).
+                            <Badge tone="warning">
+                              {a.lateMinutes} min late, {lateRoundOff(a.lateMinutes ?? 0)} min unpaid
+                            </Badge>
+                          ) : null}
+                          {a?.lateTreatment === "waived" ? <Badge>{a.lateMinutes} min late, waived</Badge> : null}
                           {d.pendingRegularisation ? (
                             <Badge tone="warning">Regularisation pending</Badge>
                           ) : !worked && self ? (

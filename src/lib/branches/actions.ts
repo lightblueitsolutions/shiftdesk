@@ -201,6 +201,11 @@ export async function saveBranchAction(
         values: formValues(formData),
       };
     }
+    // P0402 is the plan's branch cap (app.guard_plan_branch_cap); its message
+    // is already written for the user.
+    if (error.code === "P0402") {
+      return { ok: false, error: error.message, values: formValues(formData) };
+    }
     return {
       ok: false,
       error: `Could not save the branch: ${error.message}`,
