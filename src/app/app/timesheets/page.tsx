@@ -14,6 +14,7 @@ import { scheduleDoctors } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay, type TimesheetRow } from "@/lib/timesheets/data";
+import { lateRoundOff } from "@/lib/timesheets/engine";
 
 export const instant = false;
 
@@ -225,9 +226,11 @@ function LateBadge({ row }: { row: TimesheetRow }) {
     case "within_grace":
       return <Badge>{r.lateMinutes} min, grace</Badge>;
     case "waived":
-      return <Badge tone="warning">{r.lateMinutes} min, waived</Badge>;
+      return <Badge tone="warning">{r.lateMinutes} min late, waived</Badge>;
     case "deducted":
-      return <Badge tone="danger">{r.lateMinutes} min, deducted</Badge>;
+      // The pay cut is the round-off band, not the raw minutes: 35 min late
+      // costs 30 min of pay (Demo audit B-08). Show both so they agree.
+      return <Badge tone="danger">{r.lateMinutes} min late, {lateRoundOff(r.lateMinutes ?? 0)} min unpaid</Badge>;
     default:
       return <Badge tone="positive">On time</Badge>;
   }
