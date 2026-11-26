@@ -89,7 +89,10 @@ export default async function BranchesPage() {
                     {b.isActive ? <Badge tone="positive">Active</Badge> : <Badge>Inactive</Badge>}
                   </TableCell>
                   <TableCell>
-                    <RowActions editHref={`/app/branches/${b.id}`} name={b.fullName} onDelete={can(user, "branches.delete") ? deleteBranchAction.bind(null, b.id) : undefined} />
+                    {/* No pencil without the right to edit: it only opened a read-only page (Demo audit B-09). */}
+                    {canManage ? (
+                      <RowActions editHref={`/app/branches/${b.id}`} name={b.fullName} onDelete={can(user, "branches.delete") ? deleteBranchAction.bind(null, b.id) : undefined} />
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}
