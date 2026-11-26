@@ -35,7 +35,8 @@ export function RegularisationForm({
   // When they checked in and just forgot to check out, the check-in time is
   // already known precisely — only the checkout needs filling in, so it is
   // left blank rather than defaulted to the scheduled end.
-  const forgotCheckout = Boolean(chosen?.actualInTime);
+  const forgotCheckout = chosen?.kind === "open";
+  const correction = chosen?.kind === "correction";
 
   return (
     <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
@@ -50,7 +51,8 @@ export function RegularisationForm({
                     {showDoctor ? `${s.doctorName} · ` : ""}
                     {day(s.date)} · {s.start.slice(0, 5)}–{s.end.slice(0, 5)} · {s.branchName}
                     {s.status === "missed" ? " (marked missed)" : ""}
-                    {s.actualInTime ? ` (checked in at ${s.actualInTime}, no checkout)` : ""}
+                    {s.kind === "open" ? ` (checked in at ${s.actualInTime}, no checkout)` : ""}
+                    {s.kind === "correction" ? ` (recorded ${s.actualInTime}–${s.actualOutTime}, correct it)` : ""}
                   </option>
                 ))}
               </Select>
@@ -88,13 +90,19 @@ export function RegularisationForm({
                 {...p}
                 type="time"
                 name="out"
-                defaultValue={v.out ?? (forgotCheckout ? "" : (chosen?.end.slice(0, 5) ?? ""))}
+                defaultValue={v.out ?? (forgotCheckout ? "" : (chosen?.actualOutTime ?? chosen?.end.slice(0, 5) ?? ""))}
                 disabled={isPending}
               />
             )}
           </Field>
           <Field
-            label={forgotCheckout ? "Why does the checkout need fixing?" : "Why was the check-in missed?"}
+            label={
+              forgotCheckout
+                ? "Why does the checkout need fixing?"
+                : correction
+                  ? "What was wrong with the recorded times?"
+                  : "Why was the check-in missed?"
+            }
             required
             error={err("reason")}
             className="sm:col-span-2"

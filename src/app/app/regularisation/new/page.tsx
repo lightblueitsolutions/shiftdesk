@@ -32,12 +32,12 @@ export default async function NewRegularisationPage({ searchParams }: PageProps<
       </Link>
       <PageHeader
         title="Regularise a shift"
-        description="For a shift in the last 30 days with no check-in recorded. Enter the times actually worked and why the check-in was missed."
+        description="For a shift in the last 30 days with a missed check-in, a missing check-out, or wrong times. Enter the times actually worked and say what happened."
       />
       {shifts.length ? (
         <RegularisationForm key={crypto.randomUUID()} shifts={shifts} preset={preset} showDoctor={staff} />
       ) : (
-        <EmptyState title="Nothing to regularise" description="Every shift in the last 30 days already has its attendance recorded or a request waiting." />
+        <EmptyState title="Nothing to regularise" description="Every shift in the last 30 days is already regularised or has a request waiting." />
       )}
     </div>
   );
