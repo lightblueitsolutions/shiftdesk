@@ -558,7 +558,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     );
 
     const recent = myRecent
-      .filter((d) => d.date < today && d.dayType === "working" && d.attendance)
+      // Today's shift counts as soon as it is checked out, not the next
+      // morning (Demo audit B-14).
+      .filter((d) => (d.date < today || Boolean(d.attendance?.actualOut)) && d.dayType === "working" && d.attendance)
       .slice()
       .reverse()
       .slice(0, 5);

@@ -70,7 +70,11 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
   }
   const monthHref = (m: string) => `/app/my-schedule?month=${m}${staff && doctorId ? `&doctor=${doctorId}` : ""}`;
   const upcoming = days.filter((d) => d.date >= today);
-  const history = days.filter((d) => d.date < today && d.dayType === "working").reverse();
+  // A shift joins the history as soon as it is checked out, not the next
+  // morning (Demo audit B-14).
+  const history = days
+    .filter((d) => (d.date < today || Boolean(d.attendance?.actualOut)) && d.dayType === "working")
+    .reverse();
   const tz = user.entity.timezone;
   const hhmm = (m: number | null) => (m == null ? "—" : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
 
