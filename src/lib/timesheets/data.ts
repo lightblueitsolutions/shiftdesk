@@ -1,5 +1,6 @@
 import "server-only";
 
+import { zonedInstant } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 export type AttendanceStatus = "scheduled" | "present" | "missed" | "regularised" | "on_leave" | "unpaid";
@@ -132,4 +133,57 @@ export async function getTimesheetShift(shiftId: string): Promise<TimesheetRow |
     .eq("day_type", "working")
     .maybeSingle();
   return data ? toRow(data as unknown as ShiftRow) : null;
+}
+
+/** The free band before a late check-in counts (engine.ts: 0–20 min). */
+export const GRACE_MINUTES = 20;
+
+/**
+ * Whether a shift's start plus the grace band has passed. Until then a
+ * missing check-in is not a no-show (Demo audit B-07).
+ */
+export function startedPastGrace(date: string, start: string, timeZone: string): boolean {
+  return zonedInstant(date, start, timeZone).getTime() + GRACE_MINUTES * 60_000 <= Date.now();
+}
+
+export type StaleOpenRow = {
+  shiftId: string;
+  actualIn: string;
+  start: string;
+  end: string;
+  doctorName: string;
+  branchName: string;
+};
+
+/**
+ * Shifts, from any day, still checked in past the org's "forgot to check
+ * out" limit. The today-only board never showed them, which is how one ran
+ * to 24 h unnoticed (Demo audit B-04). Capped at 20: it is an alert list.
+ */
+export async function staleOpenShifts(limitHours: number): Promise<StaleOpenRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("attendance_records")
+    .select("shift_id, actual_in_at, shifts(start_time, end_time), doctors(full_name), branches(short_name)")
+    .not("actual_in_at", "is", null)
+    .is("actual_out_at", null)
+    .lt("actual_in_at", new Date(Date.now() - limitHours * 3_600_000).toISOString())
+    .order("actual_in_at")
+    .limit(20);
+  if (error) throw new Error(`Could not load open check-ins: ${error.message}`);
+  type R = {
+    shift_id: string;
+    actual_in_at: string;
+    shifts: { start_time: string | null; end_time: string | null } | null;
+    doctors: { full_name: string } | null;
+    branches: { short_name: string } | null;
+  };
+  return ((data ?? []) as unknown as R[]).map((a) => ({
+    shiftId: a.shift_id,
+    actualIn: a.actual_in_at,
+    start: (a.shifts?.start_time ?? "").slice(0, 5),
+    end: (a.shifts?.end_time ?? "").slice(0, 5),
+    doctorName: a.doctors?.full_name ?? "—",
+    branchName: a.branches?.short_name ?? "—",
+  }));
 }

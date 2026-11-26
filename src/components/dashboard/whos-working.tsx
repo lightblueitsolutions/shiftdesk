@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { LogOut } from "lucide-react";
 
 import { Badge, EmptyState } from "@/components/ui/page-header";
@@ -13,6 +14,8 @@ export type BoardRow = {
   start: string;
   end: string;
   clockedInAt: string | null;
+  /** Still checked in past the org's "forgot to check out" limit. */
+  overdue: boolean;
 };
 
 /** Dashboard panel: who is checked in right now, and who had a shift and never showed. */
@@ -54,7 +57,7 @@ export function WhosWorking({
       {rows.length === 0 ? (
         <EmptyState
           title={tab === "working" ? "Nobody checked in yet" : "No one missing"}
-          description={tab === "working" ? "Doctors who check in today appear here." : "Everyone rostered today has checked in."}
+          description={tab === "working" ? "Doctors who check in today appear here." : "Everyone whose shift has started has checked in."}
         />
       ) : (
         <ul className="flex flex-col gap-2">
@@ -67,9 +70,18 @@ export function WhosWorking({
                 </div>
               </div>
               {tab === "working" ? (
-                <div className="flex shrink-0 items-center gap-2">
-                  <Badge tone="positive">IN · {r.clockedInAt}</Badge>
-                  {canClockOut ? (
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <Badge tone={r.overdue ? "warning" : "positive"}>IN · {r.clockedInAt}</Badge>
+                  {r.overdue ? (
+                    // Past the limit the counter must enter the real time,
+                    // not press "now" and pay the gap as overtime.
+                    <Link
+                      href={`/app/timesheets/${r.shiftId}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--amber)] bg-[var(--amber-bg)] px-2 py-1 text-xs font-medium text-[var(--amber)] hover:opacity-90"
+                    >
+                      Forgot to check out? Correct
+                    </Link>
+                  ) : canClockOut ? (
                     <form action={checkOutAction.bind(null, r.shiftId)}>
                       <input type="hidden" name="returnTo" value={returnTo} />
                       <button type="submit" className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-muted">

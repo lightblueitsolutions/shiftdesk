@@ -30,7 +30,7 @@ import { recentNotifications } from "@/lib/notifications/data";
 import { getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { formatDurationWorked } from "@/lib/duration";
-import { getDay, todayLeaveDoctors } from "@/lib/timesheets/data";
+import { getDay, staleOpenShifts, startedPastGrace, todayLeaveDoctors } from "@/lib/timesheets/data";
 import { cn } from "@/lib/utils";
 
 /**
@@ -126,8 +126,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     meDoctorId
       ? count(supabase.from("regularisation_requests").select("id", head).eq("doctor_id", meDoctorId).eq("status", "pending"))
       : Promise.resolve(0),
-    showClock ? getCheckinOverdueHours(user.entity.id) : Promise.resolve(18),
+    showClock || showBoard ? getCheckinOverdueHours(user.entity.id) : Promise.resolve(18),
   ]);
+
+  // Shifts still checked in past the org's "forgot to check out" limit, from
+  // any day, shown at the top of Who's Working (Demo audit B-04).
+  const staleOpen = showBoard ? await staleOpenShifts(overdueHours) : [];
 
   // ---- Shift-type filter for the Upcoming panel: no column for it, so it's
   // derived from the scheduled start time (before 14:00 is Morning).
@@ -335,9 +339,30 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       start: formatTime(r.start),
       end: formatTime(r.end),
       clockedInAt: r.record?.actualIn ? clockAt(r.record.actualIn, tz) : null,
+      overdue: false,
     });
-    const working = todayBoard.filter((r) => r.record?.actualIn && !r.record?.actualOut).map(toBoardRow);
-    const noShow = todayBoard.filter((r) => !r.record?.actualIn).map(toBoardRow);
+    const stale: BoardRow[] = staleOpen.map((a) => ({
+      shiftId: a.shiftId,
+      doctorName: a.doctorName,
+      branchName: a.branchName,
+      start: formatTime(a.start),
+      end: formatTime(a.end),
+      clockedInAt: `${new Date(a.actualIn).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: tz })}, ${clockAt(a.actualIn, tz)}`,
+      overdue: true,
+    }));
+    const staleIds = new Set(stale.map((r) => r.shiftId));
+    const working = [
+      ...stale,
+      ...todayBoard.filter((r) => r.record?.actualIn && !r.record?.actualOut && !staleIds.has(r.shiftId)).map(toBoardRow),
+    ];
+    // A no-show is a shift whose start plus the 20-minute grace band has
+    // passed with no check-in. Later shifts today are not no-shows yet
+    // (Demo audit B-07: a 14:30 shift was counted at 08:18), and a shift
+    // covered by approved leave never is.
+    const noShow = todayBoard
+      .filter((r) => !r.record?.actualIn && r.record?.status !== "on_leave")
+      .filter((r) => startedPastGrace(r.date, r.start, tz))
+      .map(toBoardRow);
     boardPanel = (
       <Card>
         <CardHeader>
