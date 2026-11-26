@@ -8,6 +8,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { addDays, todayIn } from "@/lib/dates";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
 import { requiredMobile } from "@/lib/phone";
+import { parseRulesForm, rulesToDb } from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 
 const optionalText = (max: number, message: string) =>
@@ -134,6 +135,9 @@ export async function saveDoctorAction(
   if (!parsed.success) return fail("Check the highlighted fields.", fieldErrors(parsed.error));
   const v = parsed.data;
   const permanent = v.category === "permanent";
+  // Own rounding rules: permanent doctors only, and only while switched on.
+  const ownRules = permanent && formData.get("ownRounding") === "on" ? parseRulesForm(formData) : null;
+  if (ownRules && !ownRules.ok) return fail("Check the highlighted fields.", ownRules.fields);
 
   // The home branch is always one of the doctor's branches.
   const branchIds = [...new Set([...v.branchIds, ...(v.homeBranchId ? [v.homeBranchId] : [])])];
@@ -184,6 +188,7 @@ export async function saveDoctorAction(
     // On-call doctors have no login, so the counter checks them in.
     checkin_mode: permanent ? v.checkinMode : ("counter" as const),
     late_waiver_quota: v.lateWaiverQuota,
+    rounding_rules: ownRules?.ok ? rulesToDb(ownRules.value) : null,
     casual_leave_quota: v.casualLeaveQuota,
     casual_leave_period: v.casualLeavePeriod,
     leave_auto_approve: v.leaveAutoApprove,

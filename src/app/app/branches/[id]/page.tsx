@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listCheckinLocations } from "@/lib/branches/checkin-locations";
 import { getBranch, listManagerCandidates } from "@/lib/branches/data";
+import { getAttendanceDefaults } from "@/lib/settings/data";
 
 import { BranchForm } from "../branch-form";
 import { CheckinLocations } from "../checkin-locations";
@@ -30,7 +31,9 @@ export default async function EditBranchPage({ params }: PageProps<"/app/branche
   if (!branch) notFound();
 
   const canManage = can(user, "branches.manage");
-  const managers = canManage ? await listManagerCandidates() : [];
+  const [managers, orgDefaults] = canManage
+    ? await Promise.all([listManagerCandidates(), getAttendanceDefaults(user.entity.id)])
+    : [[], null];
   const checkinLocations = await listCheckinLocations(branch.id);
 
   return (
@@ -42,7 +45,7 @@ export default async function EditBranchPage({ params }: PageProps<"/app/branche
         backLabel="Branches"
       />
       {canManage ? (
-        <BranchForm key={JSON.stringify(branch)} branch={branch} managers={managers} />
+        <BranchForm key={JSON.stringify(branch)} branch={branch} managers={managers} orgDefaults={orgDefaults!} />
       ) : (
         <dl className="grid gap-4 rounded-lg border p-6 text-sm sm:grid-cols-2">
           {[

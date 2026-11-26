@@ -1,5 +1,6 @@
 import "server-only";
 
+import { rulesFromDb, type RoundingRules } from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 
 export type DoctorCategory = "permanent" | "on_call";
@@ -31,6 +32,8 @@ export type DoctorDetail = {
   wageCalcEnabled: boolean;
   tdsRateOverride: number | null;
   lateWaiverQuota: number;
+  /** Permanent doctors only; null follows the branch and organisation. */
+  roundingRules: RoundingRules | null;
   casualLeaveQuota: number;
   casualLeavePeriod: "monthly" | "quarterly" | "half_yearly" | "yearly";
   leaveAutoApprove: boolean;
@@ -150,6 +153,7 @@ export async function getDoctor(id: string, today: string): Promise<DoctorDetail
     wageCalcEnabled: d.wage_calc_enabled,
     tdsRateOverride: d.tds_rate_override == null ? null : Number(d.tds_rate_override),
     lateWaiverQuota: d.late_waiver_quota,
+    roundingRules: rulesFromDb(d.rounding_rules),
     casualLeaveQuota: d.casual_leave_quota,
     casualLeavePeriod: d.casual_leave_period as DoctorDetail["casualLeavePeriod"],
     leaveAutoApprove: d.leave_auto_approve,

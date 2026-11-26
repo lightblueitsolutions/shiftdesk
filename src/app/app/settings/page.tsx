@@ -7,11 +7,11 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { listDoctorChoices } from "@/lib/notifications/data";
 import { listNotificationRules, listRoleChoices, listTemplateOverrides } from "@/lib/notifications/templates-data";
 import { listApprovalRules, listApproverChoices } from "@/lib/settings/approvals";
-import { countBranches, getOrgSettings } from "@/lib/settings/data";
+import { countBranches, getOrgSettings, listRuleOverrides } from "@/lib/settings/data";
 import { timeZones } from "@/lib/settings/zones";
 
 import { ApprovalRules } from "./approvals";
-import { OrganisationForm, RequestsForm, WageForm } from "./forms";
+import { AttendanceRulesForm, OrganisationForm, RequestsForm, WageForm } from "./forms";
 import { NotificationRules, NotificationTogglesForm, TestNotificationForm, WhatsAppTemplates } from "./notifications";
 import { SubscriptionPanel } from "./subscription";
 
@@ -30,6 +30,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const s = await getOrgSettings(user.entity.id);
   if (!s) notFound();
   const branchCount = tab === "subscription" ? await countBranches(user.entity.id) : null;
+  const overrides = tab === "attendance" ? await listRuleOverrides() : null;
   const approvals =
     tab === "approvals" ? await Promise.all([listApprovalRules(), listApproverChoices()]) : null;
   const notifications =
@@ -62,6 +63,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         ) : null}
         {branchCount ? <SubscriptionPanel s={s} branches={branchCount} /> : null}
         {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
+        {overrides ? <AttendanceRulesForm key={JSON.stringify(s)} s={s} overrides={overrides} /> : null}
         {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
         {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
         {notifications ? (

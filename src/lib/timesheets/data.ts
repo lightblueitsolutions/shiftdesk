@@ -1,6 +1,8 @@
 import "server-only";
 
 import { zonedInstant } from "@/lib/dates";
+import { lateCut } from "@/lib/me/data";
+import { DEFAULT_ROUNDING } from "@/lib/timesheets/engine";
 import { createClient } from "@/lib/supabase/server";
 
 export type AttendanceStatus = "scheduled" | "present" | "missed" | "regularised" | "on_leave" | "unpaid";
@@ -23,6 +25,9 @@ export type TimesheetRow = {
     effectiveOut: string | null;
     lateMinutes: number | null;
     lateTreatment: "not_late" | "within_grace" | "waived" | "deducted";
+    /** Pay cut for lateness under whichever rounding rules applied. */
+    lateCutMinutes: number;
+    autoCheckedOut: boolean;
     regularMinutes: number | null;
     otMinutes: number | null;
     status: AttendanceStatus;
@@ -30,7 +35,7 @@ export type TimesheetRow = {
 };
 
 const SHIFT_COLUMNS =
-  "id, doctor_id, branch_id, shift_date, start_time, end_time, publish_status, doctors(full_name, category_code), branches(short_name), attendance_records(actual_in_at, actual_out_at, effective_in_at, effective_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes, status)";
+  "id, doctor_id, branch_id, shift_date, start_time, end_time, publish_status, doctors(full_name, category_code), branches(short_name), attendance_records(actual_in_at, actual_out_at, scheduled_in_at, effective_in_at, effective_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes, status, auto_checked_out)";
 
 type ShiftRow = {
   id: string;
@@ -46,6 +51,8 @@ type ShiftRow = {
     | {
         actual_in_at: string | null;
         actual_out_at: string | null;
+        scheduled_in_at: string | null;
+        auto_checked_out: boolean;
         effective_in_at: string | null;
         effective_out_at: string | null;
         late_minutes: number | null;
@@ -81,6 +88,8 @@ function toRow(s: ShiftRow): TimesheetRow {
           effectiveOut: r.effective_out_at,
           lateMinutes: r.late_minutes,
           lateTreatment: r.late_treatment as NonNullable<TimesheetRow["record"]>["lateTreatment"],
+          lateCutMinutes: lateCut(r.scheduled_in_at, r.effective_in_at),
+          autoCheckedOut: r.auto_checked_out,
           regularMinutes: r.regular_minutes,
           otMinutes: r.ot_minutes,
           status: r.status as AttendanceStatus,
@@ -135,8 +144,12 @@ export async function getTimesheetShift(shiftId: string): Promise<TimesheetRow |
   return data ? toRow(data as unknown as ShiftRow) : null;
 }
 
-/** The free band before a late check-in counts (engine.ts: 0–20 min). */
-export const GRACE_MINUTES = 20;
+/**
+ * How long the "who's working" board waits before calling a missing check-in
+ * a no-show. The default late grace; a branch with a different grace only
+ * shifts when the amber marker appears, never anyone's pay.
+ */
+export const GRACE_MINUTES = DEFAULT_ROUNDING.lateGrace;
 
 /**
  * Whether a shift's start plus the grace band has passed. Until then a

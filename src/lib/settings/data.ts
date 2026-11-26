@@ -1,5 +1,13 @@
 import "server-only";
 
+import {
+  autoCheckoutFromDb,
+  DEFAULT_AUTO_CHECKOUT,
+  DEFAULT_ROUNDING,
+  rulesFromDb,
+  type AutoCheckout,
+  type RoundingRules,
+} from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 
 export type OrgSettings = {
@@ -30,6 +38,8 @@ export type OrgSettings = {
   pushMasterEnabled: boolean;
   emailMasterEnabled: boolean;
   defaultPayTypeNote: string;
+  roundingRules: RoundingRules;
+  autoCheckout: AutoCheckout;
 };
 
 export async function getOrgSettings(entityId: string): Promise<OrgSettings | null> {
@@ -37,7 +47,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -70,6 +80,8 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     pushMasterEnabled: e.push_notifications_master_enabled,
     emailMasterEnabled: e.email_notifications_master_enabled,
     defaultPayTypeNote: e.default_pay_type_note,
+    roundingRules: rulesFromDb(e.rounding_rules) ?? DEFAULT_ROUNDING,
+    autoCheckout: autoCheckoutFromDb(e.auto_checkout) ?? DEFAULT_AUTO_CHECKOUT,
   };
 }
 
@@ -88,4 +100,48 @@ export async function countBranches(entityId: string): Promise<{ total: number; 
     supabase.from("branches").select("id", { count: "exact", head: true }).eq("entity_id", entityId).eq("is_active", true),
   ]);
   return { total: all.count ?? 0, active: active.count ?? 0 };
+}
+
+export type RuleOverrides = {
+  branches: { id: string; name: string; rounding: boolean; autoCheckout: boolean }[];
+  doctors: { id: string; name: string }[];
+};
+
+/** Which branches and permanent doctors set their own attendance rules. */
+export async function listRuleOverrides(): Promise<RuleOverrides> {
+  const supabase = await createClient();
+  const [b, d] = await Promise.all([
+    supabase
+      .from("branches")
+      .select("id, short_name, rounding_rules, auto_checkout")
+      .or("rounding_rules.not.is.null,auto_checkout.not.is.null")
+      .order("short_name")
+      .limit(50),
+    supabase
+      .from("doctors")
+      .select("id, full_name")
+      .not("rounding_rules", "is", null)
+      .eq("category_code", "permanent")
+      .order("full_name")
+      .limit(50),
+  ]);
+  return {
+    branches: (b.data ?? []).map((r) => ({
+      id: r.id,
+      name: r.short_name,
+      rounding: r.rounding_rules !== null,
+      autoCheckout: r.auto_checkout !== null,
+    })),
+    doctors: (d.data ?? []).map((r) => ({ id: r.id, name: r.full_name })),
+  };
+}
+
+/** The organisation's rounding and auto checkout defaults, for override forms. */
+export async function getAttendanceDefaults(entityId: string): Promise<{ rounding: RoundingRules; autoCheckout: AutoCheckout }> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("entities").select("rounding_rules, auto_checkout").eq("id", entityId).maybeSingle();
+  return {
+    rounding: rulesFromDb(data?.rounding_rules) ?? DEFAULT_ROUNDING,
+    autoCheckout: autoCheckoutFromDb(data?.auto_checkout) ?? DEFAULT_AUTO_CHECKOUT,
+  };
 }

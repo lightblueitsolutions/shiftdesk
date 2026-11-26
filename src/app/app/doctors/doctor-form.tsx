@@ -9,6 +9,8 @@ import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
+import { OverrideToggle, RoundingFields } from "@/components/settings/attendance-rule-fields";
+import type { RoundingRules } from "@/lib/attendance-rules";
 import { saveDoctorAction } from "@/lib/doctors/actions";
 import type { BranchChoice, DoctorCategory, DoctorDetail } from "@/lib/doctors/data";
 import { echoedList, type FormState } from "@/lib/forms";
@@ -20,10 +22,12 @@ type Props = {
   branches: BranchChoice[];
   managers: { id: string; fullName: string }[];
   canEditRates: boolean;
+  /** The organisation's rules, to prefill a new override. */
+  defaultRounding: RoundingRules;
   readOnly?: boolean;
 };
 
-export function DoctorForm({ doctor, initialCategory, branches, managers, canEditRates, readOnly = false }: Props) {
+export function DoctorForm({ doctor, initialCategory, branches, managers, canEditRates, defaultRounding, readOnly = false }: Props) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
     saveDoctorAction.bind(null, doctor?.id ?? null),
     null,
@@ -340,6 +344,26 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
             </div>
           </CardContent>
         </Card>
+
+        {permanent ? (
+          <Card>
+            <CardHeader>
+              <CardTitle as="h2">Rounding rules</CardTitle>
+              <CardDescription>Only permanent doctors can have their own. On-call doctors follow their branch.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5 sm:grid-cols-2">
+              <OverrideToggle
+                name="ownRounding"
+                label="This doctor rounds differently"
+                offHint="Follows the branch's rules, or the organisation's where the branch has none."
+                defaultOn={echoed ? echoed.ownRounding === "on" : doctor?.roundingRules != null}
+                disabled={isPending || readOnly}
+              >
+                <RoundingFields defaults={doctor?.roundingRules ?? defaultRounding} values={echoed} err={err} disabled={isPending || readOnly} />
+              </OverrideToggle>
+            </CardContent>
+          </Card>
+        ) : null}
       </fieldset>
 
       {readOnly ? null : (

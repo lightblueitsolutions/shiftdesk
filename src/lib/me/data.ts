@@ -18,11 +18,20 @@ export type DayRow = {
     actualOut: string | null;
     lateMinutes: number | null;
     lateTreatment: string;
+    /** Pay cut for lateness: effective start minus scheduled start, after the rounding rules. */
+    lateCutMinutes: number;
     regularMinutes: number | null;
     otMinutes: number | null;
+    autoCheckedOut: boolean;
   } | null;
   pendingRegularisation: boolean;
 };
+
+/** Minutes of pay cut for lateness, as stored (so it follows whichever rounding rules applied). */
+export function lateCut(scheduledIn: string | null, effectiveIn: string | null): number {
+  if (!scheduledIn || !effectiveIn) return 0;
+  return Math.max(0, Math.round((new Date(effectiveIn).getTime() - new Date(scheduledIn).getTime()) / 60_000));
+}
 
 /** One doctor's days from `from` to `to`, with attendance where recorded. RLS hides drafts from the doctor. */
 export async function doctorDays(doctorId: string, from: string, to: string): Promise<DayRow[]> {
@@ -30,7 +39,7 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
   const { data, error } = await supabase
     .from("shifts")
     .select(
-      "id, shift_date, day_type, start_time, end_time, note, publish_status, branches(short_name), attendance_records(status, actual_in_at, actual_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes), regularisation_requests(status)",
+      "id, shift_date, day_type, start_time, end_time, note, publish_status, branches(short_name), attendance_records(status, actual_in_at, actual_out_at, scheduled_in_at, effective_in_at, late_minutes, late_treatment, regular_minutes, ot_minutes, auto_checked_out), regularisation_requests(status)",
     )
     .eq("doctor_id", doctorId)
     .gte("shift_date", from)
@@ -42,6 +51,9 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
     status: string;
     actual_in_at: string | null;
     actual_out_at: string | null;
+    scheduled_in_at: string | null;
+    effective_in_at: string | null;
+    auto_checked_out: boolean;
     late_minutes: number | null;
     late_treatment: string;
     regular_minutes: number | null;
@@ -77,8 +89,10 @@ export async function doctorDays(doctorId: string, from: string, to: string): Pr
             actualOut: a.actual_out_at,
             lateMinutes: a.late_minutes,
             lateTreatment: a.late_treatment,
+            lateCutMinutes: lateCut(a.scheduled_in_at, a.effective_in_at),
             regularMinutes: a.regular_minutes,
             otMinutes: a.ot_minutes,
+            autoCheckedOut: a.auto_checked_out,
           }
         : null,
       pendingRegularisation: (s.regularisation_requests ?? []).some((r) => r.status === "pending"),

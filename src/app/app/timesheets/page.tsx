@@ -14,7 +14,6 @@ import { scheduleDoctors } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay, type TimesheetRow } from "@/lib/timesheets/data";
-import { lateRoundOff } from "@/lib/timesheets/engine";
 
 export const instant = false;
 
@@ -232,9 +231,9 @@ function LateBadge({ row }: { row: TimesheetRow }) {
     case "waived":
       return <Badge tone="warning">{r.lateMinutes} min late, waived</Badge>;
     case "deducted":
-      // The pay cut is the round-off band, not the raw minutes: 35 min late
-      // costs 30 min of pay (Demo audit B-08). Show both so they agree.
-      return <Badge tone="danger">{r.lateMinutes} min late, {lateRoundOff(r.lateMinutes ?? 0)} min unpaid</Badge>;
+      // The pay cut is the rounded amount, not the raw minutes: 35 min late
+      // costs 30 min of pay by default (Demo audit B-08). Show both so they agree.
+      return <Badge tone="danger">{r.lateMinutes} min late, {r.lateCutMinutes} min unpaid</Badge>;
     default:
       return <Badge tone="positive">On time</Badge>;
   }
@@ -242,6 +241,15 @@ function LateBadge({ row }: { row: TimesheetRow }) {
 
 function RowAction({ row, returnTo, live }: { row: TimesheetRow; returnTo: string; live: boolean }) {
   const r = row.record;
+  if (r?.actualIn && r.actualOut && r.autoCheckedOut) {
+    // Closed by auto checkout: paid to the scheduled end only (B-04). The
+    // real time goes in through a regularisation correction.
+    return (
+      <Link href={`/app/regularisation/new?shift=${row.shiftId}`} className="text-xs font-medium text-[var(--amber)] hover:underline">
+        Auto checked out · correct
+      </Link>
+    );
+  }
   if (r?.actualIn && r.actualOut) return <span className="text-xs text-muted-foreground">Done</span>;
   if (r?.status === "missed") return null;
   // "Now" only makes sense on the shift's own day (or the morning after a

@@ -12,7 +12,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { formatDay, formatTime, todayIn } from "@/lib/dates";
 import { doctorDays, scheduleDoctors, windowAround, type DayRow } from "@/lib/me/data";
-import { lateRoundOff } from "@/lib/timesheets/engine";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -203,10 +202,11 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                             // Say what it cost: the pay cut is the round-off
                             // band, already out of the hours shown (Demo audit B-03).
                             <Badge tone="warning">
-                              {a.lateMinutes} min late, {lateRoundOff(a.lateMinutes ?? 0)} min unpaid
+                              {a.lateMinutes} min late, {a.lateCutMinutes} min unpaid
                             </Badge>
                           ) : null}
                           {a?.lateTreatment === "waived" ? <Badge>{a.lateMinutes} min late, waived</Badge> : null}
+                          {a?.autoCheckedOut ? <Badge tone="warning">Auto checked out, no overtime</Badge> : null}
                           {d.pendingRegularisation ? (
                             <Badge tone="warning">Regularisation pending</Badge>
                           ) : !worked && self ? (
