@@ -585,7 +585,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           ) : (
             <EmptyState title="No recent entries" description="Check-ins from the last 7 days appear here." />
           )}
-          <Link href={scheduleHref} className="text-sm font-medium text-primary hover:underline">
+          <Link href={`${scheduleHref}#check-in-history`} className="text-sm font-medium text-primary hover:underline">
             View check-in history
           </Link>
         </CardContent>
@@ -601,7 +601,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()),
     );
     const timeOfDay = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-    const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
+    // Names are often stored with the title already ("Dr Test Doctor1"),
+    // which gave "Dr. Dr" (Demo audit 2.20). Strip it before adding ours.
+    const bare = user.fullName.trim().replace(/^dr\.?\s+/i, "");
+    const firstName = bare.split(/\s+/)[0] || bare;
     return `${timeOfDay}, Dr. ${firstName}`;
   })();
 

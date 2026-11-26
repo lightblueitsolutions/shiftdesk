@@ -159,7 +159,7 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Check-in history</h2>
+        <h2 id="check-in-history" className="scroll-mt-20 text-base font-semibold">Check-in history</h2>
         {history.length ? (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
