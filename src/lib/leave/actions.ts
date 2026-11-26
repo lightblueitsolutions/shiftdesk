@@ -138,9 +138,14 @@ export async function rejectLeaveAction(id: string, formData: FormData) {
 export async function withdrawLeaveAction(id: string) {
   await requireUser();
   const supabase = await createClient();
+  // Only an approved request touched the roster, so only say so then
+  // (Demo audit 2.20: a pending one claimed days were "put back").
+  const { data: before } = await supabase.from("leave_requests").select("status").eq("id", id).maybeSingle();
   await act(
     id,
     () => supabase.rpc("withdraw_leave", { p_request_id: id }),
-    "Withdrawn. Any approved days were put back on the roster as drafts.",
+    before?.status === "approved"
+      ? "Withdrawn. The approved days were put back on the roster as drafts."
+      : "Withdrawn.",
   );
 }

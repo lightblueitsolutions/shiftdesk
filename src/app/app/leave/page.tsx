@@ -107,7 +107,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
                   <LeaveStatusBadge status={r.status} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: user.entity.timezone })}
+                  {new Date(r.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone })}
                 </TableCell>
               </TableRow>
             ))}

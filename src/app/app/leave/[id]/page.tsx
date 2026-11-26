@@ -5,6 +5,7 @@ import { Check, ChevronLeft, Undo2, X } from "lucide-react";
 
 import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
 import { Button } from "@/components/ui/button";
+import { ConfirmFormButton } from "@/components/ui/confirm-form-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
@@ -146,15 +147,15 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
           <Textarea id="note" name="note" rows={2} maxLength={500} />
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {canWithdraw ? (
-              <Button formAction={withdrawLeaveAction.bind(null, leave.id)} variant="ghost" className="sm:mr-auto">
+              <ConfirmFormButton formAction={withdrawLeaveAction.bind(null, leave.id)} variant="ghost" className="sm:mr-auto" confirmLabel="Click again to withdraw">
                 <Undo2 />
                 Withdraw
-              </Button>
+              </ConfirmFormButton>
             ) : null}
-            <Button formAction={rejectLeaveAction.bind(null, leave.id)} variant="outline" className="text-destructive hover:text-destructive">
+            <ConfirmFormButton formAction={rejectLeaveAction.bind(null, leave.id)} variant="outline" className="text-destructive hover:text-destructive" confirmLabel="Click again to reject">
               <X />
               Reject
-            </Button>
+            </ConfirmFormButton>
             <Button formAction={approveLeaveAction.bind(null, leave.id)}>
               <Check />
               {step === "first" ? "Approve (1 of 2)" : "Approve"}
@@ -170,19 +171,19 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
 
       {!canDecide && canWithdraw && leave.status === "pending" ? (
         <form action={withdrawLeaveAction.bind(null, leave.id)} className="flex justify-end">
-          <Button type="submit" variant="outline">
+          <ConfirmFormButton variant="outline" confirmLabel="Click again to withdraw">
             <Undo2 />
             Withdraw
-          </Button>
+          </ConfirmFormButton>
         </form>
       ) : null}
 
       {canWithdraw && leave.status === "approved" ? (
         <form action={withdrawLeaveAction.bind(null, leave.id)} className="flex justify-end">
-          <Button type="submit" variant="outline">
+          <ConfirmFormButton variant="outline" confirmLabel="Click again: the days go back on the roster">
             <Undo2 />
             Withdraw approved leave
-          </Button>
+          </ConfirmFormButton>
         </form>
       ) : null}
     </div>
