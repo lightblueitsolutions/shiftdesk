@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 export type FeedbackKind = "complaint" | "review";
 
 export const CATEGORIES: Record<FeedbackKind, string[]> = {
-  complaint: ["Punctuality", "Patient handling", "Clinical conduct", "Communication", "Behaviour with staff", "Documentation", "Other"],
+  complaint: ["Punctuality", "Waiting time", "Patient handling", "Clinical conduct", "Communication", "Behaviour with staff", "Documentation", "Other"],
   review: ["Patient care", "Punctuality", "Communication", "Teamwork", "Other"],
 };
 
