@@ -9,8 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
+import { formatDay } from "@/lib/dates";
 import { approveLeaveAction, rejectLeaveAction, withdrawLeaveAction } from "@/lib/leave/actions";
-import { casualDaysUsed, getLeave, listLeaveDoctors } from "@/lib/leave/data";
+import { casualDaysUsed, getLeave, leaveConflicts, listLeaveDoctors } from "@/lib/leave/data";
 import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -32,12 +33,16 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
   // withdraw_leave lets the doctor and leave managers withdraw; it re-checks.
   const canWithdraw = leave.doctorId === user.doctorId || can(user, "leave.approve");
   const months = [...new Set(leave.dates.map((d) => d.slice(0, 7)))];
-  const [doctors, used] = await Promise.all([
+  const [doctors, used, conflicts] = await Promise.all([
     listLeaveDoctors(),
     leave.typeCode === "casual"
       ? Promise.all(months.map(async (m) => [m, await casualDaysUsed(leave.doctorId, m)] as const))
       : Promise.resolve([] as (readonly [string, number])[]),
+    leave.status === "pending" ? leaveConflicts(leave.doctorId, leave.dates) : Promise.resolve([]),
   ]);
+  // Filed after the first leave day: the approver should see that plainly (B-13).
+  const filedOn = new Date(leave.createdAt).toLocaleDateString("en-CA", { timeZone: user.entity.timezone });
+  const retroactive = leave.dates.length > 0 && leave.dates[0] < filedOn;
   const quota = doctors.find((d) => d.id === leave.doctorId)?.quota ?? 0;
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
@@ -66,12 +71,25 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
               <LeaveStatusBadge status={leave.status} />
               {leave.overQuota ? <Badge tone="danger">Over quota</Badge> : null}
               {leave.autoApproved ? <Badge>Auto-approved</Badge> : null}
+              {retroactive ? <Badge tone="warning">Filed after the date</Badge> : null}
             </div>
           </div>
           <div>
             <div className="text-muted-foreground">Dates</div>
             <div className="mt-1 font-medium">{leaveDates(leave.dates)}</div>
           </div>
+          {conflicts.length ? (
+            <div className="sm:col-span-2 rounded-md bg-[var(--amber-bg)] px-3 py-2 text-[var(--amber)]">
+              <div className="font-medium">Check before deciding</div>
+              <ul className="mt-1 list-disc pl-5">
+                {conflicts.map((c) => (
+                  <li key={c.date}>
+                    {formatDay(c.date)}: {c.kind === "worked" ? "already worked (there is a check-in)" : "no shift rostered"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
             <div className="text-muted-foreground">Reason</div>
             <div className="mt-1">{leave.reason ?? "—"}</div>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
-import { addDays, isIsoDate } from "@/lib/dates";
+import { addDays, formatDay, isIsoDate, todayIn } from "@/lib/dates";
 import { notifyLeaveDecision, notifyLeaveFiled, notifyLeaveSecondStage } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -52,10 +52,40 @@ export async function applyLeaveAction(_previous: FormState | null, formData: Fo
   if (Object.keys(fields).length) return { ok: false, error: "Check the highlighted fields.", fields, values };
 
   const supabase = await createClient();
+  const dates = range(values.from, to);
+
+  // Leave has to cover a day that needed covering (Demo audit B-13). A day
+  // already worked can't be leave, and a past day with no shift has nothing
+  // to be absent from. A future day with no shift is allowed: next month's
+  // roster may simply not be drafted yet.
+  const { data: days } = await supabase
+    .from("shifts")
+    .select("shift_date, attendance_records(actual_in_at)")
+    .eq("doctor_id", values.doctorId)
+    .eq("day_type", "working")
+    .in("shift_date", dates);
+  type D = { shift_date: string; attendance_records: { actual_in_at: string | null }[] | { actual_in_at: string | null } | null };
+  const rostered = new Set<string>();
+  const worked = new Set<string>();
+  for (const d of (days ?? []) as unknown as D[]) {
+    rostered.add(d.shift_date);
+    const a = Array.isArray(d.attendance_records) ? d.attendance_records[0] : d.attendance_records;
+    if (a?.actual_in_at) worked.add(d.shift_date);
+  }
+  const today = todayIn(user.entity.timezone);
+  const workedDay = dates.find((d) => worked.has(d));
+  if (workedDay) {
+    return { ok: false, error: `${formatDay(workedDay)} was already worked (there is a check-in), so it can't be leave.`, values };
+  }
+  const idleDay = dates.find((d) => d <= today && !rostered.has(d));
+  if (idleDay) {
+    return { ok: false, error: `There was no shift on ${formatDay(idleDay)}, so there is nothing to take leave from.`, values };
+  }
+
   const { data, error } = await supabase.rpc("apply_leave", {
     p_doctor_id: values.doctorId,
     p_leave_type: values.type,
-    p_dates: range(values.from, to),
+    p_dates: dates,
     p_reason: values.reason,
   });
   if (error) return { ok: false, error: error.message, values };

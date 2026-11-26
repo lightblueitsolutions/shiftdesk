@@ -197,3 +197,42 @@ export async function casualDaysUsed(doctorId: string, month: string): Promise<n
     .lt("leave_date", next.toISOString().slice(0, 10));
   return count ?? 0;
 }
+
+export type LeaveConflict = { date: string; kind: "worked" | "no_shift" };
+
+/**
+ * What an approver should know before deciding (Demo audit B-13): dates the
+ * doctor already worked, and dates with no shift to be absent from. A future
+ * date with no shift is reported too; the roster may just not be drafted.
+ */
+export async function leaveConflicts(doctorId: string, dates: string[]): Promise<LeaveConflict[]> {
+  if (!dates.length) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("shifts")
+    .select("shift_date, day_type, attendance_records(actual_in_at)")
+    .eq("doctor_id", doctorId)
+    .in("shift_date", dates)
+    .limit(62);
+  type D = {
+    shift_date: string;
+    day_type: string;
+    attendance_records: { actual_in_at: string | null }[] | { actual_in_at: string | null } | null;
+  };
+  const byDate = new Map<string, D[]>();
+  for (const d of (data ?? []) as unknown as D[]) byDate.set(d.shift_date, [...(byDate.get(d.shift_date) ?? []), d]);
+  const out: LeaveConflict[] = [];
+  for (const date of dates) {
+    const rows = byDate.get(date) ?? [];
+    const worked = rows.some((r) => {
+      const a = Array.isArray(r.attendance_records) ? r.attendance_records[0] : r.attendance_records;
+      return Boolean(a?.actual_in_at);
+    });
+    // An approved request has already turned its working shifts into
+    // 'leave', so a leave row counts as the day having had a shift.
+    const hadShift = rows.some((r) => r.day_type === "working" || r.day_type === "leave");
+    if (worked) out.push({ date, kind: "worked" });
+    else if (!hadShift) out.push({ date, kind: "no_shift" });
+  }
+  return out;
+}
