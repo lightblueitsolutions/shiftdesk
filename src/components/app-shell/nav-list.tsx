@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
+import { signOut } from "@/lib/auth/sign-out";
 import type { NavLink, NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -155,6 +156,18 @@ export function DrawerNav({ menu, admin }: { menu: NavMenu[]; admin: NavMenu | n
           );
         })}
       </div>
+      {/*
+        The account menu opens on hover, which a phone can't do, so the
+        mobile menu had no way to sign out (Demo audit 2.20).
+      */}
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10"
+      >
+        <LogOut className="size-4" />
+        Sign out
+      </button>
     </nav>
   );
 }

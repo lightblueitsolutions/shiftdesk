@@ -21,12 +21,17 @@ const DOT: Record<NotificationTone, string> = {
   neutral: "bg-[var(--track-off)]",
 };
 
+/**
+ * One absolute style for every line: the clock time today, otherwise the
+ * date and time. "1h ago" next to "24 Nov" read as two systems and didn't
+ * match the Decided time on the request (audit 2.20).
+ */
 function when(iso: string, timeZone: string) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 24 * 60) return `${Math.round(mins / 60)}h ago`;
-  return new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short" }).format(new Date(iso));
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+  const at = new Date(iso);
+  const time = new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit" }).format(at);
+  if (day(at) === day(new Date())) return time;
+  return `${new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short" }).format(at)}, ${time}`;
 }
 
 /**
@@ -41,6 +46,9 @@ export function NotificationsTile({ items, timeZone }: { items: NotificationItem
         <div className="flex items-center gap-2">
           <Bell className="size-4 text-[var(--navy)]" aria-hidden="true" />
           <CardTitle>Notifications</CardTitle>
+          {items.length ? (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">{items.length}</span>
+          ) : null}
         </div>
         <CardDescription>Updates from the last 7 days</CardDescription>
       </CardHeader>
@@ -53,7 +61,7 @@ export function NotificationsTile({ items, timeZone }: { items: NotificationItem
                   <span className={cn("size-2 shrink-0 rounded-full", DOT[n.tone])} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{n.text}</span>
                   <span className={cn("hidden shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold sm:inline", CHIP[n.tone])}>{n.kind}</span>
-                  <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground" suppressHydrationWarning>
+                  <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground" suppressHydrationWarning>
                     {when(n.at, timeZone)}
                   </span>
                 </Link>

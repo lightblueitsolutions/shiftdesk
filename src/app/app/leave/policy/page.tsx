@@ -24,6 +24,12 @@ export default async function LeavePolicyPage() {
         title="Leave Policy"
         description="Every doctor is paid a professional fee, so all leave is unpaid: it reduces paid hours and carries no other penalty."
       />
+      {/* Demo audit 2.20: the page never said who decides. */}
+      <p className="text-sm text-muted-foreground">
+        Who approves: the leave approvers set for the doctor&apos;s home branch in Settings → Approvals (one, or two in
+        sequence). Where none are set, any approver or leave manager at that branch can decide. Nobody decides their own
+        leave, and doctors set to auto-approve skip the step.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {types.map((t) => (
           <Card key={t.code}>

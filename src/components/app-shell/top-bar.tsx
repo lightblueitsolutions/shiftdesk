@@ -143,7 +143,13 @@ export function TopBar({
             </div>
             <div className="mx-1 my-1 h-px bg-border" />
             <PanelLink link={{ label: "Change Password", href: "/change-password", permission: "" }} pathname={pathname} />
-            {admin ? <PanelLink link={{ label: "Settings", href: admin.href, permission: "" }} pathname={pathname} /> : null}
+            {/* Without organisation settings the gear lands on Branches; say so rather than "Settings" (audit 2.20). */}
+            {admin ? (
+              <PanelLink
+                link={{ label: admin.href === "/app/settings" ? "Settings" : "Branches & Users", href: admin.href, permission: "" }}
+                pathname={pathname}
+              />
+            ) : null}
             <div className="mx-1 my-1 h-px bg-border" />
             {/*
               Merged back into the account menu (was its own standalone

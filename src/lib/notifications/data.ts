@@ -51,7 +51,7 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
     supabase
       .from("shift_swap_requests")
       .select(
-        "id, status, approver_user_id, updated_at, requester:doctors!shift_swap_requests_requester_fkey(full_name), counterparty:doctors!shift_swap_requests_counterparty_fkey(full_name), approver_name",
+        "id, status, approver_user_id, updated_at, requester_name, counterparty_name, approver_name",
       )
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
@@ -90,18 +90,18 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
     else items.push({ ...base, tone: "neutral", text: `${doctor(r.doctors)}’s time correction was ${r.status}` });
   }
 
-  type SwapRaw = { id: string; status: string; approver_user_id: string | null; updated_at: string; requester: Named; counterparty: Named; approver_name: string | null };
+  type SwapRaw = { id: string; status: string; approver_user_id: string | null; updated_at: string; requester_name: string | null; counterparty_name: string | null; approver_name: string | null };
   for (const r of (swaps.data ?? []) as unknown as SwapRaw[]) {
-    const pair = `${doctor(r.requester)} and ${doctor(r.counterparty)}`;
+    const pair = `${(r.requester_name ?? "A doctor")} and ${(r.counterparty_name ?? "A doctor")}`;
     const base = { key: `swap-${r.id}`, at: r.updated_at, kind: "Swap" as const, href: "/app/requests?view=swaps" };
     if (r.status === "approved") {
       // No approver on an approved swap means the entity lets doctors swap
       // between themselves without a manager signing it off.
       items.push({ ...base, tone: "positive", text: r.approver_user_id ? `Swap between ${pair} was approved ${by(r.approver_name)}` : `${pair} swapped shifts between themselves` });
     } else if (r.status === "pending_counterparty") {
-      items.push({ ...base, tone: "warning", text: `${doctor(r.requester)} asked ${doctor(r.counterparty)} to swap a shift` });
+      items.push({ ...base, tone: "warning", text: `${(r.requester_name ?? "A doctor")} asked ${(r.counterparty_name ?? "A doctor")} to swap a shift` });
     } else if (r.status === "pending_approver") {
-      items.push({ ...base, tone: "warning", text: `${doctor(r.counterparty)} accepted ${doctor(r.requester)}’s swap; awaiting a manager` });
+      items.push({ ...base, tone: "warning", text: `${(r.counterparty_name ?? "A doctor")} accepted ${(r.requester_name ?? "A doctor")}’s swap; awaiting a manager` });
     } else if (r.status === "rejected") {
       items.push({ ...base, tone: "danger", text: `Swap between ${pair} was declined` });
     } else {

@@ -159,7 +159,7 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Check-in history</h2>
+        <h2 id="check-in-history" className="scroll-mt-20 text-base font-semibold">Check-in history</h2>
         {history.length ? (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
@@ -191,6 +191,10 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                       </TableCell>
                       <TableCell className="text-right font-mono text-[13px] tabular-nums">
                         {worked ? hhmm((a.regularMinutes ?? 0) + (a.otMinutes ?? 0)) : "—"}
+                        {/* Overtime was folded into the total and never shown (audit 2.20). */}
+                        {worked && a.otMinutes ? (
+                          <div className="text-[11px] text-muted-foreground">incl. {hhmm(a.otMinutes)} OT</div>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-2">

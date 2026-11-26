@@ -156,10 +156,7 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
 
     case "attendance": {
       const att = byDoctor(await attendanceIn(scope, ids));
-      return {
-        columns: ["Doctor", "Recorded shifts", "Present", "Regularised", "Missed", "Unpaid", "Lates", "Lates waived", "Lates deducted", "Late minutes"],
-        numeric: [false, true, true, true, true, true, true, true, true, true],
-        rows: doctors
+      const rows = doctors
           .filter((d) => att.has(d.id))
           .map((d) => {
             const list = att.get(d.id)!;
@@ -170,7 +167,15 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
               tr("waived") + tr("deducted"), tr("waived"), tr("deducted"),
               list.reduce((t, a) => t + (a.late_treatment === "waived" || a.late_treatment === "deducted" ? (a.late_minutes ?? 0) : 0), 0),
             ];
-          }),
+          });
+      // A total row, so the CSV ties to the Attendance Log at a glance (audit 2.20).
+      const total = rows.length
+        ? [["Total", ...rows[0].slice(1).map((_, i) => rows.reduce((t, r) => t + Number(r[i + 1] ?? 0), 0))]]
+        : [];
+      return {
+        columns: ["Doctor", "Recorded shifts", "Present", "Regularised", "Missed", "Unpaid", "Lates", "Lates waived", "Lates deducted", "Late minutes"],
+        numeric: [false, true, true, true, true, true, true, true, true, true],
+        rows: [...rows, ...total],
       };
     }
 
@@ -219,8 +224,8 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
       for (const r of thisMonth ?? []) usedNow.set(r.doctor_id, (usedNow.get(r.doctor_id) ?? 0) + 1);
       const by = byDoctor(dates.filter((d) => ids.has(d.doctor_id)));
       return {
-        columns: ["Doctor", "Casual taken", "Emergency taken", "Pending approval", "Casual quota / month", "Casual left this month"],
-        numeric: [false, true, true, true, true, true],
+        columns: ["Doctor", "Casual taken", "Emergency taken", "Pending approval", "Casual quota / month", "Casual left this month", "Dates"],
+        numeric: [false, true, true, true, true, true, false],
         rows: doctors
           .filter((d) => by.has(d.id) || d.category === "permanent")
           .filter((d) => d.active || by.has(d.id))
@@ -228,7 +233,11 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
             const list = by.get(d.id) ?? [];
             const taken = (t: string) => list.filter((x) => x.leave_requests.status === "approved" && x.leave_requests.leave_type_code === t).length;
             const pending = list.filter((x) => x.leave_requests.status === "pending").length;
-            return [d.name, taken("casual"), taken("emergency"), pending, d.quota, Math.max(0, d.quota - (usedNow.get(d.id) ?? 0))];
+            // Which days, not just how many (audit 2.20). "(pending)" marks undecided ones.
+            const dates = list
+              .map((x) => `${x.leave_date.slice(8, 10)}/${x.leave_date.slice(5, 7)}${x.leave_requests.status === "pending" ? " (pending)" : ""}`)
+              .join(", ");
+            return [d.name, taken("casual"), taken("emergency"), pending, d.quota, Math.max(0, d.quota - (usedNow.get(d.id) ?? 0)), dates || "—"];
           }),
       };
     }
