@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth/session";
-import { addDays, todayIn } from "@/lib/dates";
+import { addDays, shiftHasEnded, todayIn } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 import { record } from "./record";
@@ -40,7 +40,7 @@ export async function selfClockAction(
     supabase.from("doctors").select("checkin_mode").eq("id", user.doctorId).maybeSingle(),
     supabase
       .from("shifts")
-      .select("id, doctor_id, branch_id, shift_date, day_type, attendance_records(actual_in_at, actual_out_at, status)")
+      .select("id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, attendance_records(actual_in_at, actual_out_at, status)")
       .eq("id", shiftId)
       .maybeSingle(),
   ]);
@@ -75,6 +75,11 @@ export async function selfClockAction(
 
   const att = Array.isArray(shift.attendance_records) ? shift.attendance_records[0] : shift.attendance_records;
   if (att?.actual_in_at && att.actual_out_at) return { ok: false, message: "This shift is already checked in and out." };
+  // Check-in closes when the shift ends; after that it is a missed shift and
+  // goes through regularisation (Demo audit B-06). Checking out stays open.
+  if (!att?.actual_in_at && shift.start_time && shift.end_time && shiftHasEnded(shift.shift_date, shift.start_time, shift.end_time, user.entity.timezone)) {
+    return { ok: false, message: "This shift has already ended. Use Regularisation to record the times you worked." };
+  }
 
   // A doctor cannot be checked into two shifts at once. There is no safe
   // auto-checkout for this (some doctors genuinely work through the night,

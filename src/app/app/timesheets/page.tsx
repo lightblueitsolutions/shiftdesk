@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
-import { addDays, formatDay, formatTime, isIsoDate, todayIn, wallTime } from "@/lib/dates";
+import { addDays, formatDay, formatTime, isIsoDate, shiftHasEnded, todayIn, wallTime } from "@/lib/dates";
 import { scheduleDoctors } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
@@ -170,7 +170,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                   {formatTime(r.start)} – {formatTime(r.end)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-xs">
-                  {r.record?.status === "missed" ? (
+                  {r.record?.status === "missed" || (!r.record?.actualIn && shiftHasEnded(r.date, r.start, r.end, tz)) ? (
                     <Badge tone="danger">Missed</Badge>
                   ) : r.record?.actualIn ? (
                     `${wallTime(r.record.actualIn, tz)} – ${wallTime(r.record.actualOut, tz) || "…"}`
@@ -190,7 +190,17 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
                 {canManage ? (
                   <TableCell className="text-right">
-                    <RowAction row={r} returnTo={here} live={r.date === today || r.date === addDays(today, -1)} />
+                    <RowAction
+                      row={r}
+                      returnTo={here}
+                      // "Now" only while the shift is running. Once it has
+                      // ended with no check-in it is missed: typed times or
+                      // the doctor's regularisation, never a fresh check-in.
+                      live={
+                        (r.date === today || r.date === addDays(today, -1)) &&
+                        (Boolean(r.record?.actualIn) || !shiftHasEnded(r.date, r.start, r.end, tz))
+                      }
+                    />
                   </TableCell>
                 ) : null}
               </TableRow>

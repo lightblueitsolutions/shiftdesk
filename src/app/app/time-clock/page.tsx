@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { addDays, formatDay, formatTime, todayIn } from "@/lib/dates";
+import { addDays, formatDay, formatTime, shiftHasEnded, todayIn } from "@/lib/dates";
 import { doctorDays } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { getCheckinOverdueHours } from "@/lib/settings/data";
@@ -18,6 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import { checkInAction, checkOutAction } from "@/lib/timesheets/actions";
 import { getDay } from "@/lib/timesheets/data";
 
+import { MissedShiftPrompt } from "@/components/timesheets/missed-prompt";
 import { SelfClock } from "@/components/timesheets/self-clock";
 
 export const instant = false;
@@ -78,6 +79,8 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
                   </div>
                   {done ? (
                     <Badge tone="positive">Done</Badge>
+                  ) : !a?.actualIn && d.start && d.end && shiftHasEnded(d.date, d.start, d.end, tz) ? (
+                    <MissedShiftPrompt shiftId={d.shiftId} pending={d.pendingRegularisation} />
                   ) : me?.checkin_mode === "self" ? (
                     <SelfClock shiftId={d.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} overdueHours={overdueHours} />
                   ) : (

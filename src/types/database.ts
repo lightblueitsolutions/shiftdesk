@@ -2753,6 +2753,10 @@ export type Database = {
         Args: { p_doctor_id: string; p_leave_type: string; p_dates: string[]; p_reason: string }
         Returns: string
       }
+      mark_missed_shifts: {
+        Args: never
+        Returns: number
+      }
       my_feedback: {
         Args: never
         Returns: {

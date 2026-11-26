@@ -10,6 +10,7 @@ import { LiveClock } from "@/components/dashboard/live-clock";
 import { QuickFeedbackButton } from "@/components/dashboard/quick-feedback-button";
 import { NotificationsTile } from "@/components/dashboard/notifications-tile";
 import { WhosWorking, type BoardRow } from "@/components/dashboard/whos-working";
+import { MissedShiftPrompt } from "@/components/timesheets/missed-prompt";
 import { SelfClock } from "@/components/timesheets/self-clock";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +23,7 @@ import {
 import { Badge, EmptyState } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
-import { addDays, formatDay, formatTime, todayIn, wallTime } from "@/lib/dates";
+import { addDays, formatDay, formatTime, shiftHasEnded, todayIn, wallTime } from "@/lib/dates";
 import { CATEGORIES, doctorBranchOptions } from "@/lib/feedback/data";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
@@ -211,7 +212,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
             <LiveClock timeZone={tz} hour12 />
           )}
 
-          {done2 ? null : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
+          {done2 ? null : !a?.actualIn && d?.start && d.end && shiftHasEnded(d.date, d.start, d.end, tz) ? (
+            <MissedShiftPrompt shiftId={d.shiftId} pending={d.pendingRegularisation} tone="light" />
+          ) : isOwnDoctor && doctorMeta.data?.checkin_mode === "self" ? (
             <SelfClock shiftId={d!.shiftId} checkedIn={Boolean(a?.actualIn)} actualInAt={a?.actualIn ?? null} overdueHours={overdueHours} tone="light" />
           ) : a?.actualIn ? (
             <Badge tone="warning">Checked in</Badge>

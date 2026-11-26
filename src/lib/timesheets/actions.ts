@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
-import { addDays, zonedInstant } from "@/lib/dates";
+import { addDays, shiftHasEnded, zonedInstant } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +45,16 @@ export async function checkInAction(shiftId: string, formData: FormData) {
   // Same guard as the doctor's own check-in: one open shift at a time. The
   // counter used to be the way round it, which is how a forgotten checkout
   // turned into a 24-hour record (Demo audit B-04).
-  const { data: shift } = await supabase.from("shifts").select("doctor_id").eq("id", shiftId).maybeSingle();
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select("doctor_id, shift_date, start_time, end_time")
+    .eq("id", shiftId)
+    .maybeSingle();
+  // A shift that has ended with no check-in is missed (Demo audit B-06: the
+  // counter could still check a doctor in 6.5 h after the shift ended).
+  if (shift?.start_time && shift.end_time && shiftHasEnded(shift.shift_date, shift.start_time, shift.end_time, user.entity.timezone)) {
+    redirect(backTo(formData, "This shift has already ended. Enter the times worked with Correct, or have the doctor regularise it."));
+  }
   if (shift) {
     const { data: open } = await supabase
       .from("attendance_records")
