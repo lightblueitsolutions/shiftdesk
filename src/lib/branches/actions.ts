@@ -7,6 +7,7 @@ import { z } from "zod";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { optionalPhone } from "@/lib/phone";
+import { autoCheckoutToDb, parseAutoCheckoutForm, parseRulesForm, rulesToDb } from "@/lib/attendance-rules";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
 
 /**
@@ -50,11 +51,6 @@ const branchSchema = z.object({
     .optional()
     .transform((v) => v || null),
   isActive: z.coerce.boolean(),
-  roundOffStepMinutes: z.coerce
-    .number()
-    .int("Use a whole number of minutes.")
-    .min(1, "Round-off must be at least 1 minute.")
-    .max(60, "Round-off cannot exceed 60 minutes."),
   minWeeklyOffDays: z.coerce
     .number()
     .int("Use a whole number of days.")
@@ -115,7 +111,6 @@ function readForm(formData: FormData) {
     email: String(formData.get("email") ?? ""),
     branchManagerUserId: String(formData.get("branchManagerUserId") ?? ""),
     isActive: formData.get("isActive") === "on",
-    roundOffStepMinutes: String(formData.get("roundOffStepMinutes") ?? ""),
     minWeeklyOffDays: String(formData.get("minWeeklyOffDays") ?? ""),
     minRestMinutes: String(formData.get("minRestMinutes") ?? ""),
     maxHoursPerDay: String(formData.get("maxHoursPerDay") ?? ""),
@@ -141,11 +136,20 @@ export async function saveBranchAction(
   }
 
   const parsed = branchSchema.safeParse(readForm(formData));
-  if (!parsed.success) {
+  // Rounding and auto checkout overrides: only read while their switch is on.
+  const ownRounding = formData.get("ownRounding") === "on";
+  const ownAuto = formData.get("ownAutoCheckout") === "on";
+  const rules = ownRounding ? parseRulesForm(formData) : null;
+  const auto = ownAuto ? parseAutoCheckoutForm(formData) : null;
+  if (!parsed.success || (rules && !rules.ok) || (auto && !auto.ok)) {
     return {
       ok: false,
       error: "Check the highlighted fields.",
-      fields: fieldErrors(parsed.error),
+      fields: {
+        ...(parsed.success ? {} : fieldErrors(parsed.error)),
+        ...(rules && !rules.ok ? rules.fields : {}),
+        ...(auto && !auto.ok ? auto.fields : {}),
+      },
       values: formValues(formData),
     };
   }
@@ -160,7 +164,6 @@ export async function saveBranchAction(
     email: v.email,
     branch_manager_user_id: v.branchManagerUserId,
     is_active: v.isActive,
-    round_off_step_minutes: v.roundOffStepMinutes,
     min_weekly_off_days: v.minWeeklyOffDays,
     min_rest_minutes: v.minRestMinutes,
     max_hours_per_day: v.maxHoursPerDay,
@@ -171,6 +174,8 @@ export async function saveBranchAction(
     late_alert_recipient_user_id: v.lateAlertRecipientUserId,
     scheduled_alert_recipient_user_id: v.scheduledAlertRecipientUserId,
     push_notifications_enabled: v.pushNotificationsEnabled,
+    rounding_rules: rules?.ok ? rulesToDb(rules.value) : null,
+    auto_checkout: auto?.ok ? autoCheckoutToDb(auto.value) : null,
   };
 
   const supabase = await createClient();

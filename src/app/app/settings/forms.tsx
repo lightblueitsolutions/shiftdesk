@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
+
+import { AutoCheckoutFields, RoundingFields } from "@/components/settings/attendance-rule-fields";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/forms";
-import { saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
-import type { OrgSettings } from "@/lib/settings/data";
+import { saveAttendanceRulesAction, saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
+import type { OrgSettings, RuleOverrides } from "@/lib/settings/data";
 
 function useForm(action: (p: FormState | null, f: FormData) => Promise<FormState>) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(action, null);
@@ -203,6 +206,66 @@ export function RequestsForm({ s }: { s: OrgSettings }) {
               <option value="doctor_only">Doctors only</option>
             </Select>
           </label>
+        </CardContent>
+      </Card>
+      <Save pending={isPending} />
+    </form>
+  );
+}
+
+export function AttendanceRulesForm({ s, overrides }: { s: OrgSettings; overrides: RuleOverrides }) {
+  const { formAction, isPending, failed, err, v } = useForm(saveAttendanceRulesAction);
+  return (
+    <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
+      {failed ? <FormError>{failed.error}</FormError> : null}
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <h2 className="text-base font-semibold">Rounding rules</h2>
+            <p className="text-sm text-muted-foreground">
+              Used for every doctor, permanent and on-call. A branch can set its own on its Branch Master page, and a
+              permanent doctor can have their own on their profile. Changes apply to check-ins recorded from now on.
+            </p>
+          </div>
+          <RoundingFields defaults={s.roundingRules} values={v} err={err} disabled={isPending} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <h2 className="text-base font-semibold">Auto checkout</h2>
+            <p className="text-sm text-muted-foreground">A branch can set its own on its Branch Master page. Checked every 5 minutes.</p>
+          </div>
+          <AutoCheckoutFields defaults={s.autoCheckout} values={v} err={err} disabled={isPending} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="flex flex-col gap-3 pt-6 text-sm">
+          <h2 className="text-base font-semibold">Where these are overridden</h2>
+          {overrides.branches.length === 0 && overrides.doctors.length === 0 ? (
+            <p className="text-muted-foreground">Nowhere: every branch and doctor follows the rules above.</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {overrides.branches.map((b) => (
+                <li key={b.id}>
+                  <Link href={`/app/branches/${b.id}`} className="font-medium text-primary hover:underline">
+                    {b.name}
+                  </Link>{" "}
+                  <span className="text-muted-foreground">
+                    (branch: {[b.rounding ? "rounding" : "", b.autoCheckout ? "auto checkout" : ""].filter(Boolean).join(" and ")})
+                  </span>
+                </li>
+              ))}
+              {overrides.doctors.map((d) => (
+                <li key={d.id}>
+                  <Link href={`/app/doctors/${d.id}`} className="font-medium text-primary hover:underline">
+                    {d.name}
+                  </Link>{" "}
+                  <span className="text-muted-foreground">(own rounding)</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
       <Save pending={isPending} />

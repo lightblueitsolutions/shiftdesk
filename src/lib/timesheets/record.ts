@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { CurrentUser } from "@/lib/auth/session";
+import { resolveRules } from "@/lib/attendance-rules";
 import { addDays, zonedInstant } from "@/lib/dates";
 import { notifyLateCheckinAlert } from "@/lib/email/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,7 +40,9 @@ export async function record(
   const supabase = times.mode === "self" ? createAdminClient() : await createClient();
   const { data: shift } = await supabase
     .from("shifts")
-    .select("id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, doctors(late_waiver_quota, full_name)")
+    .select(
+      "id, doctor_id, branch_id, shift_date, start_time, end_time, day_type, doctors(late_waiver_quota, full_name, category_code, rounding_rules), branches(rounding_rules)",
+    )
     .eq("id", shiftId)
     .eq("entity_id", user.entity.id)
     .maybeSingle();
@@ -55,7 +58,7 @@ export async function record(
   const monthStart = `${shift.shift_date.slice(0, 7)}-01`;
   const nextMonth = new Date(`${monthStart}T00:00:00Z`);
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-  const [{ data: existing }, { count: waivedElsewhere }] = await Promise.all([
+  const [{ data: existing }, { count: waivedElsewhere }, { data: entity }] = await Promise.all([
     supabase
       .from("attendance_records")
       .select("id, late_treatment")
@@ -71,8 +74,16 @@ export async function record(
       .neq("shift_id", shiftId)
       .gte("work_date", monthStart)
       .lt("work_date", nextMonth.toISOString().slice(0, 10)),
+    supabase.from("entities").select("rounding_rules").eq("id", user.entity.id).maybeSingle(),
   ]);
   const quota = shift.doctors?.late_waiver_quota ?? 0;
+  // Permanent doctor's own rules, else the branch's, else the organisation's.
+  const rules = resolveRules({
+    entity: entity?.rounding_rules,
+    branch: shift.branches?.rounding_rules,
+    doctor: shift.doctors?.rounding_rules,
+    category: shift.doctors?.category_code,
+  });
 
   // An approved regularisation arrives here as ordinary actual times, so the
   // round-off bands and the waiver quota apply to it like any other shift.
@@ -82,6 +93,7 @@ export async function record(
     actualIn: times.actualIn,
     actualOut: times.actualOut,
     waiverAvailable: existing?.late_treatment === "waived" || (waivedElsewhere ?? 0) < quota,
+    rules,
   });
   const row = {
     shift_id: shiftId,
@@ -100,6 +112,8 @@ export async function record(
     late_treatment: c.lateTreatment,
     regular_minutes: c.regularMinutes,
     ot_minutes: c.otMinutes,
+    // Real times replace an auto checkout's placeholder (B-04).
+    auto_checked_out: false,
     checkin_mode_used: times.mode ?? ("counter" as const),
     ...(times.position
       ? {

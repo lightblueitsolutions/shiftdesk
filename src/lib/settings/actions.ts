@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { fieldErrors, type FormState } from "@/lib/forms";
+import { autoCheckoutToDb, parseAutoCheckoutForm, parseRulesForm, rulesToDb } from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 import { timeZones } from "@/lib/settings/zones";
 import { optionalPhone } from "@/lib/phone";
@@ -142,6 +143,27 @@ export async function saveRequestsAction(_p: FormState | null, formData: FormDat
       shift_offer_initiator_mode: mode as "doctor_only" | "staff_only" | "both",
     },
     "requests",
+    user.entity.id,
+  );
+}
+
+/** Settings > Attendance Rules: the organisation's rounding and auto checkout defaults. */
+export async function saveAttendanceRulesAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const values = strings(formData);
+  const rules = parseRulesForm(formData);
+  const auto = parseAutoCheckoutForm(formData);
+  if (!rules.ok || !auto.ok) {
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      fields: { ...(rules.ok ? {} : rules.fields), ...(auto.ok ? {} : auto.fields) },
+      values,
+    };
+  }
+  return save(
+    { rounding_rules: rulesToDb(rules.value), auto_checkout: autoCheckoutToDb(auto.value) },
+    "attendance",
     user.entity.id,
   );
 }

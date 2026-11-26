@@ -11,6 +11,7 @@ import {
   Repeat,
   ScrollText,
   ShieldCheck,
+  Timer,
   UserCog,
   UsersRound,
   Workflow,
@@ -27,6 +28,7 @@ export const SETTINGS_TABS = [
   { value: "wage", label: "Wage & Tax" },
   { value: "requests", label: "Shift Swap & Offer" },
   { value: "approvals", label: "Approval Rules" },
+  { value: "attendance", label: "Attendance Rules" },
   { value: "notifications", label: "Notifications" },
 ] as const;
 
@@ -76,6 +78,7 @@ export const SETTINGS_GROUPS: Group[] = [
     items: [
       { key: "requests", label: "Shift Swap & Offer", icon: Repeat, tab: "requests", permission: ORG_SETTINGS },
       { key: "approvals", label: "Approval Rules", icon: Workflow, tab: "approvals", permission: ORG_SETTINGS },
+      { key: "attendance", label: "Attendance Rules", icon: Timer, tab: "attendance", permission: ORG_SETTINGS },
     ],
   },
   {

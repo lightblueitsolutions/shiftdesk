@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AutoCheckoutFields, OverrideToggle, RoundingFields } from "@/components/settings/attendance-rule-fields";
+import type { AutoCheckout, RoundingRules } from "@/lib/attendance-rules";
 import type { BranchDetail } from "@/lib/branches/data";
 import { saveBranchAction } from "@/lib/branches/actions";
 import type { FormState } from "@/lib/forms";
@@ -19,9 +21,11 @@ type Manager = { id: string; fullName: string; username: string };
 export function BranchForm({
   branch,
   managers,
+  orgDefaults,
 }: {
   branch: BranchDetail | null;
   managers: Manager[];
+  orgDefaults: { rounding: RoundingRules; autoCheckout: AutoCheckout };
 }) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
     saveBranchAction.bind(null, branch?.id ?? null),
@@ -120,11 +124,6 @@ export function BranchForm({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
-          <Field label="Round-off step (minutes)" required hint="Worked time is rounded to this step." error={err("roundOffStepMinutes")}>
-            {(p) => (
-              <Input {...p} name="roundOffStepMinutes" type="number" inputMode="numeric" min={1} max={60} defaultValue={val("roundOffStepMinutes", branch?.roundOffStepMinutes ?? 30)} required disabled={isPending} />
-            )}
-          </Field>
           <Field label="Minimum weekly off days" required error={err("minWeeklyOffDays")}>
             {(p) => (
               <Input {...p} name="minWeeklyOffDays" type="number" inputMode="numeric" min={0} max={7} defaultValue={val("minWeeklyOffDays", branch?.minWeeklyOffDays ?? 1)} required disabled={isPending} />
@@ -150,6 +149,35 @@ export function BranchForm({
               <Input {...p} name="defaultLateWaiverQuota" type="number" inputMode="numeric" min={0} defaultValue={val("defaultLateWaiverQuota", branch?.defaultLateWaiverQuota ?? 0)} required disabled={isPending} />
             )}
           </Field>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Attendance rules</CardTitle>
+          <CardDescription>
+            Leave these off to follow Settings &gt; Attendance Rules. A permanent doctor&apos;s own rounding still wins.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5 sm:grid-cols-2">
+          <OverrideToggle
+            name="ownRounding"
+            label="This branch rounds differently"
+            offHint="Follows the organisation's rounding rules."
+            defaultOn={failed?.values ? failed.values.ownRounding === "on" : branch?.roundingRules != null}
+            disabled={isPending}
+          >
+            <RoundingFields defaults={branch?.roundingRules ?? orgDefaults.rounding} values={failed?.values} err={err} disabled={isPending} />
+          </OverrideToggle>
+          <OverrideToggle
+            name="ownAutoCheckout"
+            label="This branch has its own auto checkout"
+            offHint="Follows the organisation's auto checkout."
+            defaultOn={failed?.values ? failed.values.ownAutoCheckout === "on" : branch?.autoCheckout != null}
+            disabled={isPending}
+          >
+            <AutoCheckoutFields defaults={branch?.autoCheckout ?? orgDefaults.autoCheckout} values={failed?.values} err={err} disabled={isPending} />
+          </OverrideToggle>
         </CardContent>
       </Card>
 

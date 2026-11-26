@@ -7,6 +7,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { todayIn } from "@/lib/dates";
 import { getDoctor, listBranchChoices, listManagers } from "@/lib/doctors/data";
 
+import { getAttendanceDefaults } from "@/lib/settings/data";
 import { DoctorForm } from "../doctor-form";
 import { DoctorLoginCard } from "./login-card";
 
@@ -30,7 +31,11 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
   if (!doctor) notFound();
 
   const canManage = can(user, "doctors.manage");
-  const [branches, managers] = await Promise.all([listBranchChoices(), canManage ? listManagers() : []]);
+  const [branches, managers, orgDefaults] = await Promise.all([
+    listBranchChoices(),
+    canManage ? listManagers() : [],
+    getAttendanceDefaults(user.entity.id),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -54,6 +59,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
         branches={branches}
         managers={managers}
         canEditRates={can(user, "settings.wage.manage")}
+        defaultRounding={orgDefaults.rounding}
         readOnly={!canManage}
       />
       {doctor.category === "permanent" ? (

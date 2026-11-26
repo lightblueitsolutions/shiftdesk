@@ -1,5 +1,6 @@
 import "server-only";
 
+import { autoCheckoutFromDb, rulesFromDb, type AutoCheckout, type RoundingRules } from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 
 export type BranchListRow = {
@@ -24,6 +25,9 @@ export type BranchDetail = {
   isActive: boolean;
   branchManagerUserId: string | null;
   roundOffStepMinutes: number;
+  /** Null: follows the organisation. */
+  roundingRules: RoundingRules | null;
+  autoCheckout: AutoCheckout | null;
   minWeeklyOffDays: number;
   minRestMinutes: number | null;
   maxHoursPerDay: number | null;
@@ -39,7 +43,7 @@ export type BranchDetail = {
 const LIST_COLUMNS =
   "id, full_name, short_name, branch_code, phone, email, is_active, branch_manager_user_id";
 
-const DETAIL_COLUMNS = `${LIST_COLUMNS}, address, round_off_step_minutes, min_weekly_off_days, min_rest_minutes, max_hours_per_day, default_casual_leave_quota, default_late_waiver_quota, late_alert_threshold_minutes, late_alert_occurrences, late_alert_recipient_user_id, scheduled_alert_recipient_user_id, push_notifications_enabled`;
+const DETAIL_COLUMNS = `${LIST_COLUMNS}, address, round_off_step_minutes, min_weekly_off_days, min_rest_minutes, max_hours_per_day, default_casual_leave_quota, default_late_waiver_quota, late_alert_threshold_minutes, late_alert_occurrences, late_alert_recipient_user_id, scheduled_alert_recipient_user_id, push_notifications_enabled, rounding_rules, auto_checkout`;
 
 /**
  * Every branch the caller may see.
@@ -114,6 +118,8 @@ export async function getBranch(id: string): Promise<BranchDetail | null> {
     isActive: data.is_active,
     branchManagerUserId: data.branch_manager_user_id,
     roundOffStepMinutes: data.round_off_step_minutes,
+    roundingRules: rulesFromDb(data.rounding_rules),
+    autoCheckout: autoCheckoutFromDb(data.auto_checkout),
     minWeeklyOffDays: data.min_weekly_off_days,
     minRestMinutes: data.min_rest_minutes,
     maxHoursPerDay: data.max_hours_per_day,

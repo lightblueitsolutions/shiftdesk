@@ -1,6 +1,6 @@
 import "server-only";
 
-import { addDays, mondayOf, shiftMinutes } from "@/lib/dates";
+import { addDays, shiftMinutes, weekStartOf } from "@/lib/dates";
 import { findConsecutiveRuns, hoursFromMinutes } from "@/lib/reports/calculations";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,7 +15,7 @@ export const REPORTS = [
   { key: "attendance", title: "Attendance", description: "Shifts worked, missed and regularised, with lates waived and deducted." },
   { key: "schedule-vs-actual", title: "Schedule vs. Actual", description: "Scheduled hours against effective hours paid, per doctor." },
   { key: "leave", title: "Time-Off Summary", description: "Leave taken and pending per doctor, and casual quota left this month." },
-  { key: "ot-weekly", title: "Weekly Overtime", description: "Overtime hours per doctor, rolled up by week (Monday to Sunday)." },
+  { key: "ot-weekly", title: "Weekly Overtime", description: "Overtime hours per doctor, rolled up by week (Sunday to Saturday, the same week as the roster)." },
   { key: "ot-monthly", title: "Monthly Overtime", description: "Overtime hours per doctor, rolled up by month." },
   { key: "seventh-day", title: "7th Consecutive Day", description: "Doctors rostered seven or more days in a row with no day off." },
 ] as const;
@@ -245,7 +245,7 @@ export async function buildReport(key: ReportKey, scope: Scope, today: string): 
     case "ot-weekly":
     case "ot-monthly": {
       const att = (await attendanceIn(scope, ids)).filter((a) => (a.ot_minutes ?? 0) > 0);
-      const bucket = (date: string) => (key === "ot-weekly" ? mondayOf(date) : date.slice(0, 7));
+      const bucket = (date: string) => (key === "ot-weekly" ? weekStartOf(date) : date.slice(0, 7));
       const sums = new Map<string, { doctor: string; bucket: string; minutes: number; shifts: number }>();
       const names = new Map(doctors.map((d) => [d.id, d.name]));
       for (const a of att) {
