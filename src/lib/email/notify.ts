@@ -431,3 +431,27 @@ export async function notifyLateCheckinAlert(params: {
     ),
   });
 }
+
+/**
+ * A complaint was just shown to the doctor it is about (Demo audit B-16).
+ * Names neither who logged it nor who shared it: the doctor must never learn
+ * that (workflow decision, 15 Nov 2026).
+ */
+export async function notifyFeedbackShared(feedbackId: string, actorUserId?: string | null): Promise<void> {
+  const { data: f } = await db()
+    .from("doctor_feedback")
+    .select("entity_id, doctor_id, branch_id, kind, category, category_other, is_visible_to_doctor")
+    .eq("id", feedbackId)
+    .maybeSingle();
+  if (!f || f.kind !== "complaint" || !f.is_visible_to_doctor) return;
+  const category = (f.category === "other" ? f.category_other : f.category)?.replace(/_/g, " ") ?? "new";
+  await dispatch({
+    entityId: f.entity_id,
+    event: "feedback_shared",
+    branchId: f.branch_id,
+    doctorIds: [f.doctor_id],
+    vars: { category },
+    url: "/app/feedback/mine",
+    actorUserId,
+  });
+}
