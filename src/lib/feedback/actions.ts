@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { notifyFeedbackShared } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
@@ -74,6 +75,7 @@ export async function setVisibilityAction(id: string, visible: boolean) {
     .update({ is_visible_to_doctor: visible, visibility_set_by_user_id: user.userId, visibility_set_at: new Date().toISOString() })
     .eq("id", id)
     .select("id");
+  if (!error && data?.length && visible) await notifyFeedbackShared(id, user.userId);
   revalidatePath("/app/feedback", "layout");
   const notice = error
     ? `Could not change visibility: ${error.message}`

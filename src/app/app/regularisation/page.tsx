@@ -81,8 +81,10 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
                 <TableHead>Doctor</TableHead>
                 <TableHead>Shift</TableHead>
                 <TableHead>Scheduled</TableHead>
-                <TableHead>Submitted</TableHead>
+                {/* The times the doctor says they worked, not when they filed (B-17). */}
+                <TableHead>Times claimed</TableHead>
                 <TableHead>Status</TableHead>
+                {status !== "pending" ? <TableHead>Decided</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -106,6 +108,20 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
                   <TableCell>
                     <RegStatusBadge status={r.status} />
                   </TableCell>
+                  {status !== "pending" ? (
+                    <TableCell className="text-xs">
+                      {r.decidedAt ? (
+                        <>
+                          <div>{r.approverName ?? "—"}</div>
+                          <div className="text-muted-foreground">
+                            {new Date(r.decidedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz })}
+                          </div>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>

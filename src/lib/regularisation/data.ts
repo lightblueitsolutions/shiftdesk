@@ -28,7 +28,7 @@ export type RegRow = {
 };
 
 const COLUMNS =
-  "id, doctor_id, shift_id, submitted_in_at, submitted_out_at, reason, status, decision_note, created_at, decided_at, doctors(full_name), shifts(shift_date, start_time, end_time, branches(short_name)), approver:users!regularisation_requests_approver_fkey(full_name), first_approved_at, first:users!regularisation_requests_first_approver_fkey(full_name)";
+  "id, doctor_id, shift_id, submitted_in_at, submitted_out_at, reason, status, decision_note, created_at, decided_at, doctors(full_name), shifts(shift_date, start_time, end_time, branches(short_name)), approver_name, first_approved_at, first_approver_name";
 
 type Raw = {
   id: string;
@@ -43,9 +43,9 @@ type Raw = {
   decided_at: string | null;
   doctors: { full_name: string } | null;
   shifts: { shift_date: string; start_time: string | null; end_time: string | null; branches: { short_name: string } | null } | null;
-  approver: { full_name: string } | null;
+  approver_name: string | null;
   first_approved_at: string | null;
-  first: { full_name: string } | null;
+  first_approver_name: string | null;
 };
 
 function toRow(r: Raw): RegRow {
@@ -63,9 +63,9 @@ function toRow(r: Raw): RegRow {
     reason: r.reason,
     status: r.status,
     decisionNote: r.decision_note,
-    approverName: r.approver?.full_name ?? null,
+    approverName: r.approver_name ?? null,
     firstApprovedAt: r.first_approved_at,
-    firstApproverName: r.first?.full_name ?? null,
+    firstApproverName: r.first_approver_name ?? null,
     createdAt: r.created_at,
     decidedAt: r.decided_at,
   };

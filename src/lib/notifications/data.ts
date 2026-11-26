@@ -20,7 +20,9 @@ const WINDOW_DAYS = 7;
 const LIMIT = 6;
 
 const doctor = (n: Named) => n?.full_name ?? "A doctor";
-const by = (n: Named) => (n?.full_name ? `by ${n.full_name}` : "by a manager");
+// The decider's name comes from the approver_name computed field, which a
+// doctor can read even though users RLS hides the approver's row (B-17).
+const by = (name: string | null) => (name ? `by ${name}` : "by a manager");
 
 /**
  * The dashboard's information feed: the latest state of every leave,
@@ -36,27 +38,27 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
   const [leave, reg, swaps, offers] = await Promise.all([
     supabase
       .from("leave_requests")
-      .select("id, status, auto_approved, days_count, updated_at, doctors(full_name), leave_types(name), approver:users!leave_requests_approver_fkey(full_name)")
+      .select("id, status, auto_approved, days_count, updated_at, doctors(full_name), leave_types(name), approver_name")
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("regularisation_requests")
-      .select("id, status, updated_at, doctors(full_name), approver:users!regularisation_requests_approver_fkey(full_name)")
+      .select("id, status, updated_at, doctors(full_name), approver_name")
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("shift_swap_requests")
       .select(
-        "id, status, approver_user_id, updated_at, requester:doctors!shift_swap_requests_requester_fkey(full_name), counterparty:doctors!shift_swap_requests_counterparty_fkey(full_name), approver:users!shift_swap_requests_approver_fkey(full_name)",
+        "id, status, approver_user_id, updated_at, requester:doctors!shift_swap_requests_requester_fkey(full_name), counterparty:doctors!shift_swap_requests_counterparty_fkey(full_name), approver_name",
       )
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(LIMIT),
     supabase
       .from("shift_offers")
-      .select("id, status, updated_at, shifts(shift_date), approver:users!shift_offers_approver_fkey(full_name)")
+      .select("id, status, updated_at, shifts(shift_date), approver_name")
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(LIMIT),
@@ -64,14 +66,14 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
 
   const items: NotificationItem[] = [];
 
-  type LeaveRaw = { id: string; status: string; auto_approved: boolean; days_count: number; updated_at: string; doctors: Named; leave_types: { name: string } | null; approver: Named };
+  type LeaveRaw = { id: string; status: string; auto_approved: boolean; days_count: number; updated_at: string; doctors: Named; leave_types: { name: string } | null; approver_name: string | null };
   for (const r of (leave.data ?? []) as unknown as LeaveRaw[]) {
     const what = `${r.leave_types?.name ?? "Leave"} (${r.days_count} day${r.days_count === 1 ? "" : "s"})`;
     const base = { key: `leave-${r.id}`, at: r.updated_at, kind: "Leave" as const, href: "/app/leave" };
     if (r.status === "approved") {
-      items.push({ ...base, tone: "positive", text: r.auto_approved ? `${doctor(r.doctors)}’s ${what} was auto-approved` : `${doctor(r.doctors)}’s ${what} was approved ${by(r.approver)}` });
+      items.push({ ...base, tone: "positive", text: r.auto_approved ? `${doctor(r.doctors)}’s ${what} was auto-approved` : `${doctor(r.doctors)}’s ${what} was approved ${by(r.approver_name)}` });
     } else if (r.status === "rejected") {
-      items.push({ ...base, tone: "danger", text: `${doctor(r.doctors)}’s ${what} was declined ${by(r.approver)}` });
+      items.push({ ...base, tone: "danger", text: `${doctor(r.doctors)}’s ${what} was rejected ${by(r.approver_name)}` });
     } else if (r.status === "pending") {
       items.push({ ...base, tone: "warning", text: `${doctor(r.doctors)} applied for ${what}` });
     } else {
@@ -79,23 +81,23 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
     }
   }
 
-  type RegRaw = { id: string; status: string; updated_at: string; doctors: Named; approver: Named };
+  type RegRaw = { id: string; status: string; updated_at: string; doctors: Named; approver_name: string | null };
   for (const r of (reg.data ?? []) as unknown as RegRaw[]) {
     const base = { key: `reg-${r.id}`, at: r.updated_at, kind: "Regularisation" as const, href: "/app/regularisation" };
-    if (r.status === "approved") items.push({ ...base, tone: "positive", text: `${doctor(r.doctors)}’s time correction was approved ${by(r.approver)}` });
-    else if (r.status === "rejected") items.push({ ...base, tone: "danger", text: `${doctor(r.doctors)}’s time correction was declined ${by(r.approver)}` });
+    if (r.status === "approved") items.push({ ...base, tone: "positive", text: `${doctor(r.doctors)}’s time correction was approved ${by(r.approver_name)}` });
+    else if (r.status === "rejected") items.push({ ...base, tone: "danger", text: `${doctor(r.doctors)}’s time correction was rejected ${by(r.approver_name)}` });
     else if (r.status === "pending") items.push({ ...base, tone: "warning", text: `${doctor(r.doctors)} submitted a time correction` });
     else items.push({ ...base, tone: "neutral", text: `${doctor(r.doctors)}’s time correction was ${r.status}` });
   }
 
-  type SwapRaw = { id: string; status: string; approver_user_id: string | null; updated_at: string; requester: Named; counterparty: Named; approver: Named };
+  type SwapRaw = { id: string; status: string; approver_user_id: string | null; updated_at: string; requester: Named; counterparty: Named; approver_name: string | null };
   for (const r of (swaps.data ?? []) as unknown as SwapRaw[]) {
     const pair = `${doctor(r.requester)} and ${doctor(r.counterparty)}`;
     const base = { key: `swap-${r.id}`, at: r.updated_at, kind: "Swap" as const, href: "/app/requests?view=swaps" };
     if (r.status === "approved") {
       // No approver on an approved swap means the entity lets doctors swap
       // between themselves without a manager signing it off.
-      items.push({ ...base, tone: "positive", text: r.approver_user_id ? `Swap between ${pair} was approved ${by(r.approver)}` : `${pair} swapped shifts between themselves` });
+      items.push({ ...base, tone: "positive", text: r.approver_user_id ? `Swap between ${pair} was approved ${by(r.approver_name)}` : `${pair} swapped shifts between themselves` });
     } else if (r.status === "pending_counterparty") {
       items.push({ ...base, tone: "warning", text: `${doctor(r.requester)} asked ${doctor(r.counterparty)} to swap a shift` });
     } else if (r.status === "pending_approver") {
@@ -107,11 +109,11 @@ export async function recentNotifications(): Promise<NotificationItem[]> {
     }
   }
 
-  type OfferRaw = { id: string; status: string; updated_at: string; shifts: { shift_date: string } | null; approver: Named };
+  type OfferRaw = { id: string; status: string; updated_at: string; shifts: { shift_date: string } | null; approver_name: string | null };
   for (const r of (offers.data ?? []) as unknown as OfferRaw[]) {
     const day = r.shifts?.shift_date ? ` for ${r.shifts.shift_date}` : "";
     const base = { key: `offer-${r.id}`, at: r.updated_at, kind: "Open shift" as const, href: "/app/requests?view=offers" };
-    if (r.status === "confirmed") items.push({ ...base, tone: "positive", text: `Open shift${day} was confirmed ${by(r.approver)}` });
+    if (r.status === "confirmed") items.push({ ...base, tone: "positive", text: `Open shift${day} was confirmed ${by(r.approver_name)}` });
     else if (r.status === "claimed") items.push({ ...base, tone: "warning", text: `Open shift${day} was claimed; awaiting a manager` });
     else if (r.status === "open") items.push({ ...base, tone: "info", text: `A shift${day} was posted as an open shift` });
     else items.push({ ...base, tone: "neutral", text: `Open shift${day} ${r.status}` });

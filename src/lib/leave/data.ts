@@ -35,7 +35,7 @@ export type LeaveType = {
 };
 
 const COLUMNS =
-  "id, doctor_id, leave_type_code, status, days_count, reason, is_over_quota, auto_approved, decision_note, created_at, decided_at, doctors(full_name), leave_types(name), approver:users!leave_requests_approver_fkey(full_name), first_approved_at, first:users!leave_requests_first_approver_fkey(full_name), leave_request_dates(leave_date)";
+  "id, doctor_id, leave_type_code, status, days_count, reason, is_over_quota, auto_approved, decision_note, created_at, decided_at, doctors(full_name), leave_types(name), approver_name, first_approved_at, first_approver_name, leave_request_dates(leave_date)";
 
 type Raw = {
   id: string;
@@ -51,9 +51,9 @@ type Raw = {
   decided_at: string | null;
   doctors: { full_name: string } | null;
   leave_types: { name: string } | null;
-  approver: { full_name: string } | null;
+  approver_name: string | null;
   first_approved_at: string | null;
-  first: { full_name: string } | null;
+  first_approver_name: string | null;
   leave_request_dates: { leave_date: string }[] | null;
 };
 
@@ -71,9 +71,9 @@ function toRow(r: Raw): LeaveRow {
     overQuota: r.is_over_quota,
     autoApproved: r.auto_approved,
     decisionNote: r.decision_note,
-    approverName: r.approver?.full_name ?? null,
+    approverName: r.approver_name ?? null,
     firstApprovedAt: r.first_approved_at,
-    firstApproverName: r.first?.full_name ?? null,
+    firstApproverName: r.first_approver_name ?? null,
     createdAt: r.created_at,
     decidedAt: r.decided_at,
   };

@@ -24,7 +24,8 @@ export type EventKey =
   | "offer_claimed"
   | "offer_confirmed"
   | "offer_declined"
-  | "offer_expired";
+  | "offer_expired"
+  | "feedback_shared";
 
 /** `doctor`, `approvers`, `branch_manager`, `admins`, or `role:<role id>`. */
 export type Audience = string;
@@ -36,7 +37,7 @@ export const FIXED_AUDIENCES: { code: Audience; label: string; hint: string }[] 
   { code: "admins", label: "Super admins", hint: "Every organisation-level super admin" },
 ];
 
-export type EventGroup = "Schedule" | "Leave" | "Time corrections" | "Shift swaps" | "Open shifts";
+export type EventGroup = "Schedule" | "Leave" | "Time corrections" | "Shift swaps" | "Open shifts" | "Feedback";
 
 export type EventDef = {
   key: EventKey;
@@ -275,9 +276,24 @@ export const EVENT_DEFS: EventDef[] = [
       body: "Hi {{recipient_name}},\n\nNo claim on the {{shift}} shift at {{branch_name}} was confirmed before it started, so the open-shift offer was auto-rejected.",
     },
   },
+  {
+    // Demo audit B-16. Never names who logged or shared it: the doctor must
+    // not learn that (Ibrahim's rule, 15 Nov 2026), so no actor placeholder.
+    key: "feedback_shared",
+    group: "Feedback",
+    label: "Feedback shared with the doctor",
+    when: "A manager shows a complaint to the doctor it is about.",
+    audiences: ["doctor"],
+    placeholders: ["category"],
+    push: { title: "New feedback for you", body: "A {{category}} complaint has been shared with you. Open My Feedback to read it." },
+    email: {
+      subject: "New feedback has been shared with you",
+      body: "Hi {{recipient_name}},\n\nA {{category}} complaint about a visit at {{branch_name}} has been shared with you. Open {{brand_name}} to read it.",
+    },
+  },
 ];
 
-export const EVENT_GROUPS: EventGroup[] = ["Schedule", "Leave", "Time corrections", "Shift swaps", "Open shifts"];
+export const EVENT_GROUPS: EventGroup[] = ["Schedule", "Leave", "Time corrections", "Shift swaps", "Open shifts", "Feedback"];
 
 export function eventDef(key: string): EventDef | undefined {
   return EVENT_DEFS.find((e) => e.key === key);
