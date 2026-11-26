@@ -174,7 +174,11 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                   {r.record?.status === "missed" || (!r.record?.actualIn && shiftHasEnded(r.date, r.start, r.end, tz)) ? (
                     <Badge tone="danger">Missed</Badge>
                   ) : r.record?.actualIn ? (
-                    `${wallTime(r.record.actualIn, tz)} – ${wallTime(r.record.actualOut, tz) || "…"}`
+                    <>
+                      {`${wallTime(r.record.actualIn, tz)} – ${wallTime(r.record.actualOut, tz) || "…"}`}
+                      {/* Approved regularisations were indistinguishable from live check-ins (audit 2.20). */}
+                      {r.record.status === "regularised" ? <span className="ml-1.5 inline-block"><Badge>Regularised</Badge></span> : null}
+                    </>
                   ) : (
                     "—"
                   )}

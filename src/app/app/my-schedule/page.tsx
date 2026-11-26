@@ -191,6 +191,10 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                       </TableCell>
                       <TableCell className="text-right font-mono text-[13px] tabular-nums">
                         {worked ? hhmm((a.regularMinutes ?? 0) + (a.otMinutes ?? 0)) : "—"}
+                        {/* Overtime was folded into the total and never shown (audit 2.20). */}
+                        {worked && a.otMinutes ? (
+                          <div className="text-[11px] text-muted-foreground">incl. {hhmm(a.otMinutes)} OT</div>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-2">

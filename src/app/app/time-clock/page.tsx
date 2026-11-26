@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { formatDurationWorked } from "@/lib/duration";
 import { addDays, formatDay, formatTime, shiftHasEnded, todayIn } from "@/lib/dates";
 import { doctorDays } from "@/lib/me/data";
 import { listActiveBranches } from "@/lib/schedule/data";
@@ -75,6 +76,7 @@ export default async function TimeClockPage({ searchParams }: PageProps<"/app/ti
                       {d.branchName}
                       {a?.actualIn ? ` · in at ${clock(a.actualIn, tz)}` : ""}
                       {a?.actualOut ? ` · out at ${clock(a.actualOut, tz)}` : ""}
+                      {a?.actualIn && a.actualOut ? ` · ${formatDurationWorked(a.actualIn, a.actualOut)} worked` : ""}
                     </div>
                   </div>
                   {done ? (
