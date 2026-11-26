@@ -247,6 +247,7 @@ export type Database = {
         Row: {
           actual_in_at: string | null
           actual_out_at: string | null
+          auto_checked_out: boolean
           branch_id: string
           checkin_mode_used: Database["public"]["Enums"]["checkin_mode"]
           created_at: string
@@ -279,6 +280,7 @@ export type Database = {
         Insert: {
           actual_in_at?: string | null
           actual_out_at?: string | null
+          auto_checked_out?: boolean
           branch_id: string
           checkin_mode_used: Database["public"]["Enums"]["checkin_mode"]
           created_at?: string
@@ -311,6 +313,7 @@ export type Database = {
         Update: {
           actual_in_at?: string | null
           actual_out_at?: string | null
+          auto_checked_out?: boolean
           branch_id?: string
           checkin_mode_used?: Database["public"]["Enums"]["checkin_mode"]
           created_at?: string
@@ -555,6 +558,8 @@ export type Database = {
           email: string | null
           entity_id: string
           full_name: string
+          auto_checkout: Json | null
+          rounding_rules: Json | null
           id: string
           is_active: boolean
           late_alert_occurrences: number | null
@@ -582,6 +587,8 @@ export type Database = {
           email?: string | null
           entity_id: string
           full_name: string
+          auto_checkout?: Json | null
+          rounding_rules?: Json | null
           id?: string
           is_active?: boolean
           late_alert_occurrences?: number | null
@@ -609,6 +616,8 @@ export type Database = {
           email?: string | null
           entity_id?: string
           full_name?: string
+          auto_checkout?: Json | null
+          rounding_rules?: Json | null
           id?: string
           is_active?: boolean
           late_alert_occurrences?: number | null
@@ -906,6 +915,7 @@ export type Database = {
           email: string | null
           entity_id: string
           full_name: string
+          rounding_rules: Json | null
           home_branch_id: string | null
           id: string
           is_active: boolean
@@ -933,6 +943,7 @@ export type Database = {
           email?: string | null
           entity_id: string
           full_name: string
+          rounding_rules?: Json | null
           home_branch_id?: string | null
           id?: string
           is_active?: boolean
@@ -960,6 +971,7 @@ export type Database = {
           email?: string | null
           entity_id?: string
           full_name?: string
+          rounding_rules?: Json | null
           home_branch_id?: string | null
           id?: string
           is_active?: boolean
@@ -1025,6 +1037,8 @@ export type Database = {
           incorporation_date: string | null
           is_active: boolean
           legal_name: string
+          auto_checkout: Json
+          rounding_rules: Json
           mfa_required: boolean
           onboarding_dismissed_at: string | null
           org_id: number
@@ -1063,6 +1077,8 @@ export type Database = {
           incorporation_date?: string | null
           is_active?: boolean
           legal_name: string
+          auto_checkout?: Json
+          rounding_rules?: Json
           mfa_required?: boolean
           onboarding_dismissed_at?: string | null
           org_id?: number
@@ -1101,6 +1117,8 @@ export type Database = {
           incorporation_date?: string | null
           is_active?: boolean
           legal_name?: string
+          auto_checkout?: Json
+          rounding_rules?: Json
           mfa_required?: boolean
           onboarding_dismissed_at?: string | null
           org_id?: number
@@ -2753,6 +2771,7 @@ export type Database = {
         Args: { p_doctor_id: string; p_leave_type: string; p_dates: string[]; p_reason: string }
         Returns: string
       }
+      run_auto_checkout: { Args: never; Returns: number }
       mark_missed_shifts: {
         Args: never
         Returns: number
