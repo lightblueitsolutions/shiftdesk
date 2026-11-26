@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, zonedInstant } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
+import { getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 
 import { record } from "./record";
@@ -40,6 +41,30 @@ function readTime(raw: FormDataEntryValue | null, date: string, tz: string, afte
 
 export async function checkInAction(shiftId: string, formData: FormData) {
   const user = await requireManager();
+  const supabase = await createClient();
+  // Same guard as the doctor's own check-in: one open shift at a time. The
+  // counter used to be the way round it, which is how a forgotten checkout
+  // turned into a 24-hour record (Demo audit B-04).
+  const { data: shift } = await supabase.from("shifts").select("doctor_id").eq("id", shiftId).maybeSingle();
+  if (shift) {
+    const { data: open } = await supabase
+      .from("attendance_records")
+      .select("shift_id, work_date")
+      .eq("doctor_id", shift.doctor_id)
+      .not("actual_in_at", "is", null)
+      .is("actual_out_at", null)
+      .neq("shift_id", shiftId)
+      .limit(1)
+      .maybeSingle();
+    if (open) {
+      redirect(
+        backTo(
+          formData,
+          `This doctor is still checked in from ${open.work_date}. Correct that shift's check-out time first (Timesheets → Correct), then check in.`,
+        ),
+      );
+    }
+  }
   const error = await record(user, shiftId, { actualIn: new Date(), actualOut: null });
   revalidatePath("/app/timesheets", "layout");
   revalidatePath("/app/time-clock");
@@ -56,6 +81,21 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
     .eq("shift_id", shiftId)
     .maybeSingle();
   if (!existing?.actual_in_at) redirect(backTo(formData, "Check the doctor in first."));
+  // A checkout pressed long after the shift is almost always a forgotten one:
+  // "now" would credit every hour in between as overtime (Demo audit B-04,
+  // 13 h of OT on one record). Past the org's threshold the counter must enter
+  // the real time through Correct instead. Auto-checkout is deliberately not
+  // built (Ibrahim deferred it on 24 Nov 2026).
+  const limitHours = await getCheckinOverdueHours(user.entity.id);
+  const openHours = (Date.now() - new Date(existing.actual_in_at).getTime()) / 3_600_000;
+  if (openHours > limitHours) {
+    redirect(
+      backTo(
+        formData,
+        `Checked in ${Math.floor(openHours)} h ago, over the ${limitHours} h limit. Use Correct to enter the real check-out time, so unworked hours aren't paid as overtime.`,
+      ),
+    );
+  }
   const error = await record(user, shiftId, { actualIn: new Date(existing.actual_in_at), actualOut: new Date() });
   revalidatePath("/app/timesheets", "layout");
   revalidatePath("/app/time-clock");
