@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
-import { addDays, isIsoDate, weekStartOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
+import { addDays, formatDay, isIsoDate, weekStartOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
 import { notifySchedulePublished } from "@/lib/email/notify";
 import { formValues, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
+import { sourceWeekLeaveDays } from "@/lib/schedule/warnings";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -166,18 +167,26 @@ export async function copyPreviousWeekAction(formData: FormData) {
   await requireUser("schedule.manage");
   const monday = weekFrom(formData);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("copy_week", {
-    p_source_monday: addDays(monday, -7),
-    p_target_monday: monday,
-  });
+  const [{ data, error }, leaveDays] = await Promise.all([
+    supabase.rpc("copy_week", {
+      p_source_monday: addDays(monday, -7),
+      p_target_monday: monday,
+    }),
+    sourceWeekLeaveDays(monday, null),
+  ]);
   revalidatePath("/app/schedule", "layout");
+  // Leave isn't copied, so those days arrive empty: say so instead of
+  // leaving a silent gap in the roster (Demo audit B-11).
+  const gap = leaveDays
+    ? ` ${leaveDays} day${leaveDays === 1 ? " was" : "s were"} leave last week and ${leaveDays === 1 ? "is" : "are"} left empty: roster cover.`
+    : "";
   redirect(
     backTo(
       formData,
       error
         ? `Could not copy: ${explainDbError(error)}`
         : data
-          ? `Copied ${data} shift${data === 1 ? "" : "s"} from last week as drafts.`
+          ? `Copied ${data} entr${data === 1 ? "y" : "ies"} (shifts and days off) from ${formatDay(addDays(monday, -7))} – ${formatDay(addDays(monday, -1))} as drafts. Review the warnings, then publish.${gap}`
           : "Nothing to copy: last week is empty, or these days already have shifts.",
     ),
   );

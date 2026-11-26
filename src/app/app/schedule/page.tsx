@@ -12,6 +12,8 @@ import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { addDays, formatDay, formatTime, isIsoDate, weekStartOf, todayIn } from "@/lib/dates";
 import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib/schedule/actions";
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
+import { weekWarnings } from "@/lib/schedule/warnings";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { cn } from "@/lib/utils";
 
 import { ExportDayButton, type ExportDoctorRow } from "./export-day-button";
@@ -54,6 +56,8 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   const monthQs = (m: string) => `/app/schedule?view=month&month=${m}${branchId ? `&branch=${branchId}` : ""}`;
   const here = view === "month" ? monthQs(month) : qs(monday);
   const doctorName = new Map(week.doctors.map((d) => [d.id, d.fullName]));
+  // Roster checks for the week on screen (B-11, B-12); the month view skips them.
+  const warnings = view === "week" && (canManage || canPublish) ? await weekWarnings(week.days, week.doctors.map((d) => d.id)) : [];
   const monthEntries = new Map<string, MonthEntry[]>();
   if (view === "month") {
     for (const s of week.shifts) {
@@ -202,20 +206,30 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
               </form>
               <form action={copyPreviousWeekAction}>
                 {hidden}
-                <Button type="submit" variant="outline">
+                <ConfirmSubmit
+                  variant="outline"
+                  question={`Copy every shift from ${formatDay(addDays(monday, -7))} – ${formatDay(addDays(monday, -1))} into this week as drafts? Days that already have a shift are kept.`}
+                  confirmLabel="Copy"
+                  pendingLabel="Copying…"
+                >
                   <Copy />
                   Copy last week
-                </Button>
+                </ConfirmSubmit>
               </form>
             </>
           ) : null}
           {canPublish ? (
             <form action={publishWeekAction}>
               {hidden}
-              <Button type="submit" disabled={week.drafts === 0}>
+              <ConfirmSubmit
+                disabled={week.drafts === 0}
+                question={`Publish ${week.drafts} draft${week.drafts === 1 ? "" : "s"}? Doctors are notified.${warnings.length ? ` ${warnings.length} warning${warnings.length === 1 ? "" : "s"} below.` : ""}`}
+                confirmLabel="Publish"
+                pendingLabel="Publishing…"
+              >
                 <Send />
                 Publish{week.drafts ? ` ${week.drafts} draft${week.drafts === 1 ? "" : "s"}` : "ed"}
-              </Button>
+              </ConfirmSubmit>
             </form>
           ) : null}
         </div>
@@ -226,6 +240,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         <p role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
           {notice}
         </p>
+      ) : null}
+
+      {warnings.length ? (
+        <div className="rounded-md bg-[var(--amber-bg)] px-3 py-2 text-sm text-[var(--amber)]">
+          <div className="font-medium">Check before publishing</div>
+          <ul className="mt-1 list-disc pl-5">
+            {warnings.map((w) => (
+              <li key={w.key}>{w.text}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {view === "month" ? (
