@@ -127,8 +127,9 @@ async function runBranchAlerts(supabase: AdminClient, branch: Branch, yesterday:
     sent++;
   }
 
-  // Weekly roll-up, the day a Monday–Sunday roster week closes.
-  if (dayOfWeek(yesterday) === 0) {
+  // Weekly roll-up, the day a Sunday–Saturday roster week closes (B-18:
+  // overtime weeks match the roster week).
+  if (dayOfWeek(yesterday) === 6) {
     const weekStart = addDays(yesterday, -6);
     if (await sendOtRollup(supabase, branch, recipient.email, weekStart, yesterday, "Weekly overtime", "ot-weekly", `week of ${weekStart}`)) {
       sent++;

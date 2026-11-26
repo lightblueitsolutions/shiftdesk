@@ -22,12 +22,10 @@ export function dayOfWeek(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-/** The Monday on or before `date` (ISO weeks, used by weekly OT reports). */
-export function mondayOf(date: string): string {
-  return addDays(date, -((dayOfWeek(date) + 6) % 7));
-}
-
-/** The Sunday on or before `date`. Rosters run Sunday to Saturday. */
+/**
+ * The Sunday on or before `date`. Rosters and weekly overtime both run
+ * Sunday to Saturday (Ibrahim, 26 Nov 2026; Demo audit B-18).
+ */
 export function weekStartOf(date: string): string {
   return addDays(date, -dayOfWeek(date));
 }
