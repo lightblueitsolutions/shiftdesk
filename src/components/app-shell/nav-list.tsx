@@ -3,6 +3,7 @@
 import { ChevronDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
 import { signOut } from "@/lib/auth/sign-out";
@@ -64,42 +65,118 @@ export function PanelLink({ link, pathname }: { link: NavLink; pathname: string 
   );
 }
 
+/** How long a dropdown stays open after the pointer leaves it or its heading, so crossing the small gap between the two (or a shaky hand) doesn't close it. */
+const CLOSE_DELAY_MS = 200;
+
+const moduleHeadingClass = (active: boolean) =>
+  cn(
+    "flex h-[63px] items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium outline-none transition-colors xl:px-3",
+    "hover:text-primary focus-visible:text-primary",
+    // The active-tab underline is the solid teal accent, not the
+    // teal tint `--accent` resolves to for hover/selection.
+    active ? "border-[var(--teal)] font-semibold text-primary" : "border-transparent text-muted-foreground",
+  );
+
+/**
+ * One heading in the module menu. The scroll lane it sits in (PR #64's
+ * `overflow-x-auto` on the nav's wrapper) clips anything positioned relative
+ * to it, so unlike the account menu's `HoverPanel`, this dropdown is placed
+ * with viewport `fixed` coordinates taken from the heading's own rect —
+ * `fixed` positioning isn't clipped by an ancestor's `overflow`. Opening is
+ * still driven by hover and by focus (for the keyboard), just computed in
+ * JS instead of in CSS so a close can be delayed.
+ */
+function ModuleMenuItem({ item, pathname }: { item: NavMenu; pathname: string }) {
+  const active = isMenuActive(item, pathname);
+  const hasPanel = (item.children?.length ?? 0) > 0;
+  const triggerRef = useRef<HTMLAnchorElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const openPanel = () => {
+    clearCloseTimer();
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) setPosition({ top: rect.bottom, left: rect.left });
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
+  };
+
+  // Unmounting mid-delay would otherwise leave a dangling timer.
+  useEffect(() => clearCloseTimer, []);
+
+  // Keeps the panel under its heading if the nav lane scrolls, or the
+  // window resizes, while it's open.
+  useEffect(() => {
+    if (!open) return;
+    const reposition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (rect) setPosition({ top: rect.bottom, left: rect.left });
+    };
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    return () => {
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+    };
+  }, [open]);
+
+  if (!hasPanel) {
+    return (
+      <Link href={item.href} aria-current={active ? "page" : undefined} className={moduleHeadingClass(active)}>
+        {item.label}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="relative flex" onMouseEnter={openPanel} onMouseLeave={scheduleClose} onFocus={openPanel} onBlur={scheduleClose}>
+      <Link
+        ref={triggerRef}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        aria-haspopup="true"
+        aria-expanded={open}
+        className={moduleHeadingClass(active)}
+      >
+        {item.label}
+        <ChevronDown className="size-2.5 stroke-3 opacity-70" />
+      </Link>
+      {open && position ? (
+        <div
+          role="menu"
+          style={{ position: "fixed", top: position.top, left: position.left }}
+          className="z-60 min-w-[210px] animate-in fade-in-0 zoom-in-95 rounded-[10px] border bg-popover p-1.5 shadow-[var(--shadow-menu)] duration-150"
+        >
+          {item.children!.map((link) => (
+            <PanelLink key={link.href} link={link} pathname={pathname} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The desktop menu: headings in the top bar, each dropping its screens on hover. */
 export function TopNav({ menu }: { menu: NavMenu[] }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Main navigation" className="hidden h-full items-stretch lg:flex">
-      {menu.map((item) => {
-        const active = isMenuActive(item, pathname);
-        const hasPanel = (item.children?.length ?? 0) > 0;
-        return (
-          <div key={item.label} className="group relative flex">
-            <Link
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              aria-haspopup={hasPanel ? "true" : undefined}
-              className={cn(
-                "flex h-[63px] items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium outline-none transition-colors xl:px-3",
-                "group-hover:text-primary focus-visible:text-primary",
-                // The active-tab underline is the solid teal accent, not the
-                // teal tint `--accent` resolves to for hover/selection.
-                active ? "border-[var(--teal)] font-semibold text-primary" : "border-transparent text-muted-foreground",
-              )}
-            >
-              {item.label}
-              {hasPanel ? <ChevronDown className="size-2.5 stroke-3 opacity-70" /> : null}
-            </Link>
-            {hasPanel ? (
-              <HoverPanel>
-                {item.children!.map((link) => (
-                  <PanelLink key={link.href} link={link} pathname={pathname} />
-                ))}
-              </HoverPanel>
-            ) : null}
-          </div>
-        );
-      })}
+      {menu.map((item) => (
+        <ModuleMenuItem key={item.label} item={item} pathname={pathname} />
+      ))}
     </nav>
   );
 }
