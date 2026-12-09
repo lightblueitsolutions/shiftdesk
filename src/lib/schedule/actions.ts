@@ -233,6 +233,174 @@ function stamp(date: string, start: string, end: string): Stamp {
   return { start: s, end: s + shiftMinutes(start, end) * 60_000 };
 }
 
+type AssignOutcome =
+  | { ok: true; id: string }
+  | { ok: false; error: string; fields?: Record<string, string>; confirm?: "same-shift" };
+
+/**
+ * The checks and the write for one working doctor-day: the single place that
+ * knows about branch hours, the "already scheduled" confirm, and the
+ * overlap/rest guard. Both the shift-editor form and the schedule board's
+ * drag-and-drop assign call this, so neither can drift from the other.
+ */
+async function assignWorkingShift(input: {
+  user: CurrentUser;
+  doctorId: string;
+  doctorBranchIds: string[];
+  date: string;
+  branchId: string;
+  start: string;
+  end: string;
+  shiftId: string | null;
+  confirmSame: boolean;
+  note?: string | null;
+}): Promise<AssignOutcome> {
+  const { user, doctorId, doctorBranchIds, date, branchId, start, end, shiftId, confirmSame, note } = input;
+  const fields: Record<string, string> = {};
+  if (!doctorBranchIds.includes(branchId)) fields.branchId = "Choose one of the doctor's branches.";
+  if (!TIME.test(start)) fields.start = "Enter a start time.";
+  if (!TIME.test(end)) fields.end = "Enter an end time.";
+  else if (start === end) fields.end = "End must differ from start.";
+  if (Object.keys(fields).length) return { ok: false, error: "Check the highlighted fields.", fields };
+
+  const supabase = await createClient();
+  const { data: branch } = await supabase
+    .from("branches")
+    .select("short_name, max_hours_per_day, min_rest_minutes, is_active")
+    .eq("id", branchId)
+    .maybeSingle();
+  if (!branch?.is_active) return { ok: false, error: "That branch is inactive.", fields: { branchId: "Choose an active branch." } };
+  if (branch.max_hours_per_day && shiftMinutes(start, end) > branch.max_hours_per_day * 60) {
+    return { ok: false, error: `${branch.short_name} allows at most ${branch.max_hours_per_day} hours a day.`, fields: { end: "Too long." } };
+  }
+
+  // The exact same timing at the same branch already has a doctor: allowed,
+  // but only once the scheduler confirms it is intended.
+  if (!confirmSame) {
+    const { data: same } = await supabase
+      .from("shifts")
+      .select("id, doctors(full_name)")
+      .eq("branch_id", branchId)
+      .eq("shift_date", date)
+      .eq("day_type", "working")
+      .eq("start_time", start)
+      .eq("end_time", end);
+    const others = (same ?? []).filter((x) => x.id !== shiftId);
+    if (others.length) {
+      const names = others.map((x) => x.doctors?.full_name ?? "A doctor").join(", ");
+      return {
+        ok: false,
+        error: `${names} ${others.length === 1 ? "is" : "are"} already scheduled for this exact shift (${start}–${end}) at ${branch.short_name} on this day. Are you sure you want to proceed?`,
+        confirm: "same-shift",
+      };
+    }
+  }
+
+  // Rest between shifts, checked against the doctor's shifts either side.
+  const mine = stamp(date, start, end);
+  const { data: nearby } = await supabase
+    .from("shifts")
+    .select("id, shift_date, start_time, end_time")
+    .eq("doctor_id", doctorId)
+    .eq("day_type", "working")
+    .gte("shift_date", addDays(date, -1))
+    .lte("shift_date", addDays(date, 1));
+  for (const other of nearby ?? []) {
+    if (other.id === shiftId || !other.start_time || !other.end_time) continue;
+    const o = stamp(other.shift_date, other.start_time.slice(0, 5), other.end_time.slice(0, 5));
+    if (o.start < mine.end && mine.start < o.end) {
+      return { ok: false, error: "This overlaps another shift of the same doctor, possibly at another branch." };
+    }
+    const gap = (o.end <= mine.start ? mine.start - o.end : o.start - mine.end) / 60_000;
+    if (branch.min_rest_minutes && gap < branch.min_rest_minutes) {
+      return {
+        ok: false,
+        error: `${branch.short_name} requires ${branch.min_rest_minutes} minutes of rest between shifts; this leaves ${Math.round(gap)}.`,
+      };
+    }
+  }
+
+  const row = {
+    branch_id: branchId,
+    start_time: start,
+    end_time: end,
+    day_type: "working" as const,
+    note: note ?? null,
+    publish_status: "draft" as const,
+    published_at: null,
+  };
+
+  if (shiftId) {
+    const { data: existing } = await supabase.from("shifts").select("source").eq("id", shiftId).maybeSingle();
+    if (!existing) return { ok: false, error: "That shift no longer exists." };
+    const { error } = await supabase
+      .from("shifts")
+      .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
+      .eq("id", shiftId);
+    if (error) return { ok: false, error: `Could not save: ${explainDbError(error)}` };
+    return { ok: true, id: shiftId };
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("shifts")
+    .insert({ ...row, entity_id: user.entity.id, doctor_id: doctorId, shift_date: date, source: "one_off", created_by_user_id: user.userId })
+    .select("id")
+    .single();
+  if (error || !inserted) return { ok: false, error: `Could not save: ${explainDbError(error ?? { message: "unknown error" })}` };
+  return { ok: true, id: inserted.id };
+}
+
+async function requireManageJson(): Promise<{ ok: true; user: CurrentUser } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Sign in required." };
+  if (!can(user, "schedule.manage")) return { ok: false, error: "You do not have permission to do that." };
+  return { ok: true, user };
+}
+
+/**
+ * Called directly (not via a `<form>`) by the schedule board when a doctor
+ * card is dropped, or tapped, onto a day's cell. Returns JSON instead of
+ * redirecting, so the board can show an inline error or confirm without
+ * navigating away from the week it is looking at.
+ */
+export async function dropAssignAction(input: {
+  doctorId: string;
+  date: string;
+  branchId: string;
+  start: string;
+  end: string;
+  confirmSame?: boolean;
+}): Promise<AssignOutcome> {
+  const auth = await requireManageJson();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  if (!isIsoDate(input.date)) return { ok: false, error: "Invalid date." };
+  if (!/^[0-9a-f-]{36}$/i.test(input.doctorId)) return { ok: false, error: "Invalid doctor." };
+
+  const supabase = await createClient();
+  const { data: doctor } = await supabase
+    .from("doctors")
+    .select("id, full_name, is_active, doctor_branches(branch_id)")
+    .eq("id", input.doctorId)
+    .maybeSingle();
+  if (!doctor) return { ok: false, error: "That doctor no longer exists." };
+  if (!doctor.is_active) return { ok: false, error: "This doctor is inactive and cannot be rostered." };
+
+  return assignWorkingShift({
+    user: auth.user,
+    doctorId: input.doctorId,
+    doctorBranchIds: (doctor.doctor_branches ?? []).map((b) => b.branch_id),
+    date: input.date,
+    branchId: input.branchId,
+    start: input.start,
+    end: input.end,
+    shiftId: null,
+    confirmSame: !!input.confirmSame,
+  }).then((r) => {
+    if (r.ok) revalidatePath("/app/schedule", "layout");
+    return r;
+  });
+}
+
 export async function saveShiftAction(
   shiftId: string | null,
   boundDoctorId: string | null,
@@ -271,77 +439,30 @@ export async function saveShiftAction(
   if (!doctor.is_active) return fail("This doctor is inactive and cannot be rostered.");
 
   if (working) {
-    const fields: Record<string, string> = {};
-    if (!(doctor.doctor_branches ?? []).some((b) => b.branch_id === branchId)) {
-      fields.branchId = "Choose one of the doctor's branches.";
+    const result = await assignWorkingShift({
+      user,
+      doctorId,
+      doctorBranchIds: (doctor.doctor_branches ?? []).map((b) => b.branch_id),
+      date,
+      branchId,
+      start,
+      end,
+      shiftId,
+      confirmSame: formData.get("confirmSame") === "1",
+      note,
+    });
+    if (!result.ok) {
+      return { ok: false, error: result.error, fields: result.fields, values: formValues(formData), confirm: result.confirm } as FormState;
     }
-    if (!TIME.test(start)) fields.start = "Enter a start time.";
-    if (!TIME.test(end)) fields.end = "Enter an end time.";
-    else if (start === end) fields.end = "End must differ from start.";
-    if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
-
-    const { data: branch } = await supabase
-      .from("branches")
-      .select("short_name, max_hours_per_day, min_rest_minutes, is_active")
-      .eq("id", branchId)
-      .maybeSingle();
-    if (!branch?.is_active) return fail("That branch is inactive.", { branchId: "Choose an active branch." });
-    if (branch.max_hours_per_day && shiftMinutes(start, end) > branch.max_hours_per_day * 60) {
-      return fail(`${branch.short_name} allows at most ${branch.max_hours_per_day} hours a day.`, { end: "Too long." });
-    }
-
-    // The exact same timing at the same branch already has a doctor: allowed,
-    // but only once the scheduler confirms it is intended.
-    if (formData.get("confirmSame") !== "1") {
-      const { data: same } = await supabase
-        .from("shifts")
-        .select("id, doctors(full_name)")
-        .eq("branch_id", branchId)
-        .eq("shift_date", date)
-        .eq("day_type", "working")
-        .eq("start_time", start)
-        .eq("end_time", end);
-      const others = (same ?? []).filter((x) => x.id !== shiftId);
-      if (others.length) {
-        const names = others.map((x) => x.doctors?.full_name ?? "A doctor").join(", ");
-        return {
-          ...fail(
-            `${names} ${others.length === 1 ? "is" : "are"} already scheduled for this exact shift (${start}–${end}) at ${branch.short_name} on this day. Are you sure you want to proceed?`,
-          ),
-          confirm: "same-shift",
-        } as FormState;
-      }
-    }
-
-    // Rest between shifts, checked against the doctor's shifts either side.
-    const mine = stamp(date, start, end);
-    const { data: nearby } = await supabase
-      .from("shifts")
-      .select("id, shift_date, start_time, end_time")
-      .eq("doctor_id", doctorId)
-      .eq("day_type", "working")
-      .gte("shift_date", addDays(date, -1))
-      .lte("shift_date", addDays(date, 1));
-    for (const other of nearby ?? []) {
-      if (other.id === shiftId || !other.start_time || !other.end_time) continue;
-      const o = stamp(other.shift_date, other.start_time.slice(0, 5), other.end_time.slice(0, 5));
-      if (o.start < mine.end && mine.start < o.end) {
-        return fail("This overlaps another shift of the same doctor, possibly at another branch.");
-      }
-      const gap = (o.end <= mine.start ? mine.start - o.end : o.start - mine.end) / 60_000;
-      if (branch.min_rest_minutes && gap < branch.min_rest_minutes) {
-        return fail(
-          `${branch.short_name} requires ${branch.min_rest_minutes} minutes of rest between shifts; this leaves ${Math.round(gap)}.`,
-        );
-      }
-    }
+    revalidatePath("/app/schedule", "layout");
+    redirect(backTo(formData, "Saved as a draft. Publish the week when it is ready."));
   }
 
   const row = {
-    branch_id: working ? branchId : null,
-    start_time: working ? start : null,
-    end_time: working ? end : null,
-    day_type: dayType as "working" | "off_day" | "weekly_off",
+    branch_id: null,
+    start_time: null,
+    end_time: null,
+    day_type: dayType as "off_day" | "weekly_off",
     note,
     // Any edit goes back to draft until the week is published again.
     publish_status: "draft" as const,
