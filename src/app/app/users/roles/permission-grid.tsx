@@ -101,10 +101,10 @@ export function PermissionGrid({
       {groups.map((g) => (
         <section key={g.module} className="overflow-x-auto rounded-lg border">
           <h3 className="border-b bg-muted/50 px-3 py-2 font-heading text-sm font-semibold">{g.module}</h3>
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[640px] table-fixed text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="px-3 py-2 text-left font-medium">Area</th>
+                <th className="w-[200px] px-3 py-2 text-left font-medium">Area</th>
                 <th className="w-16 px-2 py-2 font-medium">Full</th>
                 {COLS.map((c) => (
                   <th key={c.key} className="w-24 px-2 py-2 font-medium">
