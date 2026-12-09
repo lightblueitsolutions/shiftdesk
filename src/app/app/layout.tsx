@@ -45,6 +45,7 @@ export default async function AppLayout({
       menu={NAV_MENU.map((m) => visibleMenu(m, allowed)).filter((m): m is NavMenu => m !== null)}
       admin={visibleMenu(ADMIN_MENU, allowed)}
       fullName={user.fullName}
+      employeeId={user.employeeId}
       username={user.username}
       entityName={user.entity.name}
       branches={branchOptions}

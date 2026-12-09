@@ -151,7 +151,10 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
                       <Link href={href} className="font-medium text-foreground underline-offset-4 hover:underline">
                         {p.name}
                       </Link>
-                      <div className="font-mono text-xs text-muted-foreground">{p.sub}</div>
+                      <div className="font-mono text-xs text-muted-foreground">
+                        {p.sub}
+                        {p.employeeId ? ` · ${p.employeeId}` : ""}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">

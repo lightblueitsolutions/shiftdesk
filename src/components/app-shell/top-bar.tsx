@@ -17,6 +17,8 @@ export type TopBarProps = {
   menu: NavMenu[];
   admin: NavMenu | null;
   fullName: string;
+  /** Optional employee code. Shown in place of initials when set. */
+  employeeId: string | null;
   username: string;
   entityName: string;
   branches: BranchOption[];
@@ -39,6 +41,7 @@ export function TopBar({
   menu,
   admin,
   fullName,
+  employeeId,
   username,
   entityName,
   branches,
@@ -128,7 +131,7 @@ export function TopBar({
             className="flex items-center gap-1.5 rounded-full px-1.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <span className="hidden whitespace-nowrap sm:inline">
-              {firstName} <span className="text-muted-foreground">•</span> {initials(fullName)}
+              {firstName} <span className="text-muted-foreground">•</span> {employeeId || initials(fullName)}
             </span>
             <span className="flex size-[34px] items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground sm:hidden">
               {initials(fullName)}

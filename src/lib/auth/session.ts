@@ -9,6 +9,8 @@ export type CurrentUser = {
   userId: string;
   username: string;
   fullName: string;
+  /** Optional employee code. Shown in the top bar in place of initials when set. */
+  employeeId: string | null;
   isEntityAdmin: boolean;
   /** Spec §4: may approve leave, swaps, offers and regularisations, whatever the role. */
   isApprover: boolean;
@@ -53,7 +55,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -82,6 +84,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     doctorId: doctor?.id ?? null,
     username: data.username,
     fullName: data.full_name,
+    employeeId: data.employee_id,
     isEntityAdmin: data.is_entity_admin,
     mustChangePassword: data.must_change_password,
     permissions,

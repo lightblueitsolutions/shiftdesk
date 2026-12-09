@@ -2569,6 +2569,7 @@ export type Database = {
           auth_user_id: string | null
           created_at: string
           email: string
+          employee_id: string | null
           entity_id: string
           full_name: string
           id: string
@@ -2586,6 +2587,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           email: string
+          employee_id?: string | null
           entity_id: string
           full_name: string
           id?: string
@@ -2603,6 +2605,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           email?: string
+          employee_id?: string | null
           entity_id?: string
           full_name?: string
           id?: string
