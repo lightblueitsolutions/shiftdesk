@@ -21,6 +21,7 @@ type AppShellProps = {
   entityName: string;
   branches: BranchOption[];
   selectedBranchId: string | null;
+  canViewAllBranches: boolean;
   children: React.ReactNode;
 };
 

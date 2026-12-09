@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
 import { setSelectedBranchAction } from "@/lib/branches/selection-actions";
+import { resolveBranchSelectorView } from "@/lib/branches/selection-logic";
 import { cn } from "@/lib/utils";
 
 export type BranchOption = {
@@ -15,21 +16,30 @@ export type BranchOption = {
 
 export type BranchSelectorProps = {
   branches: BranchOption[];
-  /** null means "All Branches". */
+  /** null means "every branch this selector offers" — see canViewAllBranches. */
   selectedBranchId: string | null;
+  /**
+   * True only for an entity admin or someone holding `branches.manage`: for
+   * them "branches" is already every branch in the entity, so the aggregate
+   * option is truthfully "All Branches". Anyone else only ever sees the
+   * branches they are assigned to, so the aggregate option reads "All my
+   * branches" instead — "All Branches" would claim entity-wide reach they
+   * don't have.
+   */
+  canViewAllBranches: boolean;
 };
 
 /**
  * Top-left branch picker. Narrows every module's queries to one branch, or
- * clears back to "All Branches". Only rendered when the caller can see more
- * than one branch — see AppShell, which falls back to a plain label.
+ * clears back to the aggregate option. `branches` is already the caller's
+ * permitted set (RLS-scoped in the layout), never the whole entity for a
+ * restricted login, so a single permitted branch renders as a plain label —
+ * there is nothing to switch to — and more than one renders the dropdown,
+ * listing only those branches.
  */
-export function BranchSelector({ branches, selectedBranchId }: BranchSelectorProps) {
+export function BranchSelector({ branches, selectedBranchId, canViewAllBranches }: BranchSelectorProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-
-  const current = branches.find((b) => b.id === selectedBranchId);
-  const label = current ? current.shortName : "All Branches";
 
   function choose(branchId: string | null) {
     startTransition(async () => {
@@ -37,6 +47,18 @@ export function BranchSelector({ branches, selectedBranchId }: BranchSelectorPro
       router.refresh();
     });
   }
+
+  const view = resolveBranchSelectorView(branches, selectedBranchId, canViewAllBranches);
+
+  if (view.mode === "label") {
+    return (
+      <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-lg border bg-muted/60 px-2.5 py-1.5 text-[13px]">
+        <span className="max-w-32 truncate font-semibold text-foreground">{view.label}</span>
+      </div>
+    );
+  }
+
+  const { label, aggregateLabel } = view;
 
   return (
     <div className="group relative flex h-full items-center">
@@ -64,7 +86,7 @@ export function BranchSelector({ branches, selectedBranchId }: BranchSelectorPro
           onClick={() => choose(null)}
           className="flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-[7px] px-3 py-[9px] text-left text-[13.5px] text-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted"
         >
-          All Branches
+          {aggregateLabel}
           {selectedBranchId === null ? <Check className="size-3.5 text-primary" /> : null}
         </button>
         <div className="mx-1 my-1 h-px bg-border" />

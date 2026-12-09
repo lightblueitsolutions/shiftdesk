@@ -23,6 +23,7 @@ export type TopBarProps = {
   entityName: string;
   branches: BranchOption[];
   selectedBranchId: string | null;
+  canViewAllBranches: boolean;
   navOpen: boolean;
   navId: string;
   onOpenNav: () => void;
@@ -46,6 +47,7 @@ export function TopBar({
   entityName,
   branches,
   selectedBranchId,
+  canViewAllBranches,
   navOpen,
   navId,
   onOpenNav,
@@ -72,7 +74,7 @@ export function TopBar({
       </Link>
 
       <div className="hidden sm:flex lg:hidden xl:flex">
-        <BranchSelector branches={branches} selectedBranchId={selectedBranchId} />
+        <BranchSelector branches={branches} selectedBranchId={selectedBranchId} canViewAllBranches={canViewAllBranches} />
       </div>
 
       {/*
