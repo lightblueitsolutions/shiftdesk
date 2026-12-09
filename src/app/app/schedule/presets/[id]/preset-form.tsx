@@ -130,7 +130,7 @@ export function PresetForm({ preset, branches, doctors }: { preset: Preset | nul
 
         <Card>
           <CardHeader>
-            <CardTitle as="h2">Doctors on this template</CardTitle>
+            <CardTitle as="h2">Doctors on this default shift</CardTitle>
           </CardHeader>
           <CardContent>
             {atBranch.length ? (
@@ -153,7 +153,7 @@ export function PresetForm({ preset, branches, doctors }: { preset: Preset | nul
             <Link href="/app/schedule/presets">Cancel</Link>
           </Button>
           <Button type="submit" disabled={isPending}>
-            {isPending ? "Saving…" : "Save template"}
+            {isPending ? "Saving…" : "Save default shift"}
           </Button>
         </div>
       </form>
@@ -161,9 +161,9 @@ export function PresetForm({ preset, branches, doctors }: { preset: Preset | nul
         <div>
           <CountdownConfirm
             variant="destructive"
-            label="Delete template"
+            label="Delete default shift"
             title={`Delete ${preset.name}?`}
-            body="Doctors keep their current weekly pattern; only the template is removed. This can't be undone."
+            body="Doctors keep their current weekly pattern; only the default shift is removed. This can't be undone."
             action={async () => {
               const r = await deletePresetAction(preset.id);
               if (r.ok) router.push("/app/schedule/presets");

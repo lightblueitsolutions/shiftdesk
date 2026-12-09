@@ -10,7 +10,7 @@ import { PresetForm } from "./preset-form";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Shift template" };
+export const metadata: Metadata = { title: "Default shift" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,10 +31,10 @@ export default async function PresetPage({ params }: PageProps<"/app/schedule/pr
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader
-        title={preset ? preset.name : "New shift template"}
-        description="Set the timing for each day, then tick the doctors who work it. Each doctor's weekly pattern is replaced by this one."
+        title={preset ? preset.name : "New default shift"}
+        description="Set the timing for each day, then tick the doctors who work it. Each doctor's weekly pattern is replaced by this one, and it shows as a row on the schedule board."
         backTo="/app/schedule/presets"
-        backLabel="Shift templates"
+        backLabel="Default shifts"
       />
       <PresetForm preset={preset} branches={branches} doctors={doctors} />
     </div>
