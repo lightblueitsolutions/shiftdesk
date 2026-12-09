@@ -85,36 +85,35 @@ const moduleHeadingClass = (active: boolean) =>
  * `fixed` positioning isn't clipped by an ancestor's `overflow`. Opening is
  * still driven by hover and by focus (for the keyboard), just computed in
  * JS instead of in CSS so a close can be delayed.
+ *
+ * Open state is controlled by `TopNav` rather than owned here: switching
+ * from one heading to another has to be instant (no two panels visible at
+ * once mid-crossing), while leaving the nav entirely still gets the usual
+ * close delay. Only `TopNav` can tell those two cases apart.
  */
-function ModuleMenuItem({ item, pathname }: { item: NavMenu; pathname: string }) {
+function ModuleMenuItem({
+  item,
+  pathname,
+  open,
+  onOpen,
+  onScheduleClose,
+}: {
+  item: NavMenu;
+  pathname: string;
+  open: boolean;
+  onOpen: () => void;
+  onScheduleClose: () => void;
+}) {
   const active = isMenuActive(item, pathname);
   const hasPanel = (item.children?.length ?? 0) > 0;
   const triggerRef = useRef<HTMLAnchorElement>(null);
-  const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearCloseTimer = () => {
-    if (closeTimer.current !== null) {
-      clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  };
 
   const openPanel = () => {
-    clearCloseTimer();
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) setPosition({ top: rect.bottom, left: rect.left });
-    setOpen(true);
+    onOpen();
   };
-
-  const scheduleClose = () => {
-    clearCloseTimer();
-    closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
-  };
-
-  // Unmounting mid-delay would otherwise leave a dangling timer.
-  useEffect(() => clearCloseTimer, []);
 
   // Keeps the panel under its heading if the nav lane scrolls, or the
   // window resizes, while it's open.
@@ -141,7 +140,13 @@ function ModuleMenuItem({ item, pathname }: { item: NavMenu; pathname: string })
   }
 
   return (
-    <div className="relative flex" onMouseEnter={openPanel} onMouseLeave={scheduleClose} onFocus={openPanel} onBlur={scheduleClose}>
+    <div
+      className="relative flex"
+      onMouseEnter={openPanel}
+      onMouseLeave={onScheduleClose}
+      onFocus={openPanel}
+      onBlur={onScheduleClose}
+    >
       <Link
         ref={triggerRef}
         href={item.href}
@@ -168,14 +173,50 @@ function ModuleMenuItem({ item, pathname }: { item: NavMenu; pathname: string })
   );
 }
 
-/** The desktop menu: headings in the top bar, each dropping its screens on hover. */
+/**
+ * The desktop menu: headings in the top bar, each dropping its screens on
+ * hover. Exactly one heading's panel is open at a time: opening a new one
+ * sets `openLabel` straight away (clearing any pending close), so swapping
+ * between headings never leaves the outgoing and incoming panels visible
+ * together. The close delay only fires when the pointer leaves the nav
+ * without landing on another heading.
+ */
 export function TopNav({ menu }: { menu: NavMenu[] }) {
   const pathname = usePathname();
+  const [openLabel, setOpenLabel] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const openMenu = (label: string) => {
+    clearCloseTimer();
+    setOpenLabel(label);
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => setOpenLabel(null), CLOSE_DELAY_MS);
+  };
+
+  // Unmounting mid-delay would otherwise leave a dangling timer.
+  useEffect(() => clearCloseTimer, []);
 
   return (
     <nav aria-label="Main navigation" className="hidden h-full items-stretch lg:flex">
       {menu.map((item) => (
-        <ModuleMenuItem key={item.label} item={item} pathname={pathname} />
+        <ModuleMenuItem
+          key={item.label}
+          item={item}
+          pathname={pathname}
+          open={openLabel === item.label}
+          onOpen={() => openMenu(item.label)}
+          onScheduleClose={scheduleClose}
+        />
       ))}
     </nav>
   );
