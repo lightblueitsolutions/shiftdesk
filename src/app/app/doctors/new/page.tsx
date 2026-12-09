@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listBranchChoices, listManagers } from "@/lib/doctors/data";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Add doctor" };
 export default async function NewDoctorPage({ searchParams }: PageProps<"/app/doctors/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "doctors.manage")) notFound();
+  if (!can(user, "doctors.manage")) return <AccessDenied />;
 
   const { category } = await searchParams;
   const [branches, managers, orgDefaults] = await Promise.all([listBranchChoices(), listManagers(), getAttendanceDefaults(user.entity.id)]);

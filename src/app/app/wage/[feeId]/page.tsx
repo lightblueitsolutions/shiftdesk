@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getSlip } from "@/lib/wage/data";
@@ -19,7 +20,7 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   const staff = can(user, "wage.view");
-  if (!staff && !user.doctorId) notFound();
+  if (!staff && !user.doctorId) return <AccessDenied />;
   const { feeId } = await params;
   if (!UUID.test(feeId)) notFound();
   const slip = await getSlip(feeId);

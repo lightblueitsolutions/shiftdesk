@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -30,7 +31,7 @@ function summary(days: PresetDay[], week2Off: number[] | null): string {
 export default async function PresetsPage({ searchParams }: PageProps<"/app/schedule/presets">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "schedule.view")) notFound();
+  if (!can(user, "schedule.view")) return <AccessDenied />;
   const { notice } = await searchParams;
   const presets = await listPresets();
   const canManage = can(user, "schedule.manage");

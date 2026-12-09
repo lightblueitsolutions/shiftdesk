@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
 import { todayIn } from "@/lib/dates";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Apply for Leave" };
 export default async function NewLeavePage({ searchParams }: PageProps<"/app/leave/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canSelf(user, "self.leave.apply")) notFound();
+  if (!canSelf(user, "self.leave.apply")) return <AccessDenied />;
   // A doctor's own login files only for themself; RLS shows them no one else.
   const self = user.doctorId !== null && !can(user, "leave.approve");
 

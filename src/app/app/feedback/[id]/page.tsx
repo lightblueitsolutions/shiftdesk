@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Feedback" };
 export default async function FeedbackDetailPage({ params, searchParams }: PageProps<"/app/feedback/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "feedback.view")) notFound();
+  if (!can(user, "feedback.view")) return <AccessDenied />;
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const f = await getFeedback(id);
   if (!f) notFound();

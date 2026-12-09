@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Incentive Types" };
 export default async function IncentiveTypesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "settings.wage.manage")) notFound();
+  if (!can(user, "settings.wage.manage")) return <AccessDenied />;
   const types = await listIncentiveTypes({ withUsage: true });
 
   return (

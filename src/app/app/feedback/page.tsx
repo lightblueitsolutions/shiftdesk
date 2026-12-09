@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Plus, Star } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Complaints & Reviews" };
 export default async function FeedbackPage({ searchParams }: PageProps<"/app/feedback">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "feedback.view")) notFound();
+  if (!can(user, "feedback.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const kind: FeedbackKind | null = params.kind === "complaint" || params.kind === "review" ? params.kind : null;

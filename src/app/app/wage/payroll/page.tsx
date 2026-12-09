@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Download } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Payroll Export" };
 export default async function PayrollExportPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "wage.view")) notFound();
+  if (!can(user, "wage.view")) return <AccessDenied />;
 
   const branches = await listActiveBranches();
   const month = todayIn(user.entity.timezone).slice(0, 7);

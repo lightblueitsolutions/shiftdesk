@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { shiftLabel } from "@/components/requests/labels";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Raise a swap" };
 export default async function NewSwapPage({ searchParams }: PageProps<"/app/requests/swap/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "requests.manage")) notFound();
+  if (!can(user, "requests.manage")) return <AccessDenied />;
 
   const { shift: shiftParam } = await searchParams;
   const today = todayIn(user.entity.timezone);

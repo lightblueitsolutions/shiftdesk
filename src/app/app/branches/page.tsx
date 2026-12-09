@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Branches" };
 export default async function BranchesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "branches.view")) notFound();
+  if (!can(user, "branches.view")) return <AccessDenied />;
 
   const branches = await listBranches();
   const canManage = can(user, "branches.manage");

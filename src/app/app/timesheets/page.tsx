@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogIn, LogOut } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Timesheets" };
 export default async function TimesheetsPage({ searchParams }: PageProps<"/app/timesheets">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "timesheets.view")) notFound();
+  if (!can(user, "timesheets.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const tz = user.entity.timezone;

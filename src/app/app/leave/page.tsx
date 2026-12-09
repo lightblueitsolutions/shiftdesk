@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
@@ -27,7 +28,7 @@ const TABS: { value: LeaveStatus | "all"; label: string }[] = [
 export default async function LeavePage({ searchParams }: PageProps<"/app/leave">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canSelf(user, "self.leave")) notFound();
+  if (!canSelf(user, "self.leave")) return <AccessDenied />;
 
   const params = await searchParams;
   const status = TABS.some((t) => t.value === params.status) ? (params.status as LeaveStatus | "all") : "pending";

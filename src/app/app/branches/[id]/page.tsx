@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listCheckinLocations } from "@/lib/branches/checkin-locations";
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function EditBranchPage({ params }: PageProps<"/app/branches/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "branches.view")) notFound();
+  if (!can(user, "branches.view")) return <AccessDenied />;
 
   const { id } = await params;
   // A malformed id would otherwise reach Postgres as a cast error.

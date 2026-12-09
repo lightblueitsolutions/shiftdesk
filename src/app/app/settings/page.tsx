@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { SETTINGS_TABS, SettingsShell } from "@/components/settings/settings-shell";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage({ searchParams }: PageProps<"/app/settings">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "settings.organisation.manage")) notFound();
+  if (!can(user, "settings.organisation.manage")) return <AccessDenied />;
 
   const params = await searchParams;
   const tab = SETTINGS_TABS.find((t) => t.value === params.tab)?.value ?? "organisation";

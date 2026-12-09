@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "YTD Summary" };
 export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "wage.view")) notFound();
+  if (!can(user, "wage.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);

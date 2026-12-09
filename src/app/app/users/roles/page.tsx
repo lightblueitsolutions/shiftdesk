@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Copy, Plus } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Roles" };
 export default async function RolesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "roles.manage") && !can(user, "roles.view")) notFound();
+  if (!can(user, "roles.manage") && !can(user, "roles.view")) return <AccessDenied />;
   const canManage = can(user, "roles.manage");
 
   const roles = await listRoles();

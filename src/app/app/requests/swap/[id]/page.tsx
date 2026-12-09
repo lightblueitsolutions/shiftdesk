@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Check, ChevronLeft, Undo2, X } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice, SwapBadge, shiftLabel } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,7 +26,7 @@ export const metadata: Metadata = { title: "Swap" };
 export default async function SwapPage({ params, searchParams }: PageProps<"/app/requests/swap/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "requests.view")) notFound();
+  if (!can(user, "requests.view")) return <AccessDenied />;
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const w = await getSwap(id);
   if (!w) notFound();

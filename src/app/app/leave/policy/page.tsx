@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Leave Policy" };
 export default async function LeavePolicyPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "leave.view") && !can(user, "leave.approve")) notFound();
+  if (!can(user, "leave.view") && !can(user, "leave.approve")) return <AccessDenied />;
 
   const [types, doctors] = await Promise.all([listLeaveTypes(), listLeaveDoctors()]);
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MessageCircle, Send } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { CountdownConfirm } from "@/components/ui/countdown-confirm";
 import { PageHeader } from "@/components/ui/page-header";
@@ -22,7 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function ShiftPage({ searchParams }: PageProps<"/app/schedule/shift">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "schedule.manage")) notFound();
+  if (!can(user, "schedule.manage")) return <AccessDenied />;
 
   const { doctor, date, id, returnTo } = await searchParams;
   const back = typeof returnTo === "string" && returnTo.startsWith("/app/schedule") ? returnTo : "/app/schedule";
