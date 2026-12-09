@@ -81,6 +81,10 @@ export function UserForm({
             {(p) => <PhoneInput {...p} name="phone" defaultValue={val("phone", user?.phone)} disabled={isPending} />}
           </Field>
 
+          <Field label="Employee ID" hint="Optional. Shown in the top bar and the People list instead of initials." error={err("employeeId")}>
+            {(p) => <Input {...p} name="employeeId" defaultValue={val("employeeId", user?.employeeId)} disabled={isPending} />}
+          </Field>
+
           {user ? null : (
             <>
               <Field label="Email" hint="Optional. Leave blank if they have none." error={err("email")}>

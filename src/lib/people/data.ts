@@ -8,6 +8,8 @@ export type PersonRow = {
   name: string;
   /** @username for a login, the mobile for a doctor without one. */
   sub: string;
+  /** Optional employee code. Null for a doctor with no login (no `users` row to hold it). */
+  employeeId: string | null;
   typeLabel: string;
   roleName: string | null;
   branchNames: string[];
@@ -62,7 +64,7 @@ export async function listPeople(
       ? (() => {
           let q = supabase
             .from("users")
-            .select("id, username, full_name, role_id, is_entity_admin, is_approver, is_active, must_change_password, roles(name)")
+            .select("id, username, full_name, employee_id, role_id, is_entity_admin, is_approver, is_active, must_change_password, roles(name)")
             .order("full_name")
             .limit(1000);
           if (filter.userType === "admin") q = q.eq("is_entity_admin", true);
@@ -91,6 +93,7 @@ export async function listPeople(
         id: d.id,
         name: d.full_name,
         sub: d.mobile,
+        employeeId: null,
         typeLabel: CATEGORY[d.category_code] ?? "Doctor",
         roleName: null,
         branchNames: (d.doctor_branches ?? []).map((b) => branchName.get(b.branch_id) ?? "").filter(Boolean),
@@ -103,7 +106,7 @@ export async function listPeople(
     }
   }
   if (wantStaff) {
-    type U = { id: string; username: string; full_name: string; is_entity_admin: boolean; is_approver: boolean; is_active: boolean; must_change_password: boolean; roles: { name: string } | null };
+    type U = { id: string; username: string; full_name: string; employee_id: string | null; is_entity_admin: boolean; is_approver: boolean; is_active: boolean; must_change_password: boolean; roles: { name: string } | null };
     for (const u of (usersRes.data ?? []) as unknown as U[]) {
       if (doctorLogins.has(u.id)) continue;
       const ids = userBranches.get(u.id) ?? [];
@@ -113,6 +116,7 @@ export async function listPeople(
         id: u.id,
         name: u.full_name,
         sub: `@${u.username}`,
+        employeeId: u.employee_id,
         typeLabel: u.is_entity_admin ? "Entity admin" : "Staff",
         roleName: u.roles?.name ?? null,
         branchNames: u.is_entity_admin ? ["All branches"] : ids.map((b) => branchName.get(b) ?? "").filter(Boolean),

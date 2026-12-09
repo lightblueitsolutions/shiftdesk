@@ -16,6 +16,7 @@ type AppShellProps = {
   menu: NavMenu[];
   admin: NavMenu | null;
   fullName: string;
+  employeeId: string | null;
   username: string;
   entityName: string;
   branches: BranchOption[];

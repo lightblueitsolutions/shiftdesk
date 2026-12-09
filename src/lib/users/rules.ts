@@ -16,6 +16,19 @@ export const username = z
   .max(32, "Keep it under 32 characters.")
   .regex(/^[A-Za-z0-9._-]+$/, "Use only letters, numbers, dots, dashes and underscores.");
 
+/**
+ * Optional, free-text employee code. Trimmed; blank becomes null. Uniqueness
+ * within an Entity is enforced by the database (`users_entity_id_employee_id_idx`),
+ * not here — RLS scopes every caller's view to their own Entity, so there is
+ * nothing to check across tenants.
+ */
+export const employeeId = z
+  .string()
+  .trim()
+  .max(40, "Keep it under 40 characters.")
+  .optional()
+  .transform((v) => v || null);
+
 /** Blueprint §6: at least 8 characters, with a letter and a number. */
 export const temporaryPassword = z
   .string()

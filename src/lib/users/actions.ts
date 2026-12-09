@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { fieldErrors, formValues, type FormState } from "@/lib/forms";
-import { synthesiseLoginEmail, temporaryPassword, username, usernameTaken } from "@/lib/users/rules";
+import { employeeId, synthesiseLoginEmail, temporaryPassword, username, usernameTaken } from "@/lib/users/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { optionalPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +19,7 @@ const optionalText = (max: number, message: string) =>
 const userProfile = z.object({
   fullName: z.string().trim().min(2, "Enter the person's full name.").max(120, "Keep it under 120 characters."),
   phone: optionalPhone,
+  employeeId,
   roleId: z.string().trim().optional().transform((v) => v || null),
   isEntityAdmin: z.boolean(),
   isApprover: z.boolean(),
@@ -29,6 +30,7 @@ function readProfile(formData: FormData) {
   return {
     fullName: String(formData.get("fullName") ?? ""),
     phone: String(formData.get("phone") ?? ""),
+    employeeId: String(formData.get("employeeId") ?? ""),
     roleId: String(formData.get("roleId") ?? ""),
     isEntityAdmin: formData.get("isEntityAdmin") === "on",
     isApprover: formData.get("isApprover") === "on",
@@ -80,6 +82,15 @@ async function checkReferences(
 function explain(error: { code?: string; message: string }, fallback: string) {
   if (error.code === "42501") return error.message.replace(/^.*?:\s*/, "") || fallback;
   return `${fallback}: ${error.message}`;
+}
+
+/**
+ * A 23505 on the users table can come from either unique index. The
+ * Postgres error names the index, so that is enough to tell them apart
+ * without a second round trip.
+ */
+function duplicateField(error: { message: string }): "username" | "employeeId" {
+  return error.message.includes("employee_id") ? "employeeId" : "username";
 }
 
 // ---------------------------------------------------------------- create
@@ -156,6 +167,7 @@ export async function createUserAction(
       email: loginEmail,
       full_name: v.fullName,
       phone: v.phone,
+      employee_id: v.employeeId,
       role_id: v.roleId,
       is_entity_admin: v.isEntityAdmin,
       is_approver: v.isApprover,
@@ -169,7 +181,13 @@ export async function createUserAction(
     // sign in, but it would hold the email address forever.
     await admin.auth.admin.deleteUser(created.user.id);
     if (insertError?.code === "23505") {
-      return { ok: false, error: "Check the highlighted fields.", fields: { username: "That username is taken." }, values: echo };
+      const field = duplicateField(insertError);
+      return {
+        ok: false,
+        error: "Check the highlighted fields.",
+        fields: { [field]: field === "username" ? "That username is taken." : "That employee ID is already used in this organisation." },
+        values: echo,
+      };
     }
     return { ok: false, error: explain(insertError ?? { message: "no row" }, "Could not create the user"), values: echo };
   }
@@ -223,6 +241,7 @@ export async function updateUserAction(
     .update({
       full_name: v.fullName,
       phone: v.phone,
+      employee_id: v.employeeId,
       is_approver: v.isApprover,
       // Sending an unchanged value is harmless; the trigger compares values.
       role_id: v.roleId,
@@ -232,6 +251,9 @@ export async function updateUserAction(
     .eq("id", userId);
 
   if (error) {
+    if (error.code === "23505" && duplicateField(error) === "employeeId") {
+      return { ok: false, error: "Check the highlighted fields.", fields: { employeeId: "That employee ID is already used in this organisation." }, values: echo };
+    }
     return { ok: false, error: explain(error, isSelf ? "Could not save your account" : "Could not save the user"), values: echo };
   }
 

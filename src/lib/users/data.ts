@@ -7,6 +7,7 @@ export type UserListRow = {
   username: string;
   fullName: string;
   phone: string | null;
+  employeeId: string | null;
   roleName: string | null;
   isEntityAdmin: boolean;
   isApprover: boolean;
@@ -21,6 +22,7 @@ export type UserDetail = {
   email: string;
   fullName: string;
   phone: string | null;
+  employeeId: string | null;
   roleId: string | null;
   isEntityAdmin: boolean;
   isApprover: boolean;
@@ -46,7 +48,7 @@ export async function listUsers(
 
   let query = supabase
     .from("users")
-    .select("id, username, full_name, phone, role_id, is_entity_admin, is_approver, is_active, must_change_password")
+    .select("id, username, full_name, phone, employee_id, role_id, is_entity_admin, is_approver, is_active, must_change_password")
     .order("is_active", { ascending: false })
     .order("full_name")
     // One extra row tells us whether a next page exists without a count.
@@ -90,6 +92,7 @@ export async function listUsers(
       username: u.username,
       fullName: u.full_name,
       phone: u.phone,
+      employeeId: u.employee_id,
       roleName: u.role_id ? (roleName.get(u.role_id) ?? null) : null,
       isEntityAdmin: u.is_entity_admin,
       isApprover: u.is_approver,
@@ -107,7 +110,7 @@ export async function getUser(id: string): Promise<UserDetail | null> {
   const [{ data: user }, { data: links }] = await Promise.all([
     supabase
       .from("users")
-      .select("id, username, email, full_name, phone, role_id, is_entity_admin, is_approver, is_active")
+      .select("id, username, email, full_name, phone, employee_id, role_id, is_entity_admin, is_approver, is_active")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("user_branches").select("branch_id").eq("user_id", id),
@@ -121,6 +124,7 @@ export async function getUser(id: string): Promise<UserDetail | null> {
     email: user.email,
     fullName: user.full_name,
     phone: user.phone,
+    employeeId: user.employee_id,
     roleId: user.role_id,
     isEntityAdmin: user.is_entity_admin,
     isApprover: user.is_approver,
