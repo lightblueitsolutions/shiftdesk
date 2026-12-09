@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Plus, Send, Wand2 } fr
 
 import { AccessDenied } from "@/components/access-denied";
 import { isMonth, monthRange, MonthGrid, type MonthEntry } from "@/components/schedule/month-grid";
+import { WeekBoard, type Lane } from "@/components/schedule/week-board";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -13,6 +14,7 @@ import { getActiveSelectedBranchId } from "@/lib/branches/selection";
 import { addDays, formatDay, formatTime, isIsoDate, weekStartOf, todayIn } from "@/lib/dates";
 import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib/schedule/actions";
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
+import { listPresets } from "@/lib/schedule/presets";
 import { weekWarnings } from "@/lib/schedule/warnings";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { cn } from "@/lib/utils";
@@ -52,6 +54,15 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
     view === "month" ? await getWeek(range.days[0], branchId, range.days.length) : await getWeek(monday, branchId);
   const canManage = can(user, "schedule.manage");
   const canPublish = can(user, "schedule.publish");
+
+  // The drag-and-drop board needs one branch's default shifts as its lanes,
+  // so it only replaces the table once a specific branch is in view and that
+  // branch actually has active shift templates to show as rows.
+  const presets = view === "week" && branchId ? await listPresets() : [];
+  const lanes: Lane[] = presets
+    .filter((p) => p.isActive && p.branchId === branchId)
+    .map((p) => ({ id: p.id, name: p.name, days: p.days }));
+  const useBoard = view === "week" && !!branchId && lanes.length > 0;
 
   const qs = (w: string) => `/app/schedule?week=${w}${branchId ? `&branch=${branchId}` : ""}`;
   const monthQs = (m: string) => `/app/schedule?view=month&month=${m}${branchId ? `&branch=${branchId}` : ""}`;
@@ -134,7 +145,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
           <Button asChild variant="outline">
             <Link href="/app/schedule/presets">
               <LayoutTemplate />
-              Shift templates
+              Default shifts
             </Link>
           </Button>
           <ScheduleExportButton
@@ -254,6 +265,15 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         </div>
       ) : null}
 
+      {view === "week" && canManage && branchId && !useBoard ? (
+        <p className="text-sm text-muted-foreground">
+          <Link href="/app/schedule/presets/new" className="font-medium text-primary underline-offset-4 hover:underline">
+            Set up a default shift
+          </Link>{" "}
+          for this branch to switch this view to a drag-and-drop board.
+        </p>
+      ) : null}
+
       {view === "month" ? (
         <MonthGrid
           month={month}
@@ -271,6 +291,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
               <Link href="/app/doctors/new">Add doctor</Link>
             </Button>
           }
+        />
+      ) : useBoard ? (
+        <WeekBoard
+          days={week.days}
+          today={today}
+          branchId={branchId!}
+          lanes={lanes}
+          doctors={week.doctors}
+          shifts={week.shifts}
+          here={here}
+          canManage={canManage}
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border">

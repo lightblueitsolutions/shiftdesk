@@ -13,7 +13,7 @@ import { listPresets, type PresetDay } from "@/lib/schedule/presets";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Shift templates" };
+export const metadata: Metadata = { title: "Default shifts" };
 
 const offNames = (dows: number[]) => dows.map((i) => WEEKDAYS[i].slice(0, 3)).join(", ") || "none";
 
@@ -40,7 +40,7 @@ export default async function PresetsPage({ searchParams }: PageProps<"/app/sche
     <Button asChild>
       <Link href="/app/schedule/presets/new">
         <Plus />
-        New shift template
+        New default shift
       </Link>
     </Button>
   ) : null;
@@ -48,8 +48,8 @@ export default async function PresetsPage({ searchParams }: PageProps<"/app/sche
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <PageHeader
-        title="Shift templates"
-        description="Named weekly patterns, such as a morning shift, that you assign to doctors. Filling the roster turns them into draft shifts."
+        title="Default shifts"
+        description="Named weekly patterns, such as a morning shift, that you assign to doctors. They show as the rows of the schedule board, and filling the roster turns them into draft shifts."
         backTo="/app/schedule"
         backLabel="Schedule"
         actions={add}
@@ -60,12 +60,12 @@ export default async function PresetsPage({ searchParams }: PageProps<"/app/sche
         </p>
       ) : null}
       {presets.length === 0 ? (
-        <EmptyState title="No shift templates yet" description="Create one, such as Morning 7:30 am – 2:30 pm, and assign doctors to it." action={add} />
+        <EmptyState title="No default shifts yet" description="Create one, such as Morning 7:30 am – 2:30 pm, and assign doctors to it." action={add} />
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Template</TableHead>
+              <TableHead>Default shift</TableHead>
               <TableHead>Branch</TableHead>
               <TableHead>Timing</TableHead>
               <TableHead>Doctors</TableHead>
