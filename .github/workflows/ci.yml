@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+    # ready_for_review matters: PRs opened by the auto-fix bot use GITHUB_TOKEN,
+    # which GitHub does not let start other workflows. CI runs once a human
+    # marks the draft ready.
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Generate route types
+        run: npx next typegen
+
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
