@@ -78,7 +78,7 @@ export async function SiteFooter() {
       <div className="relative mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="grid gap-4 border-t border-[#d6e0ea] py-7 text-[14px] text-[var(--ink-soft)] md:grid-cols-3 md:items-end">
           <div className="flex flex-col gap-1.5">
-            <span><CopyrightMark /> {new Date().getFullYear()} LB IT Solutions. All rights reserved.</span>
+            <span><CopyrightMark /> {new Date().getFullYear()} LBE IT Solutions. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-3 md:justify-center">
             <Link href="/terms" className="hover:text-[var(--ink)]">
