@@ -8,9 +8,7 @@ import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
-import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
-import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
@@ -19,6 +17,7 @@ import { listPeople, type PeopleFilter } from "@/lib/people/data";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { listRoleOptions } from "@/lib/users/data";
 
+import { PeopleFilters } from "./people-filters";
 import { UsersTabs } from "./tabs";
 
 export const instant = false;
@@ -83,46 +82,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
           </p>
         ) : null}
 
-        <form method="get" action="/app/users" className="flex flex-wrap items-end gap-2">
-          <Input
-            name="q"
-            defaultValue={filter.q ?? ""}
-            placeholder="Search by name, phone or username"
-            aria-label="Search"
-            className="w-64"
-          />
-          <Select name="type" defaultValue={filter.type ?? ""} aria-label="Doctors or staff" className="w-40">
-            <option value="">Everyone</option>
-            {seeDoctors ? <option value="doctor">Doctors</option> : null}
-            {seeUsers ? <option value="staff">Non-doctors</option> : null}
-          </Select>
-          <Select name="branch" defaultValue={filter.branchId ?? ""} aria-label="Branch" className="w-44">
-            <option value="">All branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
-          <Select name="ut" defaultValue={filter.userType ?? ""} aria-label="User type" className="w-52">
-            <option value="">All user types</option>
-            {seeDoctors ? (
-              <>
-                <option value="permanent">Permanent doctors</option>
-                <option value="on_call">On-call doctors</option>
-              </>
-            ) : null}
-            {seeUsers ? <option value="admin">Entity admins</option> : null}
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                Role: {r.name}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit" variant="outline">
-            Filter
-          </Button>
-        </form>
+        <PeopleFilters seeDoctors={seeDoctors} seeUsers={seeUsers} branches={branches} roles={roles} filter={filter} />
 
         {rows.length === 0 ? (
           <EmptyState
