@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getUser, listBranchOptions, listRoleOptions } from "@/lib/users/data";
@@ -18,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function EditUserPage({ params }: PageProps<"/app/users/[id]">) {
   const actor = await getCurrentUser();
   if (!actor) redirect("/sign-in");
-  if (!can(actor, "users.view")) notFound();
+  if (!can(actor, "users.view")) return <AccessDenied />;
 
   const { id } = await params;
   if (!UUID.test(id)) notFound();

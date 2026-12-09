@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listManagerCandidates } from "@/lib/branches/data";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Add branch" };
 export default async function NewBranchPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "branches.manage")) notFound();
+  if (!can(user, "branches.manage")) return <AccessDenied />;
 
   const [managers, orgDefaults] = await Promise.all([listManagerCandidates(), getAttendanceDefaults(user.entity.id)]);
 

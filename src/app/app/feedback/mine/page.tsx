@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "My Feedback" };
 export default async function MyFeedbackPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!user.doctorId) notFound();
+  if (!user.doctorId) return <AccessDenied />;
   const rows = await myFeedback();
 
   return (

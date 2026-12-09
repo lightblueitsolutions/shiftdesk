@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -40,7 +41,7 @@ type OnCall = {
 export default async function AvailabilityPage({ searchParams }: PageProps<"/app/availability">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "schedule.view")) notFound();
+  if (!can(user, "schedule.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);

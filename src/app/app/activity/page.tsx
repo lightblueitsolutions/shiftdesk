@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,7 @@ function str(v: string | string[] | undefined): string {
 export default async function ActivityPage({ searchParams }: PageProps<"/app/activity">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "activity_log.view")) notFound();
+  if (!can(user, "activity_log.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const table = str(params.table) in TABLE_LABEL ? str(params.table) : null;

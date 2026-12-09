@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listActiveBranches, listRosterDoctors } from "@/lib/schedule/data";
@@ -17,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function PresetPage({ params }: PageProps<"/app/schedule/presets/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "schedule.manage")) notFound();
+  if (!can(user, "schedule.manage")) return <AccessDenied />;
   const { id } = await params;
   if (id !== "new" && !UUID.test(id)) notFound();
 

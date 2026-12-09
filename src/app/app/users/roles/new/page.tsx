@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getRole, listPermissionGroups } from "@/lib/users/data";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Add role" };
 export default async function NewRolePage({ searchParams }: PageProps<"/app/users/roles/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "roles.manage")) notFound();
+  if (!can(user, "roles.manage")) return <AccessDenied />;
 
   const { from } = await searchParams;
   const [groups, source] = await Promise.all([

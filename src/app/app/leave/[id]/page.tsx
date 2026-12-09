@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Check, ChevronLeft, Undo2, X } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { LeaveStatusBadge, leaveDates } from "@/components/leave/leave-status";
 import { Button } from "@/components/ui/button";
 import { ConfirmFormButton } from "@/components/ui/confirm-form-button";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Leave request" };
 export default async function LeaveDetailPage({ params, searchParams }: PageProps<"/app/leave/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canSelf(user, "self.leave")) notFound();
+  if (!canSelf(user, "self.leave")) return <AccessDenied />;
 
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const leave = await getLeave(id);

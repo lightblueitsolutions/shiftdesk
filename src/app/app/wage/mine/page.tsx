@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "My Payslips" };
 export default async function MyPayslipsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!user.doctorId) notFound();
+  if (!user.doctorId) return <AccessDenied />;
   const slips = await mySlips(user.doctorId);
 
   return (

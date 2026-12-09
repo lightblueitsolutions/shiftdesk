@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Plus, Send, Wand2 } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { isMonth, monthRange, MonthGrid, type MonthEntry } from "@/components/schedule/month-grid";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Schedule" };
 export default async function SchedulePage({ searchParams }: PageProps<"/app/schedule">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "schedule.view")) notFound();
+  if (!can(user, "schedule.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);

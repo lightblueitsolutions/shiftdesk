@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, RefreshCw } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -28,7 +29,7 @@ function shiftMonth(month: string, by: number) {
 export default async function WagePage({ searchParams }: PageProps<"/app/wage">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "wage.view")) notFound();
+  if (!can(user, "wage.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const month =

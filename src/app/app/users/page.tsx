@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { RowActions } from "@/components/masters/row-actions";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
   if (!user) redirect("/sign-in");
   const seeDoctors = can(user, "doctors.view");
   const seeUsers = can(user, "users.view");
-  if (!seeDoctors && !seeUsers) notFound();
+  if (!seeDoctors && !seeUsers) return <AccessDenied />;
 
   const params = await searchParams;
   const page = pageParam(params.page);

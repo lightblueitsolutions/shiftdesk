@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { listBranchOptions, listRoleOptions } from "@/lib/users/data";
@@ -18,7 +19,7 @@ export default async function NewUserPage() {
   const canDoctor = can(user, "doctors.manage");
   if (!can(user, "users.manage")) {
     if (canDoctor) redirect("/app/doctors/new");
-    notFound();
+    return <AccessDenied />;
   }
 
   const [roles, branches] = await Promise.all([listRoleOptions(), listBranchOptions()]);

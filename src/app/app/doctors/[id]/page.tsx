@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice } from "@/components/requests/labels";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -20,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function DoctorPage({ params, searchParams }: PageProps<"/app/doctors/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "doctors.view")) notFound();
+  if (!can(user, "doctors.view")) return <AccessDenied />;
 
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   if (!UUID.test(id)) notFound();

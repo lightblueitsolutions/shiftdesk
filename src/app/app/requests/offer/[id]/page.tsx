@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Check, ChevronLeft, MessageCircle, Undo2, X } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice, OfferBadge, shiftLabel } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Open shift" };
 export default async function OfferPage({ params, searchParams }: PageProps<"/app/requests/offer/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "requests.view")) notFound();
+  if (!can(user, "requests.view")) return <AccessDenied />;
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
   const o = await getOffer(id);
   if (!o) notFound();

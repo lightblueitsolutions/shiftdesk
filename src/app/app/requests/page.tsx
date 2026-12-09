@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ArrowLeftRight, Megaphone } from "lucide-react";
 
+import { AccessDenied } from "@/components/access-denied";
 import { Notice, OfferBadge, SwapBadge, shiftLabel } from "@/components/requests/labels";
 import { Button } from "@/components/ui/button";
 import { Pager, pageParam } from "@/components/ui/pager";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Shift Swap & Offer" };
 export default async function RequestsPage({ searchParams }: PageProps<"/app/requests">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "requests.view")) notFound();
+  if (!can(user, "requests.view")) return <AccessDenied />;
 
   const params = await searchParams;
   const view = params.view === "offers" ? "offers" : "swaps";
