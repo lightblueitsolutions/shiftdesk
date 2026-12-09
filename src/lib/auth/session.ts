@@ -107,7 +107,7 @@ export function can(user: CurrentUser, code: string): boolean {
 export function canSelf(user: CurrentUser, code: string): boolean {
   switch (code) {
     case "self.schedule":
-      return user.doctorId !== null || can(user, "schedule.view");
+      return user.doctorId !== null || can(user, "schedule.self");
     case "self.clock":
       return user.doctorId !== null || can(user, "timesheets.manage");
     case "self.leave":

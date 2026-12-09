@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
 import { formatDay, formatTime, todayIn } from "@/lib/dates";
 import { doctorDays, scheduleDoctors, windowAround, type DayRow } from "@/lib/me/data";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   const staff = can(user, "schedule.view");
-  if (!staff && !user.doctorId) redirect("/app");
+  if (!staff && !canSelf(user, "self.schedule")) redirect("/app");
 
   const params = await searchParams;
   const doctors = staff ? await scheduleDoctors() : [];
