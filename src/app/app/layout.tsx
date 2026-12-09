@@ -37,6 +37,11 @@ export default async function AppLayout({
   const visible = branches ?? [];
   const branchOptions = visible.map((b) => ({ id: b.id, shortName: b.short_name, branchCode: b.branch_code }));
   const selectedBranchId = await getSelectedBranchId(visible.map((b) => b.id));
+  // Entity admins and branches.manage already see every branch via RLS
+  // (branches_select), so "branches" above is truthfully the whole entity
+  // for them. Anyone else only ever gets their assigned subset, and the
+  // selector must say so rather than imply entity-wide reach (Dec 2026 fix).
+  const canViewAllBranches = user.isEntityAdmin || user.permissions.has("branches.manage");
 
   const allowed = (permission: string) => canSelf(user, permission);
 
@@ -50,6 +55,7 @@ export default async function AppLayout({
       entityName={user.entity.name}
       branches={branchOptions}
       selectedBranchId={selectedBranchId}
+      canViewAllBranches={canViewAllBranches}
     >
       {children}
     </AppShell>
