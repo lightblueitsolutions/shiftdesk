@@ -1,5 +1,8 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
+import { useEffect } from "react";
+
 import { ShiftDeskMark } from "@/components/brand/shiftdesk-logo";
 import { SupportLink } from "@/components/brand/support-link";
 import { Button } from "@/components/ui/button";
@@ -11,6 +14,10 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-gradient-to-b from-destructive/10 via-background to-background px-4 py-12 text-center">
       <ShiftDeskMark className="size-10" />

@@ -16,6 +16,7 @@ nothing in the system lets one entity see another's data.
 | Styling    | Tailwind CSS 4, shadcn/ui (new-york), Lucide icons |
 | Database   | Supabase — Postgres 17, Auth, Row Level Security   |
 | Deployment | Vercel                                             |
+| Errors     | Sentry, with an auto-fix bot ([docs/sentry-autofix.md](docs/sentry-autofix.md)) |
 
 Fonts: DM Sans for headings, Inter for body, JetBrains Mono for duty IDs,
 shift codes and amounts, which only line up in columns in a monospace face.
@@ -38,6 +39,7 @@ into a client component. `src/lib/supabase/admin.ts` carries `import
 npm run build      # production build
 npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
+npm test           # vitest; tests live next to the code as *.test.ts
 ```
 
 ## How the code is laid out
