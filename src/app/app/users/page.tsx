@@ -43,7 +43,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
   };
   const { rows, more } = await listPeople(filter, page, { doctors: seeDoctors, users: seeUsers });
   const canAddUser = can(user, "users.manage");
-  const canAddDoctor = can(user, "doctors.manage");
+  const canAddDoctor = can(user, "doctors.manage") || can(user, "doctors.manage_oncall");
 
   const qs = (p: number) => {
     const q = new URLSearchParams();
