@@ -25,9 +25,9 @@ export default async function SignInPage() {
   if (await getCurrentUser()) redirect("/app");
 
   return (
-    <main className="grid flex-1 lg:grid-cols-2">
-      <div className="flex items-center justify-center bg-gradient-to-b from-white to-[var(--teal-bg)] px-5 py-16 sm:px-10">
-        <div className="w-full max-w-[460px]">
+    <main className="grid flex-1 lg:min-h-[calc(100dvh-80px)] lg:grid-cols-2">
+      <div className="flex items-center justify-center bg-gradient-to-b from-white to-[var(--teal-bg)] px-5 py-12 sm:px-10 lg:py-8">
+        <div className="w-full max-w-[500px]">
           <p className="font-heading text-[13px] font-bold uppercase tracking-[0.22em] text-[var(--teal)]">Secure sign-in</p>
           <h1 className="mt-4 font-heading text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-[var(--ink)] sm:text-[44px] sm:leading-[52px]">
             Welcome to {PRODUCT_NAME}
@@ -40,7 +40,7 @@ export default async function SignInPage() {
         </div>
       </div>
 
-      <div className="relative flex items-center justify-center overflow-hidden bg-[linear-gradient(150deg,var(--navy-dark),var(--navy)_45%,var(--teal))] px-6 py-8 lg:min-h-[calc(100dvh-80px)] lg:px-10 lg:py-16">
+      <div className="relative flex items-center justify-center overflow-hidden bg-[linear-gradient(150deg,var(--navy-dark),var(--navy)_45%,var(--teal))] px-6 py-8 lg:px-10 lg:py-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/15 blur-2xl lg:size-96" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 size-72 rounded-full bg-white/10 blur-2xl lg:size-96" />
 
