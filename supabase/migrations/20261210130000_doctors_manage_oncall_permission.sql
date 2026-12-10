@@ -30,9 +30,7 @@ on conflict do nothing;
 -- CHECK checks the row as it would become, so this also blocks promoting an
 -- on-call doctor to permanent (or the reverse) from a scoped-only login.
 
-drop policy doctors_write on doctors;
-create policy doctors_write on doctors
-  for all to authenticated
+alter policy doctors_write on doctors
   using (
     (select app.is_platform_admin())
     or (
@@ -54,9 +52,7 @@ create policy doctors_write on doctors
     )
   );
 
-drop policy doctor_branches_write on doctor_branches;
-create policy doctor_branches_write on doctor_branches
-  for all to authenticated
+alter policy doctor_branches_write on doctor_branches
   using (
     (select app.is_platform_admin())
     or (
