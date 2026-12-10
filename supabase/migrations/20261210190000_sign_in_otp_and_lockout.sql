@@ -102,3 +102,9 @@ comment on table sign_in_audit_events is
 create index sign_in_audit_events_user_idx on sign_in_audit_events (user_id, created_at desc);
 
 revoke all on sign_in_audit_events from anon, authenticated;
+
+-- Belt and braces: the auto-RLS event trigger did not fire for these on
+-- apply, so switch RLS on explicitly. No policies — service role only.
+alter table sign_in_password_attempts enable row level security;
+alter table sign_in_otp_challenges enable row level security;
+alter table sign_in_audit_events enable row level security;
