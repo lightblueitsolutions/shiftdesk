@@ -17,6 +17,9 @@ export const COMPANY_URL = "https://lightblueitsolutions.com";
 /** The sibling product this footer's "Other products" column points to. */
 export const HOMEDESK_URL = "https://www.homedesk.in";
 
+/** A second sibling product, also listed in the footer's "Other products" column. */
+export const QUDESK_URL = "https://qudesk.in";
+
 /** ShiftDesk's own marketing site, linked from the "Other products" cards. */
 export const SHIFTDESK_URL = "https://www.shiftdesk.in";
 

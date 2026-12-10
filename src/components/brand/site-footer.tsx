@@ -3,8 +3,9 @@ import Link from "next/link";
 
 import { CopyrightMark } from "@/components/brand/copyright-mark";
 import { HomeDeskMark } from "@/components/brand/homedesk-logo";
+import { QuDeskMark } from "@/components/brand/qudesk-logo";
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
-import { HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
+import { HOMEDESK_URL, QUDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -68,17 +69,23 @@ export async function SiteFooter() {
           </ul>
           <div className="my-7 h-px bg-[var(--line)]" />
           <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from us</h2>
-          <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
-            <HomeDeskMark className="size-5 rounded-[6px]" />
-            HomeDesk
-          </a>
+          <div className="flex flex-col gap-3">
+            <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+              <HomeDeskMark className="size-5 rounded-[6px]" />
+              HomeDesk
+            </a>
+            <a href={QUDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+              <QuDeskMark className="size-5 p-[2px]" />
+              QuDesk
+            </a>
+          </div>
         </div>
       </div>
 
       <div className="relative mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="grid gap-4 border-t border-[#d6e0ea] py-7 text-[14px] text-[var(--ink-soft)] md:grid-cols-3 md:items-end">
           <div className="flex flex-col gap-1.5">
-            <span><CopyrightMark /> {new Date().getFullYear()} LBE IT Solutions. All rights reserved.</span>
+            <span><CopyrightMark /> {new Date().getFullYear()} LB IT Solutions. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-3 md:justify-center">
             <Link href="/terms" className="hover:text-[var(--ink)]">
