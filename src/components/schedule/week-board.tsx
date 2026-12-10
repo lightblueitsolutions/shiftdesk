@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DayDetailButton } from "@/components/schedule/day-detail-button";
+import { ShiftRemoveButton } from "@/components/schedule/shift-remove-button";
 import { formatDayWithWeekday, formatTime } from "@/lib/dates";
 import { dropAssignAction } from "@/lib/schedule/actions";
-import type { DayType, RosterDoctor, ShiftCell } from "@/lib/schedule/data";
+import type { BranchOption, DayType, RosterDoctor, ShiftCell } from "@/lib/schedule/data";
 import type { PresetDay } from "@/lib/schedule/presets";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +25,7 @@ export function WeekBoard({
   days,
   today,
   branchId,
+  branches,
   lanes,
   doctors,
   shifts,
@@ -32,6 +35,7 @@ export function WeekBoard({
   days: string[];
   today: string;
   branchId: string;
+  branches: BranchOption[];
   lanes: Lane[];
   doctors: RosterDoctor[];
   shifts: ShiftCell[];
@@ -184,20 +188,22 @@ export function WeekBoard({
       >
         <div className="flex flex-col gap-1">
           {placed.map((s) => (
-            <Link
-              key={s.id}
-              href={canManage ? editHref(s.doctorId, s.date, s.id) : "#"}
-              onClick={(e) => !canManage && e.preventDefault()}
-              className={cn(
-                "block rounded border px-2 py-1 text-xs leading-tight transition",
-                s.published ? "border-solid" : "border-dashed",
-                "border-primary/40 bg-primary/5",
-                canManage && "hover:border-primary",
-              )}
-              title={s.published ? "Published" : "Draft"}
-            >
-              {doctors.find((d) => d.id === s.doctorId)?.fullName ?? "—"}
-            </Link>
+            <div key={s.id} className="group relative">
+              <Link
+                href={canManage ? editHref(s.doctorId, s.date, s.id) : "#"}
+                onClick={(e) => !canManage && e.preventDefault()}
+                className={cn(
+                  "block rounded border px-2 py-1 pr-6 text-xs leading-tight transition",
+                  s.published ? "border-solid" : "border-dashed",
+                  "border-primary/40 bg-primary/5",
+                  canManage && "hover:border-primary",
+                )}
+                title={s.published ? "Published" : "Draft"}
+              >
+                {doctors.find((d) => d.id === s.doctorId)?.fullName ?? "—"}
+              </Link>
+              {canManage ? <ShiftRemoveButton shiftId={s.id} label="Remove this shift" /> : null}
+            </div>
           ))}
         </div>
       </td>
@@ -239,7 +245,20 @@ export function WeekBoard({
               </th>
               {days.map((d) => (
                 <th key={d} scope="col" className={cn("border-r px-2 py-2 text-left font-medium last:border-r-0", d === today && "text-primary")}>
-                  {formatDayWithWeekday(d)}
+                  <span className="flex items-center gap-1">
+                    {formatDayWithWeekday(d)}
+                    {canManage ? (
+                      <DayDetailButton
+                        date={d}
+                        branches={branches}
+                        lockedBranchId={branchId}
+                        doctors={doctors}
+                        shifts={shifts.filter((s) => s.date === d)}
+                        canManage={canManage}
+                        returnTo={here}
+                      />
+                    ) : null}
+                  </span>
                 </th>
               ))}
             </tr>
