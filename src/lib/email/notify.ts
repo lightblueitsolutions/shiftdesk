@@ -87,6 +87,32 @@ export async function notifyShiftRemoved(params: {
   });
 }
 
+/**
+ * Tells a doctor a shift that had already been published was just edited —
+ * doctor, timing, branch or note. Takes the shift as it was *before* the
+ * edit (the old state is what the doctor last saw published; the row itself
+ * may already be back to draft by the time this runs).
+ */
+export async function notifyShiftChanged(params: {
+  entityId: string;
+  doctorId: string;
+  branchId: string | null;
+  date: string;
+  start: string | null;
+  end: string | null;
+  actorUserId?: string | null;
+}): Promise<void> {
+  await dispatch({
+    entityId: params.entityId,
+    event: "shift_changed",
+    branchId: params.branchId,
+    doctorIds: [params.doctorId],
+    vars: { shift: shiftText({ shift_date: params.date, start_time: params.start, end_time: params.end }) },
+    url: "/app/my-schedule",
+    actorUserId: params.actorUserId,
+  });
+}
+
 type LeaveFacts = {
   entityId: string;
   doctorId: string;

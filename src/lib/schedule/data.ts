@@ -172,6 +172,7 @@ export type ShiftDetail = {
   doctorName: string;
   doctorMobile: string;
   doctorBranchIds: string[];
+  doctorCategory: "on_call" | "permanent";
   date: string;
   branchId: string | null;
   start: string | null;
@@ -190,7 +191,11 @@ export async function getShiftDetail(
 ): Promise<ShiftDetail | null> {
   const supabase = await createClient();
   const [{ data: doctor }, { data: shift }] = await Promise.all([
-    supabase.from("doctors").select("id, full_name, mobile, home_branch_id, doctor_branches(branch_id)").eq("id", doctorId).maybeSingle(),
+    supabase
+      .from("doctors")
+      .select("id, full_name, mobile, category_code, home_branch_id, doctor_branches(branch_id)")
+      .eq("id", doctorId)
+      .maybeSingle(),
     shiftId
       ? supabase
           .from("shifts")
@@ -209,6 +214,7 @@ export async function getShiftDetail(
     doctorName: doctor.full_name,
     doctorMobile: doctor.mobile,
     doctorBranchIds: (doctor.doctor_branches ?? []).map((b) => b.branch_id),
+    doctorCategory: doctor.category_code as "on_call" | "permanent",
     date: shift?.shift_date ?? date,
     branchId: shift?.branch_id ?? doctor.home_branch_id ?? null,
     start: shift?.start_time?.slice(0, 5) ?? null,

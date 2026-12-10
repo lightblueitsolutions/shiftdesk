@@ -25,6 +25,7 @@ export function ShiftForm({
   timings,
   defaultDate,
   returnTo,
+  canEdit = true,
 }: {
   shift: ShiftDetail | null;
   branches: BranchOption[];
@@ -32,6 +33,8 @@ export function ShiftForm({
   timings: Timing[];
   defaultDate?: string;
   returnTo: string;
+  /** False when the shift is published and this user lacks the right to change it. Fields and remove stay disabled. */
+  canEdit?: boolean;
 }) {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
@@ -65,6 +68,7 @@ export function ShiftForm({
   const confirmRef = useRef<HTMLInputElement>(null);
   const working = dayType === "working";
   const askSame = failed?.confirm === "same-shift" && dismissed !== state;
+  const locked = !canEdit;
 
   const branchTimings = timings.filter((t) => t.branchId === branchId);
   const branchDoctors = (doctors ?? []).filter((d) => !branchId || d.branchIds.includes(branchId));
@@ -73,6 +77,11 @@ export function ShiftForm({
     <div className="flex flex-col gap-4">
       <form ref={formRef} action={formAction} className="flex flex-col gap-6">
         {failed && failed.confirm !== "same-shift" ? <FormError>{failed.error}</FormError> : null}
+        {locked ? (
+          <FormError>
+            This shift is published and you don&apos;t hold the &quot;Edit a published shift&quot; role access, so it can&apos;t be changed or removed here.
+          </FormError>
+        ) : null}
         <input type="hidden" name="returnTo" value={returnTo} />
         <input ref={confirmRef} type="hidden" name="confirmSame" defaultValue="" />
 
@@ -80,12 +89,12 @@ export function ShiftForm({
           <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
             {isNew ? (
               <Field label="Date" required error={err("date")} className="sm:col-span-2">
-                {(p) => <Input {...p} type="date" name="date" defaultValue={val("date", defaultDate)} required disabled={isPending} />}
+                {(p) => <Input {...p} type="date" name="date" defaultValue={val("date", defaultDate)} required disabled={isPending || locked} />}
               </Field>
             ) : (
               <Field label="This day is" className="sm:col-span-2">
                 {(p) => (
-                  <Select {...p} name="dayType" value={dayType} onChange={(e) => setDayType(e.target.value)} disabled={isPending}>
+                  <Select {...p} name="dayType" value={dayType} onChange={(e) => setDayType(e.target.value)} disabled={isPending || locked}>
                     <option value="working">Working</option>
                     <option value="off_day">Off (one-off)</option>
                     <option value="weekly_off">Weekly off</option>
@@ -98,7 +107,7 @@ export function ShiftForm({
               <>
                 <Field label="Branch" required error={err("branchId")} className="sm:col-span-2">
                   {(p) => (
-                    <Select {...p} name="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)} required disabled={isPending}>
+                    <Select {...p} name="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)} required disabled={isPending || locked}>
                       <option value="">Choose a branch</option>
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -118,11 +127,12 @@ export function ShiftForm({
                           <button
                             key={`${t.start}-${t.end}`}
                             type="button"
+                            disabled={locked}
                             onClick={() => {
                               setStart(t.start);
                               setEnd(t.end);
                             }}
-                            className={`rounded-full border px-3 py-1 text-xs transition ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}
+                            className={`rounded-full border px-3 py-1 text-xs transition disabled:opacity-50 ${active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}
                           >
                             {t.label}: {formatTime(t.start)} – {formatTime(t.end)}
                           </button>
@@ -132,17 +142,17 @@ export function ShiftForm({
                   </div>
                 ) : null}
                 <Field label="Start" required error={err("start")}>
-                  {(p) => <Input {...p} type="time" name="start" value={start} onChange={(e) => setStart(e.target.value)} required disabled={isPending} />}
+                  {(p) => <Input {...p} type="time" name="start" value={start} onChange={(e) => setStart(e.target.value)} required disabled={isPending || locked} />}
                 </Field>
                 <Field label="End" required hint="Earlier than start = runs past midnight." error={err("end")}>
-                  {(p) => <Input {...p} type="time" name="end" value={end} onChange={(e) => setEnd(e.target.value)} required disabled={isPending} />}
+                  {(p) => <Input {...p} type="time" name="end" value={end} onChange={(e) => setEnd(e.target.value)} required disabled={isPending || locked} />}
                 </Field>
               </>
             ) : null}
             {isNew ? (
               <Field label="Doctor" required error={err("doctorId")} className="sm:col-span-2">
                 {(p) => (
-                  <Select {...p} name="doctorId" defaultValue={val("doctorId", "")} required disabled={isPending}>
+                  <Select {...p} name="doctorId" defaultValue={val("doctorId", "")} required disabled={isPending || locked}>
                     <option value="">Choose a doctor</option>
                     {branchDoctors.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -154,7 +164,7 @@ export function ShiftForm({
               </Field>
             ) : null}
             <Field label="Note" hint="Optional. Shown on the roster." className="sm:col-span-2">
-              {(p) => <Input {...p} name="note" maxLength={300} defaultValue={val("note", shift?.note)} disabled={isPending} />}
+              {(p) => <Input {...p} name="note" maxLength={300} defaultValue={val("note", shift?.note)} disabled={isPending || locked} />}
             </Field>
           </CardContent>
         </Card>
@@ -163,7 +173,7 @@ export function ShiftForm({
           <Button asChild variant="outline" disabled={isPending}>
             <Link href={returnTo}>Cancel</Link>
           </Button>
-          <Button type="submit" disabled={isPending} onClick={() => confirmRef.current && (confirmRef.current.value = "")}>
+          <Button type="submit" disabled={isPending || locked} onClick={() => confirmRef.current && (confirmRef.current.value = "")}>
             {isPending ? "Saving…" : "Save as draft"}
           </Button>
         </div>
@@ -199,7 +209,7 @@ export function ShiftForm({
             type="button"
             variant="ghost"
             className="text-destructive hover:text-destructive"
-            disabled={isPending || removing}
+            disabled={isPending || removing || locked}
             onClick={onRemove}
           >
             {removing ? "Removing…" : "Remove from roster"}

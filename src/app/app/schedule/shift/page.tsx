@@ -64,6 +64,15 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
       ].join("\n")
     : null;
 
+  // Mirrors the server-side gate in assignWorkingShift/removeShift: a holder
+  // of only schedule.manage can still see this screen, but not change or
+  // remove a shift that's already published, unless they also hold the
+  // full or on-call-scoped "edit a published shift" right.
+  const canEditPublished =
+    !shift.published ||
+    can(user, "schedule.edit_published") ||
+    (shift.doctorCategory === "on_call" && can(user, "schedule.edit_published_oncall"));
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <PageHeader
@@ -110,6 +119,7 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
         branches={branches.filter((b) => shift.doctorBranchIds.includes(b.id))}
         timings={timings}
         returnTo={back}
+        canEdit={canEditPublished}
       />
     </div>
   );
