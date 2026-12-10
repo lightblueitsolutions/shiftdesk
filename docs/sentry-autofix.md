@@ -7,8 +7,10 @@ straight to production. Everything else waits as a draft PR for a person.
 ```
 Production error
   → Sentry groups it into an issue
-  → alert rule fires (3+ events, or 2+ users in a week; production only)
-  → Sentry's GitHub integration opens a GitHub issue labelled `sentry`
+  → .github/workflows/sentry-poll.yml (every 15 minutes) reads Sentry's API
+     and finds production errors with 3+ events, or 2+ users
+  → it opens one GitHub issue labelled `sentry` per Sentry issue and starts
+     the auto-fix workflow for it (no AI is used in this step)
   → .github/workflows/sentry-autofix.yml runs Claude Code once on that issue
   → the workflow checks the change; if it fails a hard rule, it comments why and stops
   → small, HIGH-confidence fix outside sensitive code:
@@ -25,6 +27,7 @@ Production error
 | `src/instrumentation-client.ts` | Browser error capture |
 | `src/app/error.tsx`, `src/app/global-error.tsx` | Report errors that the error pages catch |
 | `next.config.ts` | `withSentryConfig`, which uploads source maps when `SENTRY_AUTH_TOKEN` is set |
+| `.github/workflows/sentry-poll.yml`, `.github/scripts/sentry-poll.mjs` | Every 15 minutes: finds repeated production errors in Sentry and opens a GitHub issue for each, once |
 | `.github/workflows/sentry-autofix.yml` | The auto-fix bot |
 | `.github/workflows/ci.yml` | Typecheck, lint and tests on every PR and on `main` |
 | `vitest.config.mts` | Test runner config, so the bot has somewhere to put a regression test |
@@ -83,26 +86,40 @@ dev` sends nothing.
 | `autofix:merged` | Merged and deployed without review. Audit comment on the issue. |
 | `autofix:failed` | No PR. The comment says why. |
 
-## Sentry alert rule
+## Why a poller and not a Sentry alert action
 
-"ShiftDesk auto-fix: repeated production error" in project `homedesk1`:
+Sentry's "Create a GitHub issue" alert action needs the Business plan. The
+poller does the same job on GitHub's free Actions runners. The alert rule
+"ShiftDesk auto-fix: repeated production error" still exists and only emails.
 
-- Fires on any production event of an issue that has 3+ events in total, or
-  2+ users in the last week.
-- Acts at most once a week per issue.
-- Today it only emails. Add the GitHub action to it after the GitHub
-  integration is installed (see the next section).
+- **Threshold.** 3+ events in total, or 2+ users affected. Production only,
+  unresolved errors, project `homedesk1`.
+- **One issue per Sentry issue.** Each GitHub issue carries a hidden marker with
+  the Sentry issue id, so a Sentry issue is never opened twice, even after the
+  GitHub issue is closed.
+- **Self-healing.** If starting the auto-fix failed, the next run starts it
+  again for any open `sentry` issue that has no `autofix:` label.
+- **Limit.** At most 3 new issues or restarts per run, so a burst of errors
+  cannot flood the repo or your Claude allowance.
+- **Cost.** Each run takes about 10 seconds but GitHub bills at least 1 minute,
+  so every 15 minutes is about 2,900 Actions minutes a month. The free plan
+  includes 2,000 for private repos. If you are on it, change the `cron` line in
+  `sentry-poll.yml` (every 30 minutes is about 1,450). Claude tokens are used
+  only by `sentry-autofix.yml`, once per new issue.
+- **Try it safely.** Actions → Sentry poll → Run workflow. It starts as a dry
+  run that prints what it would open and creates nothing.
 
 ## Steps that need the account owner
 
 These need an owner's login, so the bot cannot do them. Do them in order.
 
-1. **Connect Sentry to GitHub.** In Sentry, go to Settings → Integrations →
-   GitHub → Install, and allow access to `lightblueitsolutions/shiftdesk`.
-2. **Point the alert at GitHub.** Open the alert rule "ShiftDesk auto-fix:
-   repeated production error" and add the action "Create a GitHub issue": repo
-   `lightblueitsolutions/shiftdesk`, label `sentry`. Save. (Claude can do this
-   step through Sentry once step 1 is done.)
+1. **Sentry token for the poller.** In Sentry, go to Account → Developer
+   Settings → Personal Tokens → Create New Token. Give it only these scopes:
+   `event:read`, `project:read`, `org:read`. In GitHub, go to the repo →
+   Settings → Secrets and variables → Actions → New repository secret. Name it
+   `SENTRY_READ_TOKEN` and paste the token.
+2. **(Done in the setup walkthrough.)** Sentry's GitHub integration is
+   installed. It is only needed for linking commits to errors, not for this flow.
 3. **Add the Claude token.** On a computer with Claude Code signed in to your
    Claude subscription, run `claude setup-token` and copy the token. In GitHub,
    go to the repo → Settings → Secrets and variables → Actions → New repository

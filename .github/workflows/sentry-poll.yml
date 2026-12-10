@@ -1,0 +1,45 @@
+name: Sentry poll
+
+# Replaces Sentry's "Create a GitHub issue" alert action, which needs Sentry's
+# Business plan. Every 15 minutes this reads repeated production errors from
+# Sentry and opens one GitHub issue per Sentry issue, then starts
+# sentry-autofix.yml for it. The script makes no AI calls: Claude only runs
+# inside sentry-autofix.yml, once per new issue.
+#
+# Billing: each run is rounded up to 1 Actions minute, about 2,900 a month.
+# On GitHub's free plan the private-repo allowance is 2,000, so lengthen the
+# cron below (every 30 minutes is about 1,450) if the allowance runs short.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print what would be opened without creating issues
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: sentry-poll
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Open issues for repeated errors
+        env:
+          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+        run: node .github/scripts/sentry-poll.mjs
