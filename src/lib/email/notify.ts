@@ -62,6 +62,31 @@ export async function notifySchedulePublished(doctorIds: string[], actorUserId?:
   );
 }
 
+/**
+ * Tells a doctor a shift was deleted off their roster after it had already
+ * been published. The shift row is gone by the time this runs, so every
+ * fact it needs is passed in rather than re-queried.
+ */
+export async function notifyShiftRemoved(params: {
+  entityId: string;
+  doctorId: string;
+  branchId: string | null;
+  date: string;
+  start: string | null;
+  end: string | null;
+  actorUserId?: string | null;
+}): Promise<void> {
+  await dispatch({
+    entityId: params.entityId,
+    event: "shift_removed",
+    branchId: params.branchId,
+    doctorIds: [params.doctorId],
+    vars: { shift: shiftText({ shift_date: params.date, start_time: params.start, end_time: params.end }) },
+    url: "/app/my-schedule",
+    actorUserId: params.actorUserId,
+  });
+}
+
 type LeaveFacts = {
   entityId: string;
   doctorId: string;
