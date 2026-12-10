@@ -200,6 +200,15 @@ export function WageForm({ s }: { s: OrgSettings }) {
           <p className="text-sm text-muted-foreground sm:col-span-2">
             Hourly rates are set per doctor and branch on each doctor&apos;s profile. A locked month keeps the rate it was calculated with.
           </p>
+          <div className="sm:col-span-2">
+            <Toggle
+              name="applyTdsToOncall"
+              label="Apply TDS to on-call doctors"
+              hint="On by default, so no existing pay changes unless you turn it off. Off: no on-call doctor is deducted TDS, whatever their rate. Either way, a doctor can be excluded individually on their profile."
+              defaultChecked={"applyTdsToOncall" in v ? v.applyTdsToOncall === "on" : s.applyTdsToOncall}
+              disabled={isPending}
+            />
+          </div>
         </CardContent>
       </Card>
       <Save pending={isPending} />

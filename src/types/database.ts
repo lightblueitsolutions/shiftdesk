@@ -931,6 +931,7 @@ export type Database = {
           registration_number: string | null
           reporting_manager_user_id: string | null
           tds_rate_override: number | null
+          tds_excluded: boolean
           updated_at: string
           user_id: string | null
           wage_calc_enabled: boolean
@@ -959,6 +960,7 @@ export type Database = {
           registration_number?: string | null
           reporting_manager_user_id?: string | null
           tds_rate_override?: number | null
+          tds_excluded?: boolean
           updated_at?: string
           user_id?: string | null
           wage_calc_enabled?: boolean
@@ -987,6 +989,7 @@ export type Database = {
           registration_number?: string | null
           reporting_manager_user_id?: string | null
           tds_rate_override?: number | null
+          tds_excluded?: boolean
           updated_at?: string
           user_id?: string | null
           wage_calc_enabled?: boolean
@@ -1032,6 +1035,7 @@ export type Database = {
       entities: {
         Row: {
           allow_delete_published_shifts: boolean
+          apply_tds_to_oncall: boolean
           backdate_max_days: number
           checkin_overdue_hours: number
           checkin_window_minutes: number
@@ -1076,6 +1080,7 @@ export type Database = {
         }
         Insert: {
           allow_delete_published_shifts?: boolean
+          apply_tds_to_oncall?: boolean
           backdate_max_days?: number
           checkin_overdue_hours?: number
           checkin_window_minutes?: number
@@ -1120,6 +1125,7 @@ export type Database = {
         }
         Update: {
           allow_delete_published_shifts?: boolean
+          apply_tds_to_oncall?: boolean
           backdate_max_days?: number
           checkin_overdue_hours?: number
           checkin_window_minutes?: number

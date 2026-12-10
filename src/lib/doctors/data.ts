@@ -31,6 +31,8 @@ export type DoctorDetail = {
   checkinMode: "self" | "counter";
   wageCalcEnabled: boolean;
   tdsRateOverride: number | null;
+  /** Zero TDS regardless of rate; shown in the form for on-call doctors only. */
+  tdsExcluded: boolean;
   lateWaiverQuota: number;
   /** Permanent doctors only; null follows the branch and organisation. */
   roundingRules: RoundingRules | null;
@@ -152,6 +154,7 @@ export async function getDoctor(id: string, today: string): Promise<DoctorDetail
     checkinMode: d.checkin_mode as "self" | "counter",
     wageCalcEnabled: d.wage_calc_enabled,
     tdsRateOverride: d.tds_rate_override == null ? null : Number(d.tds_rate_override),
+    tdsExcluded: d.tds_excluded,
     lateWaiverQuota: d.late_waiver_quota,
     roundingRules: rulesFromDb(d.rounding_rules),
     casualLeaveQuota: d.casual_leave_quota,
