@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { formatInstantDateTime } from "@/lib/dates";
 import { setVisibilityAction } from "@/lib/feedback/actions";
 import { getFeedback } from "@/lib/feedback/data";
 
@@ -49,7 +50,7 @@ export default async function FeedbackDetailPage({ params, searchParams }: PageP
           <div>
             <div className="text-muted-foreground">Recorded</div>
             <div className="mt-1">
-              {new Date(f.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone })}{" "}
+              {formatInstantDateTime(f.createdAt, user.entity.timezone)}{" "}
               by {f.submittedBy}
             </div>
           </div>

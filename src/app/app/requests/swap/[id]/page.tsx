@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { formatInstantDateTime } from "@/lib/dates";
 import {
   acceptSwapAction,
   approveSwapAction,
@@ -31,8 +32,7 @@ export default async function SwapPage({ params, searchParams }: PageProps<"/app
   const w = await getSwap(id);
   if (!w) notFound();
   const canManage = can(user, "requests.manage");
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+  const fmt = (iso: string) => formatInstantDateTime(iso, user.entity.timezone);
   const pending = w.status === "pending_counterparty" || w.status === "pending_approver";
 
   return (

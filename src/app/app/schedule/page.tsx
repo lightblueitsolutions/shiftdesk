@@ -11,7 +11,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
-import { addDays, formatDay, formatTime, isIsoDate, weekStartOf, todayIn } from "@/lib/dates";
+import { addDays, formatDay, formatDayWithWeekday, formatTime, isIsoDate, weekStartOf, todayIn } from "@/lib/dates";
 import { copyPreviousWeekAction, generateAction, publishWeekAction } from "@/lib/schedule/actions";
 import { getWeek, listActiveBranches, type ShiftCell } from "@/lib/schedule/data";
 import { listPresets } from "@/lib/schedule/presets";
@@ -181,7 +181,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
           </Button>
         </div>
         <span className="text-sm font-medium">
-          {formatDay(week.days[0])} – {formatDay(week.days[6])}
+          {formatDayWithWeekday(week.days[0])} – {formatDayWithWeekday(week.days[6])}
         </span>
 
         {branches.length > 1 ? (
@@ -324,11 +324,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
                     className={cn("px-2 py-2 text-left font-medium", d === today && "text-primary")}
                   >
                     <span className="flex items-center gap-1">
-                      {formatDay(d)}
+                      {formatDayWithWeekday(d)}
                       {exportBranchId ? (
                         <ExportDayButton
                           branchName={exportBranchName}
-                          dayLabel={formatDay(d)}
+                          dayLabel={formatDayWithWeekday(d)}
                           fileLabel={d}
                           doctors={exportRowsByDay.get(d) ?? []}
                         />

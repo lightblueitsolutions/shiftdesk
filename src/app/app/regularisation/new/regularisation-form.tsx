@@ -9,12 +9,12 @@ import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDayWithWeekday } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { submitRegularisationAction } from "@/lib/regularisation/actions";
 import type { RegularisableShift } from "@/lib/regularisation/data";
 
-const day = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const day = formatDayWithWeekday;
 
 export function RegularisationForm({
   shifts,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatDay, formatTime } from "@/lib/dates";
+import { formatDayWithWeekday, formatTime } from "@/lib/dates";
 import { dropAssignAction } from "@/lib/schedule/actions";
 import type { DayType, RosterDoctor, ShiftCell } from "@/lib/schedule/data";
 import type { PresetDay } from "@/lib/schedule/presets";
@@ -239,7 +239,7 @@ export function WeekBoard({
               </th>
               {days.map((d) => (
                 <th key={d} scope="col" className={cn("border-r px-2 py-2 text-left font-medium last:border-r-0", d === today && "text-primary")}>
-                  {formatDay(d)}
+                  {formatDayWithWeekday(d)}
                 </th>
               ))}
             </tr>

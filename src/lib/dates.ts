@@ -34,14 +34,34 @@ export function isIsoDate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 }
 
-/** "Mon 17 Nov" */
+/** "10/12/2026" */
 export function formatDay(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", {
+  const [y, m, d] = date.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/** "Thu, 10/12/2026" — schedule headers only, where the weekday aids scanning. */
+export function formatDayWithWeekday(date: string): string {
+  const weekday = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", {
     weekday: "short",
-    day: "numeric",
-    month: "short",
     timeZone: "UTC",
   });
+  return `${weekday}, ${formatDay(date)}`;
+}
+
+/** An instant as "10/12/2026" in the given zone. */
+export function formatInstantDate(instant: string | Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(
+    new Date(instant),
+  );
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")}/${get("year")}`;
+}
+
+/** An instant as "10/12/2026, 2:30 pm" in the given zone. */
+export function formatInstantDateTime(instant: string | Date, timeZone: string): string {
+  const time = new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(instant));
+  return `${formatInstantDate(instant, timeZone)}, ${time}`;
 }
 
 /** "09:00:00" → "9:00 am" */

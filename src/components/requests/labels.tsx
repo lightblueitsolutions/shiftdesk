@@ -1,8 +1,9 @@
 import { Badge } from "@/components/ui/page-header";
+import { formatDayWithWeekday } from "@/lib/dates";
 import type { OfferStatus, ShiftRef, SwapStatus } from "@/lib/requests/data";
 
 export function shiftLabel(s: ShiftRef, withDoctor = true): string {
-  const day = new Date(`${s.date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const day = formatDayWithWeekday(s.date);
   return `${withDoctor ? `${s.doctorName} · ` : ""}${day} · ${s.start}–${s.end} · ${s.branchName}`;
 }
 

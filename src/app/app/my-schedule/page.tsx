@@ -10,7 +10,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
-import { formatDay, formatTime, todayIn } from "@/lib/dates";
+import { formatDay, formatDayWithWeekday, formatTime, todayIn } from "@/lib/dates";
 import { doctorDays, scheduleDoctors, windowAround, type DayRow } from "@/lib/me/data";
 import { cn } from "@/lib/utils";
 
@@ -133,7 +133,7 @@ export default async function MySchedulePage({ searchParams }: PageProps<"/app/m
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{d.date === today ? `Today, ${formatDay(d.date)}` : formatDay(d.date)}</span>
+                  <span className="font-medium">{d.date === today ? `Today, ${formatDayWithWeekday(d.date)}` : formatDayWithWeekday(d.date)}</span>
                   {d.draft ? <Badge tone="warning">Draft</Badge> : null}
                 </div>
                 <div className="mt-1 text-muted-foreground">

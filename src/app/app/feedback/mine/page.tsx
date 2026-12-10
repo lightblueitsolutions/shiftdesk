@@ -5,6 +5,7 @@ import { AccessDenied } from "@/components/access-denied";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { getCurrentUser } from "@/lib/auth/session";
+import { formatInstantDate } from "@/lib/dates";
 import { myFeedback } from "@/lib/feedback/data";
 
 export const instant = false;
@@ -37,7 +38,7 @@ export default async function MyFeedbackPage() {
                   </div>
                   {r.comment ? <p>{r.comment}</p> : null}
                   <p className="text-muted-foreground">
-                    {r.branchName} · {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: user.entity.timezone })}
+                    {r.branchName} · {formatInstantDate(r.createdAt, user.entity.timezone)}
                   </p>
                 </CardContent>
               </Card>

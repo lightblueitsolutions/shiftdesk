@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { formatDay, formatInstantDateTime } from "@/lib/dates";
 import { brandVars, renderTemplate, shiftHours, shiftTypeName } from "@/lib/notifications/templates";
 import { getEntityNotificationVars, getTemplateBody } from "@/lib/notifications/templates-data";
 import { whatsAppHref } from "@/lib/phone";
@@ -32,8 +33,7 @@ export default async function OfferPage({ params, searchParams }: PageProps<"/ap
   const claimed = new Set(o.claims.map((c) => c.doctorId));
   const candidates = live && canManage ? (await permanentDoctorsAt(o.shift.branchId)).filter((d) => d.id !== o.shift.doctorId && !claimed.has(d.id)) : [];
   const winner = o.claims.find((c) => c.status === "won");
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+  const fmt = (iso: string) => formatInstantDateTime(iso, user.entity.timezone);
 
   const [rates, waTemplate, { entityName, payType }] =
     live && canManage && candidates.length
@@ -44,7 +44,7 @@ export default async function OfferPage({ params, searchParams }: PageProps<"/ap
         ])
       : [new Map<string, number>(), "", { entityName: "", payType: "" }];
   const weekday = new Date(`${o.shift.date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
-  const dateLabel = new Date(`${o.shift.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const dateLabel = formatDay(o.shift.date);
   const waMessageFor = (rate: number | undefined) =>
     renderTemplate(waTemplate, {
       weekday,

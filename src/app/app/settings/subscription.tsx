@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/page-header";
+import { formatDay } from "@/lib/dates";
 import type { OrgSettings } from "@/lib/settings/data";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ const STATUS: Record<string, { label: string; tone: "positive" | "warning" | "ne
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return formatDay(iso);
 }
 
 export function SubscriptionPanel({ s, branches }: { s: OrgSettings; branches: { total: number; active: number } }) {

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { addDays, formatTime, weekStartOf } from "@/lib/dates";
+import { addDays, formatDayWithWeekday, formatInstantDateTime, formatTime, weekStartOf } from "@/lib/dates";
 import { getExportDataAction, type ExportBranch, type ExportData, type ExportRow } from "@/lib/schedule/export-actions";
 
 const NAVY: [number, number, number] = [27, 79, 138];
@@ -54,14 +54,12 @@ function rangeOf(p: Period, today: string, from: string, to: string): [string, s
   }
 }
 
-const longDay = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const shortDay = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const longDay = formatDayWithWeekday;
+const shortDay = formatDayWithWeekday;
 const timeOf = (r: ExportRow) => (r.dayType === "working" ? `${formatTime(r.start)} – ${formatTime(r.end)}` : "");
 const shiftOf = (r: ExportRow) => (r.dayType === "working" ? (r.shiftName ?? "Custom shift") : (DAY_TYPE[r.dayType] ?? r.dayType));
 const branchLabel = (b: ExportBranch | undefined) => (b ? `${b.fullName || b.name}${b.code ? ` (Branch ID: ${b.code})` : ""}` : "—");
-const stamp = () => new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const stamp = () => formatInstantDateTime(new Date(), "Asia/Kolkata");
 const safeFile = (s: string) => s.replace(/[^\w .-]+/g, "").replace(/\s+/g, " ").trim();
 
 function loadLogo(): Promise<HTMLImageElement | null> {

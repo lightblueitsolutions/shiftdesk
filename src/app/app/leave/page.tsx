@@ -10,6 +10,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
+import { formatInstantDateTime } from "@/lib/dates";
 import { listLeave, type LeaveStatus } from "@/lib/leave/data";
 import { cn } from "@/lib/utils";
 
@@ -108,7 +109,7 @@ export default async function LeavePage({ searchParams }: PageProps<"/app/leave"
                   <LeaveStatusBadge status={r.status} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone })}
+                  {formatInstantDateTime(r.createdAt, user.entity.timezone)}
                 </TableCell>
               </TableRow>
             ))}
