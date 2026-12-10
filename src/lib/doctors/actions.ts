@@ -66,6 +66,7 @@ const doctorSchema = z
       .union([z.literal(""), z.coerce.number().min(0, "Cannot be negative.").max(100, "Cannot exceed 100%.")])
       .optional()
       .transform((v) => (v === "" || v === undefined ? null : Number(v))),
+    tdsExcluded: z.boolean(),
     isActive: z.boolean(),
     branchIds: z.array(z.uuid()),
   })
@@ -100,6 +101,7 @@ function readForm(formData: FormData) {
     availableTill: text("availableTill"),
     wageCalcEnabled: formData.get("wageCalcEnabled") === "on",
     tdsRateOverride: text("tdsRateOverride"),
+    tdsExcluded: formData.get("tdsExcluded") === "on",
     isActive: formData.get("isActive") === "on",
     branchIds: formData.getAll("branchIds").map(String),
   };
@@ -215,6 +217,7 @@ export async function saveDoctorAction(
     available_till: permanent ? null : v.availableTill,
     wage_calc_enabled: v.wageCalcEnabled,
     tds_rate_override: v.tdsRateOverride,
+    tds_excluded: v.tdsExcluded,
     is_active: v.isActive,
   };
 

@@ -166,12 +166,14 @@ export async function listLeaveTypes(): Promise<LeaveType[]> {
 
 export type LeaveDoctor = { id: string; name: string; quota: number; autoApprove: boolean };
 
+/** On-call doctors carry no leave quota and are never rostered on fixed days, so they are left out here. */
 export async function listLeaveDoctors(): Promise<LeaveDoctor[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("doctors")
     .select("id, full_name, casual_leave_quota, leave_auto_approve")
     .eq("is_active", true)
+    .eq("category_code", "permanent")
     .order("full_name");
   return (data ?? []).map((d) => ({
     id: d.id,
