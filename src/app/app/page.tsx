@@ -60,11 +60,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
   const head = { count: "exact" as const, head: true };
 
-  // Staff who can see doctors may preview any one doctor's own panels below —
-  // their shift today, upcoming roster and recent check-ins, the same view
-  // that doctor's own login lands on. Never their clock-in control, which
-  // stays the doctor's own login to press.
-  const canPreview = can(user, "doctors.view");
+  // Dedicated permission, not doctors.view — a role can see the doctor list
+  // without being allowed to look through any one doctor's own dashboard.
+  // When held, staff may preview any one doctor's own panels below — their
+  // shift today, upcoming roster and recent check-ins, the same view that
+  // doctor's own login lands on. Never their clock-in control, which stays
+  // the doctor's own login to press.
+  const canPreview = can(user, "dashboard.preview_doctor");
   const previewDoctors = canPreview ? await scheduleDoctors() : [];
   const canLogFeedback = can(user, "feedback.create");
   const feedbackTargets = canLogFeedback ? await doctorBranchOptions() : [];
