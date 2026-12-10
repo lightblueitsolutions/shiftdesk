@@ -24,7 +24,7 @@ export function emailShell(heading: string, bodyHtml: string): string {
             </tr>
             <tr>
               <td style="padding:20px 32px;border-top:1px solid #e2e6ed;color:#8490a4;font-size:12px;">
-                &copy; ${new Date().getFullYear()} LBE IT Solutions
+                &copy; ${new Date().getFullYear()} LB IT Solutions
               </td>
             </tr>
           </table>
