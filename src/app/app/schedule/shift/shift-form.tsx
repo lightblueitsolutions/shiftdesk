@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatTime } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { deleteShiftAction, saveShiftAction } from "@/lib/schedule/actions";
+import { removeShiftAction, saveShiftAction } from "@/lib/schedule/actions";
 import type { BranchOption, DoctorOption, ShiftDetail, Timing } from "@/lib/schedule/data";
 
 /**
@@ -32,10 +33,23 @@ export function ShiftForm({
   defaultDate?: string;
   returnTo: string;
 }) {
+  const router = useRouter();
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
     saveShiftAction.bind(null, shift?.id ?? null, shift?.doctorId ?? null, shift?.date ?? null),
     null,
   );
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  async function onRemove() {
+    if (!shift?.id || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    const result = await removeShiftAction(shift.id);
+    setRemoving(false);
+    if (result.ok) router.push(returnTo);
+    else setRemoveError(result.error);
+  }
   const failed = state && !state.ok ? state : null;
   const echoed = failed?.values;
   const err = (name: string) => failed?.fields?.[name];
@@ -180,12 +194,18 @@ export function ShiftForm({
       ) : null}
 
       {shift?.id ? (
-        <form action={deleteShiftAction.bind(null, shift.id)} className="flex justify-start">
-          <input type="hidden" name="returnTo" value={returnTo} />
-          <Button type="submit" variant="ghost" className="text-destructive hover:text-destructive" disabled={isPending}>
-            Remove from roster
+        <div className="flex flex-col items-start gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={isPending || removing}
+            onClick={onRemove}
+          >
+            {removing ? "Removing…" : "Remove from roster"}
           </Button>
-        </form>
+          {removeError ? <FormError>{removeError}</FormError> : null}
+        </div>
       ) : null}
     </div>
   );
