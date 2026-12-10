@@ -1072,6 +1072,7 @@ export type Database = {
           trade_name: string | null
           updated_at: string
           website: string | null
+          whatsapp_link_requires_published: boolean
         }
         Insert: {
           allow_delete_published_shifts?: boolean
@@ -1115,6 +1116,7 @@ export type Database = {
           trade_name?: string | null
           updated_at?: string
           website?: string | null
+          whatsapp_link_requires_published?: boolean
         }
         Update: {
           allow_delete_published_shifts?: boolean
@@ -1158,6 +1160,7 @@ export type Database = {
           trade_name?: string | null
           updated_at?: string
           website?: string | null
+          whatsapp_link_requires_published?: boolean
         }
         Relationships: []
       }
