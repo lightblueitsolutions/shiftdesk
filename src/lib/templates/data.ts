@@ -89,3 +89,16 @@ export async function listChannelTemplates(entityId: string, channel: Channel): 
           },
   };
 }
+
+export type ChannelSummary = Record<"sms" | "whatsapp_api", { masterEnabled: boolean; providerConnected: boolean }>;
+
+/** Master switch and provider state of the two paid channels, for the channel tabs' status lines. One query. */
+export async function getChannelSummary(entityId: string): Promise<ChannelSummary> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("message_channel_settings").select("channel, enabled").eq("entity_id", entityId);
+  const on = (c: string) => data?.find((r) => r.channel === c)?.enabled ?? false;
+  return {
+    sms: { masterEnabled: on("sms"), providerConnected: smsProviderConfigured() },
+    whatsapp_api: { masterEnabled: on("whatsapp_api"), providerConnected: whatsAppApiProviderConfigured() },
+  };
+}

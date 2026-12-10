@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AccessDenied } from "@/components/access-denied";
@@ -7,10 +6,9 @@ import { SettingsShell } from "@/components/settings/settings-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { CHANNELS, TEMPLATE_GROUPS } from "@/lib/templates/catalogue";
-import { listChannelTemplates } from "@/lib/templates/data";
-import { cn } from "@/lib/utils";
+import { getChannelSummary, listChannelTemplates } from "@/lib/templates/data";
 
-import { ChannelMasterSwitch, TemplateEditor } from "./templates-ui";
+import { ChannelIntro, ChannelTabs, type TabStatus, TemplateEditor } from "./templates-ui";
 
 export const instant = false;
 
@@ -24,57 +22,54 @@ export default async function MessageTemplatesPage({ searchParams }: PageProps<"
 
   const params = await searchParams;
   const channel = CHANNELS.find((c) => c.value === params.channel) ?? CHANNELS[0];
-  const { rows, state } = await listChannelTemplates(user.entity.id, channel.value);
+  const [{ rows, state }, summary] = await Promise.all([listChannelTemplates(user.entity.id, channel.value), getChannelSummary(user.entity.id)]);
+
+  const paid = (c: "sms" | "whatsapp_api"): TabStatus =>
+    !summary[c].providerConnected
+      ? { tone: "warning", text: "No provider yet" }
+      : summary[c].masterEnabled
+        ? { tone: "positive", text: "On" }
+        : { tone: "neutral", text: "Off" };
+  const statuses: Record<string, TabStatus> = {
+    email: { tone: "positive", text: "Live" },
+    whatsapp: { tone: "positive", text: "Always on" },
+    whatsapp_api: paid("whatsapp_api"),
+    sms: paid("sms"),
+  };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title="Message Templates"
-        description="The wording of every email, SMS and WhatsApp message ShiftDesk sends, and exactly which change sends it. A saved template is live immediately."
+        description="What every email, SMS and WhatsApp message says, and exactly which change sends it. Saving a template makes it live straight away."
       />
       <SettingsShell user={user} activeHref="/app/settings/templates">
-        <nav aria-label="Channels" className="flex gap-1 overflow-x-auto rounded-lg border bg-card p-1">
-          {CHANNELS.map((c) => (
-            <Link
-              key={c.value}
-              href={`/app/settings/templates?channel=${c.value}`}
-              aria-current={c.value === channel.value ? "page" : undefined}
-              className={cn(
-                "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                c.value === channel.value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              {c.label}
-            </Link>
-          ))}
-        </nav>
+        <ChannelTabs active={channel.value} statuses={statuses} />
 
-        <p className="text-sm text-muted-foreground">{channel.blurb}</p>
-
-        {channel.value === "sms" || channel.value === "whatsapp_api" ? (
-          <ChannelMasterSwitch
-            key={`${channel.value}-${state.masterEnabled}`}
-            channel={channel.value}
-            label={channel.label}
-            enabled={state.masterEnabled ?? false}
-            providerConnected={state.providerConnected ?? false}
-            canEdit={canEdit}
-          />
-        ) : null}
-
-        {!canEdit ? (
-          <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">You can read these templates but not change them.</p>
-        ) : null}
+        <ChannelIntro
+          key={`${channel.value}-${state.masterEnabled}`}
+          channel={channel}
+          masterEnabled={state.masterEnabled}
+          providerConnected={state.providerConnected}
+          canEdit={canEdit}
+          total={rows.length}
+          switchedOff={rows.filter((r) => !r.enabled).length}
+          edited={rows.filter((r) => r.customised).length}
+        />
 
         {TEMPLATE_GROUPS.map((group) => {
           const inGroup = rows.filter((r) => r.def.group === group);
           if (!inGroup.length) return null;
           return (
-            <section key={group} className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-muted-foreground">{group}</h2>
-              {inGroup.map((row) => (
-                <TemplateEditor key={JSON.stringify(row)} channel={channel} row={row} canEdit={canEdit} entityName={user.entity.name} />
-              ))}
+            <section key={group} aria-labelledby={`group-${group}`} className="flex flex-col gap-2">
+              <h2 id={`group-${group}`} className="micro px-1 uppercase tracking-wide text-muted-foreground">
+                {group}
+              </h2>
+              <div className="overflow-hidden rounded-xl border bg-card">
+                {inGroup.map((row) => (
+                  <TemplateEditor key={`${channel.value}:${row.def.key}`} channel={channel} row={row} canEdit={canEdit} entityName={user.entity.name} />
+                ))}
+              </div>
             </section>
           );
         })}
