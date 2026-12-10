@@ -124,6 +124,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // No point offering a Login button on the page that already is the login.
+  const onSignIn = pathname === "/sign-in";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -167,12 +169,14 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/sign-in"
-            className="hidden h-11 items-center gap-2 rounded-full border-2 border-[var(--teal)] px-5 text-[15px] font-semibold text-[var(--navy)] transition-all hover:bg-[var(--teal-bg)] hover:shadow-[0_8px_20px_-8px_rgba(25,169,157,0.6)] sm:flex"
-          >
-            <LogIn className="size-4 text-[var(--teal)]" /> Login
-          </Link>
+          {onSignIn ? null : (
+            <Link
+              href="/sign-in"
+              className="hidden h-11 items-center gap-2 rounded-full border-2 border-[var(--teal)] px-5 text-[15px] font-semibold text-[var(--navy)] transition-all hover:bg-[var(--teal-bg)] hover:shadow-[0_8px_20px_-8px_rgba(25,169,157,0.6)] sm:flex"
+            >
+              <LogIn className="size-4 text-[var(--teal)]" /> Login
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
@@ -217,9 +221,11 @@ export function SiteHeader() {
               </li>
             ))}
           </ul>
-          <Link href="/sign-in" className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-[var(--teal)] text-[16px] font-semibold text-[var(--navy)]">
-            <LogIn className="size-4" /> Login
-          </Link>
+          {onSignIn ? null : (
+            <Link href="/sign-in" className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-[var(--teal)] text-[16px] font-semibold text-[var(--navy)]">
+              <LogIn className="size-4" /> Login
+            </Link>
+          )}
         </div>
       ) : null}
     </header>

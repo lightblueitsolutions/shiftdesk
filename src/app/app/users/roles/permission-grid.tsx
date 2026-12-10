@@ -50,6 +50,7 @@ const TITLES: Record<string, string> = {
   "settings.shift": "Shift master and round-off",
   "settings.wage": "Wage master and doctor rates",
   activity_log: "Activity log",
+  templates: "Message templates",
 };
 
 /**

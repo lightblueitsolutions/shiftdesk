@@ -7,6 +7,8 @@ import { eventDef, type EventKey } from "@/lib/notifications/events";
 import { brandVars, renderTemplate } from "@/lib/notifications/templates";
 import { sendPush } from "@/lib/push/send";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { templateDef } from "@/lib/templates/catalogue";
+import { sendSms, sendWhatsAppApi } from "@/lib/templates/providers";
 
 export type DispatchInput = {
   entityId: string;
@@ -29,7 +31,7 @@ export type DispatchInput = {
   actorUserId?: string | null;
 };
 
-type Recipient = { name: string; userId: string | null; email: string | null; branchId: string | null };
+type Recipient = { name: string; userId: string | null; email: string | null; phone: string | null; branchId: string | null };
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -44,8 +46,12 @@ export function textToHtml(text: string): string {
 }
 
 /**
- * Sends one workflow event to everyone its rule says should get it, by push
- * and/or email, with the entity's own wording.
+ * Sends one workflow event to everyone its rule says should get it, by push,
+ * email, SMS and/or WhatsApp API, with the entity's own wording (Settings →
+ * Message Templates), read fresh on every send so a saved edit is live at
+ * once. SMS and WhatsApp API only go out when the channel's master switch
+ * and the template are on, and then only if a provider is connected (see
+ * lib/templates/providers.ts); otherwise they are skipped, never faked.
  *
  * Runs with the service-role client because the caller is often not allowed
  * to read the recipients (a doctor submitting a time correction cannot read
@@ -66,7 +72,7 @@ async function run(input: DispatchInput): Promise<void> {
   const db = createAdminClient();
   const { entityId } = input;
 
-  const [{ data: entity }, { data: rule }, { data: branch }] = await Promise.all([
+  const [{ data: entity }, { data: rule }, { data: branch }, { data: masters }, { data: channelRows }] = await Promise.all([
     db
       .from("entities")
       .select("legal_name, trade_name, push_notifications_master_enabled, email_notifications_master_enabled")
@@ -76,12 +82,27 @@ async function run(input: DispatchInput): Promise<void> {
     input.branchId
       ? db.from("branches").select("short_name, branch_manager_user_id").eq("id", input.branchId).eq("entity_id", entityId).maybeSingle()
       : Promise.resolve({ data: null }),
+    db.from("message_channel_settings").select("channel, enabled").eq("entity_id", entityId),
+    db
+      .from("channel_templates")
+      .select("channel, body, enabled, provider_template_id")
+      .eq("entity_id", entityId)
+      .eq("template_key", input.event)
+      .in("channel", ["sms", "whatsapp_api"]),
   ]);
   if (!entity) return;
 
   const pushOn = (rule?.push_enabled ?? true) && entity.push_notifications_master_enabled;
   const emailOn = (rule?.email_enabled ?? true) && entity.email_notifications_master_enabled;
-  if (!pushOn && !emailOn) return;
+  const auto = (channel: "sms" | "whatsapp_api") => {
+    const master = masters?.find((m) => m.channel === channel)?.enabled ?? false;
+    const row = channelRows?.find((r) => r.channel === channel);
+    if (!master || !(row?.enabled ?? true)) return null;
+    return { body: row?.body ?? templateDef(channel, input.event)?.body ?? "", providerTemplateId: row?.provider_template_id ?? null };
+  };
+  const sms = auto("sms");
+  const whatsApp = auto("whatsapp_api");
+  if (!pushOn && !emailOn && !sms && !whatsApp) return;
 
   const audiences = rule?.audiences ?? def.audiences;
   const recipients = await resolveRecipients(db, input, audiences, branch?.branch_manager_user_id ?? null);
@@ -111,6 +132,10 @@ async function run(input: DispatchInput): Promise<void> {
         }),
       );
     }
+    if (sms && r.phone) tasks.push(sendSms({ to: r.phone, body: renderTemplate(sms.body, vars), providerTemplateId: sms.providerTemplateId }));
+    if (whatsApp && r.phone) {
+      tasks.push(sendWhatsAppApi({ to: r.phone, body: renderTemplate(whatsApp.body, vars), providerTemplateId: whatsApp.providerTemplateId }));
+    }
   }
   await Promise.allSettled(tasks);
 }
@@ -129,11 +154,11 @@ async function resolveRecipients(
   if (audiences.includes("doctor") && input.doctorIds.length) {
     const { data: doctors } = await db
       .from("doctors")
-      .select("id, full_name, email, user_id, home_branch_id")
+      .select("id, full_name, email, mobile, user_id, home_branch_id")
       .eq("entity_id", entityId)
       .in("id", [...new Set(input.doctorIds)]);
     for (const d of doctors ?? []) {
-      out.set(d.user_id ? `u:${d.user_id}` : `d:${d.id}`, { name: d.full_name, userId: d.user_id, email: d.email, branchId: d.home_branch_id });
+      out.set(d.user_id ? `u:${d.user_id}` : `d:${d.id}`, { name: d.full_name, userId: d.user_id, email: d.email, phone: d.mobile || null, branchId: d.home_branch_id });
     }
   }
 
@@ -167,9 +192,9 @@ async function resolveRecipients(
 
   const missing = [...userIds].filter((id) => !out.has(`u:${id}`));
   if (missing.length) {
-    const { data: users } = await db.from("users").select("id, full_name, email, is_active").eq("entity_id", entityId).in("id", missing);
+    const { data: users } = await db.from("users").select("id, full_name, email, phone, is_active").eq("entity_id", entityId).in("id", missing);
     for (const u of users ?? []) {
-      if (u.is_active) out.set(`u:${u.id}`, { name: u.full_name, userId: u.id, email: u.email, branchId: null });
+      if (u.is_active) out.set(`u:${u.id}`, { name: u.full_name, userId: u.id, email: u.email, phone: u.phone, branchId: null });
     }
   }
 

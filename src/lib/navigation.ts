@@ -162,6 +162,7 @@ export const ADMIN_MENU: NavMenu = {
     { label: "Branches", href: "/app/branches", permission: "branches.view" },
     { label: "Users", href: "/app/users", permission: "users.view" },
     { label: "Roles & Permissions", href: "/app/users/roles", permission: "roles.manage" },
+    { label: "Message Templates", href: "/app/settings/templates", permission: "templates.view" },
     { label: "Activity Log", href: "/app/activity", permission: "activity_log.view" },
   ],
 };

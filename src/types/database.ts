@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      channel_templates: {
+        Row: {
+          body: string | null
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          enabled: boolean
+          entity_id: string
+          id: string
+          provider_template_id: string | null
+          template_key: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string | null
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id: string
+          id?: string
+          provider_template_id?: string | null
+          template_key: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id?: string
+          id?: string
+          provider_template_id?: string | null
+          template_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_templates_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "channel_templates_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entity_module_grants: {
         Row: {
           created_at: string
@@ -1611,6 +1665,51 @@ export type Database = {
         }
         Relationships: []
       }
+      message_channel_settings: {
+        Row: {
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          enabled: boolean
+          entity_id: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_channel_settings_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "message_channel_settings_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       message_templates: {
         Row: {
           body: string
@@ -2587,6 +2686,121 @@ export type Database = {
             referencedColumns: ["entity_id", "id"]
           },
         ]
+      }
+      sign_in_audit_events: {
+        Row: {
+          created_at: string
+          event: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          event: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sign_in_audit_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sign_in_otp_challenges: {
+        Row: {
+          attempts: number
+          burned_at: string | null
+          channel: string
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          identity_hash: string
+          ip: string | null
+          last_sent_at: string
+          send_count: number
+          session_hash: string
+          target_user_id: string | null
+          user_agent: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          burned_at?: string | null
+          channel?: string
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          identity_hash: string
+          ip?: string | null
+          last_sent_at?: string
+          send_count?: number
+          session_hash: string
+          target_user_id?: string | null
+          user_agent?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          burned_at?: string | null
+          channel?: string
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          identity_hash?: string
+          ip?: string | null
+          last_sent_at?: string
+          send_count?: number
+          session_hash?: string
+          target_user_id?: string | null
+          user_agent?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sign_in_otp_challenges_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sign_in_password_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          identity_hash: string
+          ip: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          identity_hash: string
+          ip?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          identity_hash?: string
+          ip?: string | null
+        }
+        Relationships: []
       }
       users: {
         Row: {
