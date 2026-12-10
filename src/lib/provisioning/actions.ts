@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 
 import { APP_URL } from "@/lib/brand";
+import { formatInstantDateTime } from "@/lib/dates";
 import { sendEmail } from "@/lib/email/resend";
 import { emailShell } from "@/lib/email/template";
 import {
@@ -29,8 +30,7 @@ export type GateState = { error?: string; done?: boolean } | null;
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const istStamp = (d = new Date()) =>
-  `${d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" })} IST`;
+const istStamp = (d = new Date()) => `${formatInstantDateTime(d, "Asia/Kolkata")} IST`;
 
 // ---------------------------------------------------------------------------
 // Step 1 — email, then code

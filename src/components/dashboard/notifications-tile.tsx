@@ -2,6 +2,7 @@ import { Bell } from "lucide-react";
 import Link from "next/link";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatInstantDate } from "@/lib/dates";
 import type { NotificationItem, NotificationTone } from "@/lib/notifications/data";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ function when(iso: string, timeZone: string) {
   const at = new Date(iso);
   const time = new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit" }).format(at);
   if (day(at) === day(new Date())) return time;
-  return `${new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short" }).format(at)}, ${time}`;
+  return `${formatInstantDate(at, timeZone)}, ${time}`;
 }
 
 /**

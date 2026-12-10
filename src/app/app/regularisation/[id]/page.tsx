@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { formatDay, formatTime } from "@/lib/dates";
+import { formatDay, formatInstantDateTime, formatTime } from "@/lib/dates";
 import {
   approveRegularisationAction,
   rejectRegularisationAction,
@@ -36,8 +36,7 @@ export default async function RegularisationDetailPage({ params, searchParams }:
   const canDecide = step === "first" || step === "final";
   const own = r.doctorId === user.doctorId;
   const tz = user.entity.timezone;
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz });
+  const fmt = (iso: string) => formatInstantDateTime(iso, tz);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">

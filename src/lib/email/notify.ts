@@ -1,6 +1,7 @@
 import "server-only";
 
 import { APP_URL } from "@/lib/brand";
+import { formatDayWithWeekday } from "@/lib/dates";
 import { emailButton, emailShell } from "@/lib/email/template";
 import { sendEmail } from "@/lib/email/resend";
 import { dispatch, stageApprovers } from "@/lib/notifications/dispatch";
@@ -20,8 +21,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const db = () => createAdminClient();
 
-const day = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const day = formatDayWithWeekday;
 
 function shiftText(s: { shift_date: string; start_time: string | null; end_time: string | null } | null): string {
   if (!s) return "";

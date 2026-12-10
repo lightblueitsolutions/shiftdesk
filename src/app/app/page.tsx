@@ -23,7 +23,7 @@ import {
 import { Badge, EmptyState } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
-import { addDays, formatDay, formatTime, shiftHasEnded, todayIn, wallTime } from "@/lib/dates";
+import { addDays, formatDay, formatDayWithWeekday, formatInstantDate, formatTime, shiftHasEnded, todayIn, wallTime } from "@/lib/dates";
 import { CATEGORIES, doctorBranchOptions } from "@/lib/feedback/data";
 import { upcomingApprovedLeave } from "@/lib/leave/data";
 import { doctorDays, scheduleDoctors, type DayRow } from "@/lib/me/data";
@@ -350,7 +350,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       branchName: a.branchName,
       start: formatTime(a.start),
       end: formatTime(a.end),
-      clockedInAt: `${new Date(a.actualIn).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: tz })}, ${clockAt(a.actualIn, tz)}`,
+      clockedInAt: `${formatInstantDate(a.actualIn, tz)}, ${clockAt(a.actualIn, tz)}`,
       overdue: true,
     }));
     const staleIds = new Set(stale.map((r) => r.shiftId));
@@ -538,7 +538,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
             <ul className="flex flex-col gap-2">
               {upcoming.map((d) => (
                 <li key={d.shiftId} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
-                  <span className="font-medium">{d.date === today ? "Today" : formatDay(d.date)}</span>
+                  <span className="font-medium">{d.date === today ? "Today" : formatDayWithWeekday(d.date)}</span>
                   <span className="text-muted-foreground">
                     {d.dayType === "working"
                       ? `${formatTime(d.start)} – ${formatTime(d.end)}${d.branchName ? ` · ${d.branchName}` : ""}`

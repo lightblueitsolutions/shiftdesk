@@ -10,7 +10,7 @@ import { Pager, pageParam } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
-import { formatDay, formatTime } from "@/lib/dates";
+import { formatDay, formatInstantDateTime, formatTime } from "@/lib/dates";
 import { listRegularisations, type RegStatus } from "@/lib/regularisation/data";
 import { cn } from "@/lib/utils";
 
@@ -114,7 +114,7 @@ export default async function RegularisationPage({ searchParams }: PageProps<"/a
                         <>
                           <div>{r.approverName ?? "—"}</div>
                           <div className="text-muted-foreground">
-                            {new Date(r.decidedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz })}
+                            {formatInstantDateTime(r.decidedAt, tz)}
                           </div>
                         </>
                       ) : (

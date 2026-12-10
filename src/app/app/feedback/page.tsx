@@ -11,6 +11,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
+import { formatInstantDate } from "@/lib/dates";
 import { feedbackSummary, listFeedback, type FeedbackKind } from "@/lib/feedback/data";
 import { cn } from "@/lib/utils";
 
@@ -132,7 +133,7 @@ export default async function FeedbackPage({ searchParams }: PageProps<"/app/fee
                 <TableCell>{r.branchName}</TableCell>
                 <TableCell>{r.visibleToDoctor ? "Yes" : "No"}</TableCell>
                 <TableCell className="text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: user.entity.timezone })}
+                  {formatInstantDate(r.createdAt, user.entity.timezone)}
                 </TableCell>
               </TableRow>
             ))}

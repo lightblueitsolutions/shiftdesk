@@ -11,6 +11,7 @@ import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getActiveSelectedBranchId } from "@/lib/branches/selection";
+import { formatInstantDateTime } from "@/lib/dates";
 import { listOffers, listSwaps, requestSettings } from "@/lib/requests/data";
 import { cn } from "@/lib/utils";
 
@@ -47,8 +48,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/app/req
       {label}
     </Link>
   );
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+  const fmt = (iso: string) => formatInstantDateTime(iso, user.entity.timezone);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">

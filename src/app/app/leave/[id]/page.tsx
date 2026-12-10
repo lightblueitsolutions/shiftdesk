@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge, PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import { can, canSelf, getCurrentUser } from "@/lib/auth/session";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatInstantDateTime } from "@/lib/dates";
 import { approveLeaveAction, rejectLeaveAction, withdrawLeaveAction } from "@/lib/leave/actions";
 import { casualDaysUsed, getLeave, leaveConflicts, listLeaveDoctors } from "@/lib/leave/data";
 import { createClient } from "@/lib/supabase/server";
@@ -46,8 +46,7 @@ export default async function LeaveDetailPage({ params, searchParams }: PageProp
   const filedOn = new Date(leave.createdAt).toLocaleDateString("en-CA", { timeZone: user.entity.timezone });
   const retroactive = leave.dates.length > 0 && leave.dates[0] < filedOn;
   const quota = doctors.find((d) => d.id === leave.doctorId)?.quota ?? 0;
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: user.entity.timezone });
+  const fmt = (iso: string) => formatInstantDateTime(iso, user.entity.timezone);
   const monthName = (m: string) =>
     new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
