@@ -117,6 +117,9 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The poller and Sentry's integration start this run as a bot, and
+          # the action refuses bot-started runs unless the bot is listed.
+          allowed_bots: github-actions
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
             --max-turns 60
@@ -345,7 +348,7 @@ jobs:
           fi
 
           if [ "$CLAUDE_OUTCOME" != "success" ]; then
-            REASON="Claude could not run (check that the CLAUDE_CODE_OAUTH_TOKEN secret is set and still valid)."
+            REASON="Claude could not run (see the workflow run log; check the CLAUDE_CODE_OAUTH_TOKEN secret is set and still valid)."
           elif [ -n "${VERIFY_REASON:-}" ]; then
             REASON="$VERIFY_REASON"
           else
