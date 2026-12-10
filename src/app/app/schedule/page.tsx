@@ -57,12 +57,18 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
 
   // The drag-and-drop board needs one branch's default shifts as its lanes,
   // so it only replaces the table once a specific branch is in view and that
-  // branch actually has active shift templates to show as rows.
-  const presets = view === "week" && branchId ? await listPresets() : [];
+  // branch actually has active shift templates to show as rows. A tenant
+  // with exactly one branch never has a `branchId` to narrow to — the
+  // cookie/URL resolver returns null on purpose when there's nothing to
+  // narrow (selection-logic.ts) and the branch picker itself is hidden —
+  // so the single branch still counts as "in view" here, the same fallback
+  // already used below for the per-day image export.
+  const effectiveBranchId = branchId ?? (branches.length === 1 ? branches[0].id : null);
+  const presets = view === "week" && effectiveBranchId ? await listPresets() : [];
   const lanes: Lane[] = presets
-    .filter((p) => p.isActive && p.branchId === branchId)
+    .filter((p) => p.isActive && p.branchId === effectiveBranchId)
     .map((p) => ({ id: p.id, name: p.name, days: p.days }));
-  const useBoard = view === "week" && !!branchId && lanes.length > 0;
+  const useBoard = view === "week" && !!effectiveBranchId && lanes.length > 0;
 
   const qs = (w: string) => `/app/schedule?week=${w}${branchId ? `&branch=${branchId}` : ""}`;
   const monthQs = (m: string) => `/app/schedule?view=month&month=${m}${branchId ? `&branch=${branchId}` : ""}`;
@@ -100,7 +106,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   // Export (spec §13) is one image per branch per day, so it only makes
   // sense once the view already names a single branch — explicitly, or
   // because the organisation only has the one.
-  const exportBranchId = branchId ?? (branches.length === 1 ? branches[0].id : null);
+  const exportBranchId = effectiveBranchId;
   const exportBranchName = branches.find((b) => b.id === exportBranchId)?.name ?? "";
   const exportRowsByDay = new Map<string, ExportDoctorRow[]>();
   if (exportBranchId) {
@@ -265,7 +271,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         </div>
       ) : null}
 
-      {view === "week" && canManage && branchId && !useBoard ? (
+      {view === "week" && canManage && effectiveBranchId && !useBoard ? (
         <p className="text-sm text-muted-foreground">
           <Link href="/app/schedule/presets/new" className="font-medium text-primary underline-offset-4 hover:underline">
             Set up a default shift
@@ -296,7 +302,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
         <WeekBoard
           days={week.days}
           today={today}
-          branchId={branchId!}
+          branchId={effectiveBranchId!}
           lanes={lanes}
           doctors={week.doctors}
           shifts={week.shifts}
