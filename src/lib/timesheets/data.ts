@@ -19,6 +19,7 @@ export type TimesheetRow = {
   end: string;
   published: boolean;
   record: {
+    id: string;
     actualIn: string | null;
     actualOut: string | null;
     effectiveIn: string | null;
@@ -31,11 +32,13 @@ export type TimesheetRow = {
     regularMinutes: number | null;
     otMinutes: number | null;
     status: AttendanceStatus;
+    backdated: boolean;
+    changeReason: string | null;
   } | null;
 };
 
 const SHIFT_COLUMNS =
-  "id, doctor_id, branch_id, shift_date, start_time, end_time, publish_status, doctors(full_name, category_code), branches(short_name), attendance_records(actual_in_at, actual_out_at, scheduled_in_at, effective_in_at, effective_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes, status, auto_checked_out)";
+  "id, doctor_id, branch_id, shift_date, start_time, end_time, publish_status, doctors(full_name, category_code), branches(short_name), attendance_records(id, actual_in_at, actual_out_at, scheduled_in_at, effective_in_at, effective_out_at, late_minutes, late_treatment, regular_minutes, ot_minutes, status, auto_checked_out, backdated, change_reason)";
 
 type ShiftRow = {
   id: string;
@@ -49,6 +52,7 @@ type ShiftRow = {
   branches: { short_name: string } | null;
   attendance_records:
     | {
+        id: string;
         actual_in_at: string | null;
         actual_out_at: string | null;
         scheduled_in_at: string | null;
@@ -60,6 +64,8 @@ type ShiftRow = {
         regular_minutes: number | null;
         ot_minutes: number | null;
         status: string;
+        backdated: boolean;
+        change_reason: string | null;
       }
     | { [k: string]: unknown }[]
     | null;
@@ -82,6 +88,7 @@ function toRow(s: ShiftRow): TimesheetRow {
     published: s.publish_status === "published",
     record: r
       ? {
+          id: r.id,
           actualIn: r.actual_in_at,
           actualOut: r.actual_out_at,
           effectiveIn: r.effective_in_at,
@@ -93,6 +100,8 @@ function toRow(s: ShiftRow): TimesheetRow {
           regularMinutes: r.regular_minutes,
           otMinutes: r.ot_minutes,
           status: r.status as AttendanceStatus,
+          backdated: r.backdated,
+          changeReason: r.change_reason,
         }
       : null,
   };

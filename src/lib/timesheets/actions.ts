@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
-import { addDays, shiftHasEnded, zonedInstant } from "@/lib/dates";
+import { addDays, shiftHasEnded, todayIn, zonedInstant } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { getCheckinOverdueHours } from "@/lib/settings/data";
+import { getAttendanceEntryLimits, getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 
 import { record } from "./record";
@@ -17,6 +17,16 @@ async function requireManager(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "timesheets.manage")) redirect("/app/timesheets");
+  return user;
+}
+
+/** Reaching the typed-time form at all needs one of the three counter permissions; which one it must actually be is decided once we know whether an entry already exists. */
+async function requireCounterAccess(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user, "timesheets.manage") && !can(user, "timesheets.backdate") && !can(user, "timesheets.edit")) {
+    redirect("/app/timesheets");
+  }
   return user;
 }
 
@@ -54,6 +64,21 @@ export async function checkInAction(shiftId: string, formData: FormData) {
   // counter could still check a doctor in 6.5 h after the shift ended).
   if (shift?.start_time && shift.end_time && shiftHasEnded(shift.shift_date, shift.start_time, shift.end_time, user.entity.timezone)) {
     redirect(backTo(formData, "This shift has already ended. Enter the times worked with Correct, or have the doctor regularise it."));
+  }
+  // Past the tenant's check-in window (Ibrahim, 10 Dec 2026: e.g. a 7:30
+  // scheduled start with a 120-minute window closes the quick button at
+  // 9:30), "now" is no longer the right time to record — type the real one.
+  if (shift?.start_time) {
+    const { checkinWindowMinutes } = await getAttendanceEntryLimits(user.entity.id);
+    const scheduledStart = zonedInstant(shift.shift_date, shift.start_time, user.entity.timezone);
+    if (Date.now() > scheduledStart.getTime() + checkinWindowMinutes * 60_000) {
+      redirect(
+        backTo(
+          formData,
+          `More than ${checkinWindowMinutes} minutes after the scheduled start. Use "Enter time" to type the actual check-in time instead.`,
+        ),
+      );
+    }
   }
   if (shift) {
     const { data: open } = await supabase
@@ -112,18 +137,63 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
   redirect(backTo(formData, error ? `Could not check out: ${error}` : "Checked out."));
 }
 
-/** HR's manual correction of either time, or marking the shift missed. */
+/**
+ * The typed-time entry/correction form: a fresh "Enter time" entry (no
+ * actual times on record yet) or a change to one that already has them, or
+ * marking the shift missed. Every save here is "backdated" in the sense
+ * that mattes for the audit trail — it was typed, not captured live —
+ * whether or not the date happens to be today.
+ */
 export async function correctAttendanceAction(
   shiftId: string,
   date: string,
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireManager();
+  const user = await requireCounterAccess();
   const tz = user.entity.timezone;
+  const supabase = await createClient();
+
+  const { data: shift } = await supabase.from("shifts").select("doctor_id").eq("id", shiftId).eq("entity_id", user.entity.id).maybeSingle();
+  if (!shift) return { ok: false, error: "That shift no longer exists." };
+
+  const { data: existing } = await supabase
+    .from("attendance_records")
+    .select("actual_in_at, actual_out_at")
+    .eq("shift_id", shiftId)
+    .eq("entity_id", user.entity.id)
+    .maybeSingle();
+  const existingIn = existing?.actual_in_at ? new Date(existing.actual_in_at).getTime() : null;
+  const existingOut = existing?.actual_out_at ? new Date(existing.actual_out_at).getTime() : null;
+
+  const { backdateMaxDays } = await getAttendanceEntryLimits(user.entity.id);
+  const earliestAllowed = addDays(todayIn(tz), -backdateMaxDays);
+  if (date < earliestAllowed) {
+    return {
+      ok: false,
+      error: `This organisation allows typed entries up to ${backdateMaxDays} day${backdateMaxDays === 1 ? "" : "s"} back. An admin can raise the limit in Settings > Organisation.`,
+    };
+  }
+
+  const reason = String(formData.get("reason") ?? "").trim();
 
   if (formData.get("intent") === "missed") {
-    const error = await record(user, shiftId, { actualIn: null, actualOut: null, status: "missed" });
+    // Clearing a value that was already on record is a change; a shift
+    // with nothing recorded yet was never going to need timesheets.edit.
+    const changesRecordedValue = existingIn !== null || existingOut !== null;
+    if (!can(user, "timesheets.manage") && !can(user, changesRecordedValue ? "timesheets.edit" : "timesheets.backdate")) {
+      return { ok: false, error: "You do not have permission to change a check-in/out already on record." };
+    }
+    if (changesRecordedValue && !reason) {
+      return { ok: false, error: "Enter a reason for this change.", fields: { reason: "Required when changing a recorded entry." } };
+    }
+    const error = await record(user, shiftId, {
+      actualIn: null,
+      actualOut: null,
+      status: "missed",
+      backdated: true,
+      reason: reason || null,
+    });
     if (error) return { ok: false, error: `Could not save: ${error}` };
   } else {
     const actualIn = readTime(formData.get("actualIn"), date, tz);
@@ -132,17 +202,67 @@ export async function correctAttendanceAction(
     if (actualIn === "invalid") fields.actualIn = "Enter a time.";
     if (actualOut === "invalid") fields.actualOut = "Enter a time.";
     if (actualOut && actualOut !== "invalid" && !actualIn) fields.actualIn = "A check-out needs a check-in.";
-    if (Object.keys(fields).length) {
+    const now = Date.now();
+    if (actualIn instanceof Date && actualIn.getTime() > now) fields.actualIn = "Can't be in the future.";
+    if (actualOut instanceof Date && actualOut.getTime() > now) fields.actualOut = "Can't be in the future.";
+
+    // Overwriting a value already on record needs timesheets.edit;
+    // completing a still-open entry (e.g. typing the check-out after a
+    // live check-in) or filling in a blank one needs only timesheets.backdate.
+    const changesRecordedValue =
+      (existingIn !== null && (!(actualIn instanceof Date) || actualIn.getTime() !== existingIn)) ||
+      (existingOut !== null && (!(actualOut instanceof Date) || actualOut.getTime() !== existingOut));
+    const neededPermission = changesRecordedValue ? "timesheets.edit" : "timesheets.backdate";
+    if (!can(user, "timesheets.manage") && !can(user, neededPermission)) {
       return {
         ok: false,
-        error: "Check the highlighted times.",
-        fields,
-        values: { actualIn: String(formData.get("actualIn") ?? ""), actualOut: String(formData.get("actualOut") ?? "") },
+        error: changesRecordedValue
+          ? "You do not have permission to change a check-in/out already on record."
+          : "You do not have permission to enter a typed check-in/out time.",
       };
     }
+    if (changesRecordedValue && !reason) fields.reason = "Enter a reason for this change.";
+    const values = {
+      actualIn: String(formData.get("actualIn") ?? ""),
+      actualOut: String(formData.get("actualOut") ?? ""),
+      reason,
+    };
+    if (Object.keys(fields).length) {
+      return { ok: false, error: "Check the highlighted fields.", fields, values };
+    }
+
+    // A doctor can't be checked into two shifts at once (same guard as the
+    // live counter check-in, extended to typed times).
+    if (actualIn instanceof Date) {
+      const { data: others } = await supabase
+        .from("attendance_records")
+        .select("shift_id, work_date, actual_in_at, actual_out_at")
+        .eq("doctor_id", shift.doctor_id)
+        .eq("entity_id", user.entity.id)
+        .neq("shift_id", shiftId)
+        .not("actual_in_at", "is", null);
+      const newIn = actualIn.getTime();
+      const newOut = actualOut instanceof Date ? actualOut.getTime() : Number.POSITIVE_INFINITY;
+      const conflict = (others ?? []).find((o) => {
+        const cIn = new Date(o.actual_in_at as string).getTime();
+        const cOut = o.actual_out_at ? new Date(o.actual_out_at).getTime() : Number.POSITIVE_INFINITY;
+        return newIn < cOut && newOut > cIn;
+      });
+      if (conflict) {
+        return {
+          ok: false,
+          error: `This doctor already has a check-in on ${conflict.work_date} that overlaps these times. Correct that shift first.`,
+          fields: { actualIn: "Overlaps another shift." },
+          values,
+        };
+      }
+    }
+
     const error = await record(user, shiftId, {
       actualIn: actualIn as Date | null,
       actualOut: actualOut as Date | null,
+      backdated: true,
+      reason: reason || null,
     });
     if (error) return { ok: false, error: `Could not save: ${error}` };
   }

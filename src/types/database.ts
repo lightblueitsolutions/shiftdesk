@@ -248,7 +248,9 @@ export type Database = {
           actual_in_at: string | null
           actual_out_at: string | null
           auto_checked_out: boolean
+          backdated: boolean
           branch_id: string
+          change_reason: string | null
           checkin_mode_used: Database["public"]["Enums"]["checkin_mode"]
           created_at: string
           doctor_id: string
@@ -281,7 +283,9 @@ export type Database = {
           actual_in_at?: string | null
           actual_out_at?: string | null
           auto_checked_out?: boolean
+          backdated?: boolean
           branch_id: string
+          change_reason?: string | null
           checkin_mode_used: Database["public"]["Enums"]["checkin_mode"]
           created_at?: string
           doctor_id: string
@@ -314,7 +318,9 @@ export type Database = {
           actual_in_at?: string | null
           actual_out_at?: string | null
           auto_checked_out?: boolean
+          backdated?: boolean
           branch_id?: string
+          change_reason?: string | null
           checkin_mode_used?: Database["public"]["Enums"]["checkin_mode"]
           created_at?: string
           doctor_id?: string
@@ -1025,7 +1031,9 @@ export type Database = {
       }
       entities: {
         Row: {
+          backdate_max_days: number
           checkin_overdue_hours: number
+          checkin_window_minutes: number
           cin_llpin: string | null
           created_at: string
           default_pay_type_note: string
@@ -1065,7 +1073,9 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          backdate_max_days?: number
           checkin_overdue_hours?: number
+          checkin_window_minutes?: number
           cin_llpin?: string | null
           created_at?: string
           default_pay_type_note?: string
@@ -1105,7 +1115,9 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          backdate_max_days?: number
           checkin_overdue_hours?: number
+          checkin_window_minutes?: number
           cin_llpin?: string | null
           created_at?: string
           default_pay_type_note?: string

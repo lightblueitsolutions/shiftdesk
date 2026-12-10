@@ -61,6 +61,16 @@ const orgSchema = z.object({
     .int("Enter a whole number of hours.")
     .min(1, "Must be at least 1 hour.")
     .max(72, "Must be 72 hours or less."),
+  checkinWindowMinutes: z.coerce
+    .number()
+    .int("Enter a whole number of minutes.")
+    .min(5, "Must be at least 5 minutes.")
+    .max(1440, "Must be 1440 minutes (24 hours) or less."),
+  backdateMaxDays: z.coerce
+    .number()
+    .int("Enter a whole number of days.")
+    .min(0, "Must be 0 or more.")
+    .max(90, "Must be 90 days or less."),
 });
 
 function strings(formData: FormData) {
@@ -96,6 +106,8 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
       website: v.website,
       timezone: v.timezone,
       checkin_overdue_hours: v.checkinOverdueHours,
+      checkin_window_minutes: v.checkinWindowMinutes,
+      backdate_max_days: v.backdateMaxDays,
     },
     "organisation",
     user.entity.id,
