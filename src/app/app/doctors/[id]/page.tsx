@@ -8,7 +8,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { todayIn } from "@/lib/dates";
 import { getDoctor, listBranchChoices, listManagers } from "@/lib/doctors/data";
 
-import { getAttendanceDefaults } from "@/lib/settings/data";
+import { getApplyTdsToOncall, getAttendanceDefaults } from "@/lib/settings/data";
 import { DoctorForm } from "../doctor-form";
 import { DoctorLoginCard } from "./login-card";
 
@@ -33,10 +33,11 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
 
   const canManageAll = can(user, "doctors.manage");
   const canManage = canManageAll || (can(user, "doctors.manage_oncall") && doctor.category === "on_call");
-  const [branches, managers, orgDefaults] = await Promise.all([
+  const [branches, managers, orgDefaults, applyTdsToOncall] = await Promise.all([
     listBranchChoices(),
     canManage ? listManagers() : [],
     getAttendanceDefaults(user.entity.id),
+    getApplyTdsToOncall(user.entity.id),
   ]);
 
   return (
@@ -62,6 +63,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
         managers={managers}
         canEditRates={can(user, "settings.wage.manage")}
         defaultRounding={orgDefaults.rounding}
+        applyTdsToOncall={applyTdsToOncall}
         readOnly={!canManage}
         lockCategory={!canManageAll}
       />

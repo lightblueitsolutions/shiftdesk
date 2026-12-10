@@ -1,84 +1,79 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { resolveSignInAccount } from "@/lib/auth/account-lookup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInResult = { ok: true } | { ok: false; error: string };
 
-const GENERIC_SIGN_IN_FAILURE = "Incorrect username or password.";
+const GENERIC_SIGN_IN_FAILURE = "Sign-in details incorrect.";
+const LOCKOUT_MESSAGE = "Too many attempts. Try again in 15 minutes.";
+
+/** Failures in any 15-minute window before an identity is locked out (sign-in-flow-standard.md §2). */
+const MAX_FAILURES_PER_15_MIN = 5;
+
+const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
+const identityKey = (identity: string) => sha256(identity.trim().toLowerCase());
+
+async function clientIp(): Promise<string | null> {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+}
+
+async function isLockedOut(admin: ReturnType<typeof createAdminClient>, key: string): Promise<boolean> {
+  const since = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { count } = await admin
+    .from("sign_in_password_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("identity_hash", key)
+    .gte("created_at", since);
+  return (count ?? 0) >= MAX_FAILURES_PER_15_MIN;
+}
+
+async function recordFailure(admin: ReturnType<typeof createAdminClient>, key: string, ip: string | null) {
+  await admin.from("sign_in_password_attempts").insert({ identity_hash: key, ip });
+}
 
 /**
- * ShiftDesk signs in with a username, not an email address.
+ * ShiftDesk signs in with a username, email or mobile number (sign-in-flow-
+ * standard.md §2). Supabase Auth is email-native, so the identity is resolved
+ * to the account's email first, here on the server with the service role key
+ * — never in the browser.
  *
- * Supabase Auth is email-native, so the username is resolved to the account's
- * email first. That resolution happens here, on the server, with the service
- * role key — never in the browser. `public.resolve_login_email` is granted to
- * `service_role` alone precisely so the publishable key cannot be used to walk
- * usernames and harvest the email address behind each one.
- *
- * Both failure paths return the same message on purpose. Saying "no such user"
- * for an unknown username and "wrong password" for a known one would tell an
- * attacker which usernames exist across every clinic on the platform.
+ * Every failure path returns the same message on purpose. Saying "no such
+ * account" for an unknown identity and "wrong password" for a known one would
+ * tell an attacker which usernames, emails or mobile numbers exist across
+ * every clinic on the platform.
  */
 export async function signInWithUsername(
-  username: string,
+  identity: string,
   password: string,
 ): Promise<SignInResult> {
-  const genericFailure: SignInResult = {
-    ok: false,
-    error: GENERIC_SIGN_IN_FAILURE,
-  };
+  const genericFailure: SignInResult = { ok: false, error: GENERIC_SIGN_IN_FAILURE };
 
-  const trimmedUsername = username.trim();
-  if (!trimmedUsername || !password) {
-    return genericFailure;
-  }
+  const trimmed = identity.trim();
+  if (!trimmed || !password) return genericFailure;
 
   const admin = createAdminClient();
-
-  // A super admin onboarded from the provisioning page is told their email is
-  // their username, and their auth email is that real address. Only an
-  // active user whose stored email matches exactly is let through this path;
-  // staff with synthetic addresses keep signing in by username.
-  if (trimmedUsername.includes("@")) {
-    const { data: match } = await admin
-      .from("users")
-      .select("email")
-      .ilike("email", trimmedUsername.replace(/[\\%_]/g, "\\$&"))
-      .eq("is_active", true)
-      .not("auth_user_id", "is", null)
-      .limit(2);
-    if (match?.length !== 1) return genericFailure;
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email: match[0].email, password });
-    return error ? genericFailure : { ok: true };
+  const key = identityKey(trimmed);
+  if (await isLockedOut(admin, key)) {
+    return { ok: false, error: LOCKOUT_MESSAGE };
   }
 
-  const { data: email, error: lookupError } = await admin.rpc(
-    "resolve_login_email",
-    { lookup_username: trimmedUsername },
-  );
-
-  if (lookupError) {
-    console.error("Username resolution failed", lookupError);
-    return { ok: false, error: "Sign-in is unavailable. Please try again." };
-  }
-
-  // No match, or the user has no auth identity yet because their invitation
-  // has not been accepted.
-  if (!email) {
+  const account = await resolveSignInAccount(trimmed);
+  if (!account) {
+    await recordFailure(admin, key, await clientIp());
     return genericFailure;
   }
 
   const supabase = await createClient();
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (signInError) {
+  const { error } = await supabase.auth.signInWithPassword({ email: account.email, password });
+  if (error) {
+    await recordFailure(admin, key, await clientIp());
     return genericFailure;
   }
 
@@ -98,26 +93,23 @@ export type SignInFormState = {
   /** Whether the credentials were rejected, as opposed to sign-in being down. */
   invalidCredentials: boolean;
   /** Echoed back so a failed attempt does not make the user retype it. */
-  username: string;
+  identity: string;
 };
 
 export async function signInFormAction(
   _previous: SignInFormState | null,
   formData: FormData,
 ): Promise<SignInFormState> {
-  const username = String(formData.get("username") ?? "");
-  const result = await signInWithUsername(
-    username,
-    String(formData.get("password") ?? ""),
-  );
+  const identity = String(formData.get("identity") ?? "");
+  const result = await signInWithUsername(identity, String(formData.get("password") ?? ""));
 
   if (!result.ok) {
     return {
       error: result.error,
       // A service fault is not the user's input being wrong, so only a
-      // rejected credential marks the fields invalid.
-      invalidCredentials: result.error === GENERIC_SIGN_IN_FAILURE,
-      username,
+      // rejected credential or a lockout marks the fields invalid.
+      invalidCredentials: result.error === GENERIC_SIGN_IN_FAILURE || result.error === LOCKOUT_MESSAGE,
+      identity,
     };
   }
 

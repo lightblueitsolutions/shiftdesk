@@ -126,7 +126,14 @@ export async function saveWageAction(_p: FormState | null, formData: FormData): 
   if (values.defaultTdsRate === "" || !Number.isFinite(rate) || rate < 0 || rate > 100) {
     return { ok: false, error: "Check the highlighted fields.", fields: { defaultTdsRate: "Enter a rate from 0 to 100." }, values };
   }
-  return save({ default_tds_rate: Math.round(rate * 100) / 100 }, "wage", user.entity.id);
+  return save(
+    {
+      default_tds_rate: Math.round(rate * 100) / 100,
+      apply_tds_to_oncall: formData.get("applyTdsToOncall") === "on",
+    },
+    "wage",
+    user.entity.id,
+  );
 }
 
 export async function saveNotificationTogglesAction(_p: FormState | null, formData: FormData): Promise<FormState> {

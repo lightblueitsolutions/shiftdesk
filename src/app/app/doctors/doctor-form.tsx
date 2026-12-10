@@ -24,6 +24,8 @@ type Props = {
   canEditRates: boolean;
   /** The organisation's rules, to prefill a new override. */
   defaultRounding: RoundingRules;
+  /** Whether the tenant deducts TDS from on-call doctors at all; governs the per-doctor exclusion checkbox. */
+  applyTdsToOncall: boolean;
   readOnly?: boolean;
   /** True when the actor's role can only touch on-call doctors (doctors.manage_oncall, not doctors.manage). */
   lockCategory?: boolean;
@@ -36,6 +38,7 @@ export function DoctorForm({
   managers,
   canEditRates,
   defaultRounding,
+  applyTdsToOncall,
   readOnly = false,
   lockCategory = false,
 }: Props) {
@@ -180,7 +183,7 @@ export function DoctorForm({
               {(p) => <Input {...p} name="email" type="email" defaultValue={val("email", doctor?.email)} />}
             </Field>
             <Field label="Medical council" error={err("councilName")}>
-              {(p) => <Input {...p} name="councilName" defaultValue={val("councilName", doctor?.councilName)} placeholder="e.g. Kerala State Medical Council" />}
+              {(p) => <Input {...p} name="councilName" defaultValue={val("councilName", doctor?.councilName)} />}
             </Field>
             <Field label="Registration number" error={err("registrationNumber")}>
               {(p) => <Input {...p} name="registrationNumber" defaultValue={val("registrationNumber", doctor?.registrationNumber)} />}
@@ -326,43 +329,75 @@ export function DoctorForm({
 
         <Card>
           <CardHeader>
-            <CardTitle as="h2">Leave, lateness and pay</CardTitle>
+            <CardTitle as="h2">{permanent ? "Leave, lateness and pay" : "Pay"}</CardTitle>
+            {permanent ? null : (
+              <CardDescription>On-call doctors have no leave or lateness quotas: they are called in as needed.</CardDescription>
+            )}
           </CardHeader>
           <CardContent className="grid gap-5 sm:grid-cols-2">
-            <Field label="Late arrivals waived per month" error={err("lateWaiverQuota")}>
-              {(p) => (
-                <Input {...p} name="lateWaiverQuota" type="number" inputMode="numeric" min={0} value={lateQuota} onChange={(e) => setLateQuota(e.target.value)} />
-              )}
-            </Field>
-            <Field label="Casual leave (days)" error={err("casualLeaveQuota")}>
-              {(p) => (
-                <Input {...p} name="casualLeaveQuota" type="number" inputMode="numeric" min={0} value={leaveQuota} onChange={(e) => setLeaveQuota(e.target.value)} />
-              )}
-            </Field>
-            <Field label="Casual leave is allowed per" error={err("casualLeavePeriod")}>
-              {(p) => (
-                <Select {...p} name="casualLeavePeriod" defaultValue={val("casualLeavePeriod", doctor?.casualLeavePeriod ?? "monthly")}>
-                  <option value="monthly">Month</option>
-                  <option value="quarterly">Quarter (Jan–Mar, Apr–Jun…)</option>
-                  <option value="half_yearly">Half year (Jan–Jun, Jul–Dec)</option>
-                  <option value="yearly">Year (Jan–Dec)</option>
-                </Select>
-              )}
-            </Field>
-            <Field label="TDS rate (%)" hint="10% under Section 194J. Change it for a lower-deduction certificate or a missing PAN." error={err("tdsRateOverride")}>
-              {(p) => (
-                <Input {...p} name="tdsRateOverride" type="number" inputMode="decimal" min={0} max={100} step="0.01" defaultValue={val("tdsRateOverride", doctor ? (doctor.tdsRateOverride ?? 10) : 10)} />
-              )}
-            </Field>
+            {permanent ? (
+              <>
+                <Field label="Late arrivals waived per month" error={err("lateWaiverQuota")}>
+                  {(p) => (
+                    <Input {...p} name="lateWaiverQuota" type="number" inputMode="numeric" min={0} value={lateQuota} onChange={(e) => setLateQuota(e.target.value)} />
+                  )}
+                </Field>
+                <Field label="Casual leave (days)" error={err("casualLeaveQuota")}>
+                  {(p) => (
+                    <Input {...p} name="casualLeaveQuota" type="number" inputMode="numeric" min={0} value={leaveQuota} onChange={(e) => setLeaveQuota(e.target.value)} />
+                  )}
+                </Field>
+                <Field label="Casual leave is allowed per" error={err("casualLeavePeriod")}>
+                  {(p) => (
+                    <Select {...p} name="casualLeavePeriod" defaultValue={val("casualLeavePeriod", doctor?.casualLeavePeriod ?? "monthly")}>
+                      <option value="monthly">Month</option>
+                      <option value="quarterly">Quarter (Jan–Mar, Apr–Jun…)</option>
+                      <option value="half_yearly">Half year (Jan–Jun, Jul–Dec)</option>
+                      <option value="yearly">Year (Jan–Dec)</option>
+                    </Select>
+                  )}
+                </Field>
+                <Field label="TDS rate (%)" hint="10% under Section 194J. Change it for a lower-deduction certificate or a missing PAN." error={err("tdsRateOverride")}>
+                  {(p) => (
+                    <Input {...p} name="tdsRateOverride" type="number" inputMode="decimal" min={0} max={100} step="0.01" defaultValue={val("tdsRateOverride", doctor ? (doctor.tdsRateOverride ?? 10) : 10)} />
+                  )}
+                </Field>
+              </>
+            ) : (
+              <>
+                {/* Kept harmless at their quota-less defaults: no waiver, no leave, no rate override. */}
+                <input type="hidden" name="lateWaiverQuota" value="0" />
+                <input type="hidden" name="casualLeaveQuota" value="0" />
+                <input type="hidden" name="casualLeavePeriod" value="monthly" />
+                <input type="hidden" name="tdsRateOverride" value="" />
+                {applyTdsToOncall ? (
+                  <label className="flex cursor-pointer items-start gap-3 text-sm font-medium sm:col-span-2">
+                    <input type="checkbox" name="tdsExcluded" defaultChecked={flag("tdsExcluded", doctor?.tdsExcluded ?? false)} className="mt-0.5 size-4 accent-primary" />
+                    <span>
+                      Exclude this doctor from TDS
+                      <span className="block font-normal text-muted-foreground">
+                        Your organisation deducts TDS from on-call doctors by default. Tick this for a doctor it shouldn&apos;t apply to.
+                      </span>
+                    </span>
+                  </label>
+                ) : (
+                  <input type="hidden" name="tdsExcluded" value="off" />
+                )}
+              </>
+            )}
             <div className="flex flex-col justify-end gap-3 text-sm">
               <label className="flex cursor-pointer items-center gap-3 font-medium">
                 <input type="checkbox" name="wageCalcEnabled" defaultChecked={flag("wageCalcEnabled", doctor?.wageCalcEnabled ?? true)} className="size-4 accent-primary" />
                 Calculate fees
               </label>
-              <label className="flex cursor-pointer items-center gap-3 font-medium">
-                <input type="checkbox" name="leaveAutoApprove" defaultChecked={flag("leaveAutoApprove", doctor?.leaveAutoApprove ?? false)} className="size-4 accent-primary" />
-                Approve leave automatically
-              </label>
+              {permanent ? (
+                <label className="flex cursor-pointer items-center gap-3 font-medium">
+                  <input type="checkbox" name="leaveAutoApprove" defaultChecked={flag("leaveAutoApprove", doctor?.leaveAutoApprove ?? false)} className="size-4 accent-primary" />
+                  Approve leave automatically
+                </label>
+              ) : (
+                <input type="hidden" name="leaveAutoApprove" value="off" />
+              )}
             </div>
           </CardContent>
         </Card>
