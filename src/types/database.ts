@@ -2681,6 +2681,121 @@ export type Database = {
           },
         ]
       }
+      sign_in_audit_events: {
+        Row: {
+          created_at: string
+          event: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          event: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sign_in_audit_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sign_in_otp_challenges: {
+        Row: {
+          attempts: number
+          burned_at: string | null
+          channel: string
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          identity_hash: string
+          ip: string | null
+          last_sent_at: string
+          send_count: number
+          session_hash: string
+          target_user_id: string | null
+          user_agent: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          burned_at?: string | null
+          channel?: string
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          identity_hash: string
+          ip?: string | null
+          last_sent_at?: string
+          send_count?: number
+          session_hash: string
+          target_user_id?: string | null
+          user_agent?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          burned_at?: string | null
+          channel?: string
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          identity_hash?: string
+          ip?: string | null
+          last_sent_at?: string
+          send_count?: number
+          session_hash?: string
+          target_user_id?: string | null
+          user_agent?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sign_in_otp_challenges_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sign_in_password_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          identity_hash: string
+          ip: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          identity_hash: string
+          ip?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          identity_hash?: string
+          ip?: string | null
+        }
+        Relationships: []
+      }
       users: {
         Row: {
           auth_user_id: string | null

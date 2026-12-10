@@ -1,10 +1,15 @@
 import { HelpCircle, Mail } from "lucide-react";
+import { Poppins } from "next/font/google";
 import Link from "next/link";
 
 import { CopyrightMark } from "@/components/brand/copyright-mark";
 import { HomeDeskMark } from "@/components/brand/homedesk-logo";
+import { QuDeskMark } from "@/components/brand/qudesk-logo";
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
-import { HOMEDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
+import { HOMEDESK_URL, QUDESK_URL, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
+
+/** Matches the type on the QuDesk wordmark Ibrahim shared — used for that one word only. */
+const qudeskFont = Poppins({ subsets: ["latin"], weight: ["700"] });
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -68,10 +73,16 @@ export async function SiteFooter() {
           </ul>
           <div className="my-7 h-px bg-[var(--line)]" />
           <h2 className="mb-4 font-heading text-[12px] font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">Other products from us</h2>
-          <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
-            <HomeDeskMark className="size-5 rounded-[6px]" />
-            HomeDesk
-          </a>
+          <div className="flex flex-col gap-3">
+            <a href={HOMEDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--navy)]">
+              <HomeDeskMark className="size-5 rounded-[6px]" />
+              HomeDesk
+            </a>
+            <a href={QUDESK_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[15px] text-[var(--ink)] hover:text-[var(--navy)]">
+              <QuDeskMark className="size-5 rounded-[6px]" />
+              <span className={qudeskFont.className}>Qdesk</span>
+            </a>
+          </div>
         </div>
       </div>
 
