@@ -146,6 +146,15 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
               />
             )}
           </Field>
+          <div className="sm:col-span-2">
+            <Toggle
+              name="allowDeletePublishedShifts"
+              label="Allow deleting a shift after it's published"
+              hint="Off by default. A draft can always be removed from the roster; this only governs a shift that's already visible to the doctor. When on, removing one still notifies the doctor and is blocked if it already has a recorded check-in."
+              defaultChecked={"allowDeletePublishedShifts" in v ? v.allowDeletePublishedShifts === "on" : s.allowDeletePublishedShifts}
+              disabled={isPending}
+            />
+          </div>
         </CardContent>
       </Card>
       <Save pending={isPending} />

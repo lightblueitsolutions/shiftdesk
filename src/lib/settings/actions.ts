@@ -93,6 +93,7 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
   const v = parsed.data;
   return save(
     {
+      allow_delete_published_shifts: formData.get("allowDeletePublishedShifts") === "on",
       legal_name: v.legalName,
       trade_name: v.tradeName,
       entity_type: v.entityType,
