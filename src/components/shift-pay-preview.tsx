@@ -87,22 +87,46 @@ export function ShiftPayPreview() {
               </p>
             </div>
             <p className="text-xs text-muted-foreground">Hourly rate: {formatMoney(preview.hourlyRate, preview.currencyCode)}/hr</p>
-            <dl className="flex flex-col gap-1.5 text-sm">
-              {preview.lines.map((l, i) => (
-                <div key={i} className="flex items-center justify-between gap-3">
-                  <dt className="text-muted-foreground">{l.label}</dt>
-                  <dd
-                    className={cn(
-                      "shrink-0 tabular-nums",
-                      l.kind === "deduction" ? "text-destructive" : l.kind === "addition" ? "text-emerald-600" : "",
+            <div className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3">
+              {preview.lines.map((l, i) => {
+                // An "info" line (e.g. "Late 5 min (within grace)") has no amount of
+                // its own — showing it as a note rather than a row with a dangling
+                // placeholder keeps every money row's amount reliably aligned.
+                if (l.kind === "info") {
+                  return (
+                    <p key={i} className="pl-0.5 text-xs text-muted-foreground">
+                      {l.label}
+                    </p>
+                  );
+                }
+                // The TDS line, when present, is always last — break it out onto
+                // its own "Gross" subtotal first so it's clearly a deduction from
+                // the shift's gross pay rather than another item in the same list.
+                const isTds = l.label.startsWith("TDS");
+                return (
+                  <div key={i}>
+                    {isTds && (
+                      <div className="mb-1 flex items-baseline justify-between gap-3 border-t pt-1 text-sm">
+                        <span className="text-muted-foreground">Gross</span>
+                        <span className="shrink-0 tabular-nums">{formatMoney(preview.grossTotal, preview.currencyCode)}</span>
+                      </div>
                     )}
-                  >
-                    {l.kind === "info" ? "—" : `${l.amount < 0 ? "− " : ""}${formatMoney(Math.abs(l.amount), preview.currencyCode)}`}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="flex items-center justify-between border-t pt-2 text-base font-semibold">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground">{l.label}</span>
+                      <span
+                        className={cn(
+                          "shrink-0 tabular-nums",
+                          l.kind === "deduction" ? "text-destructive" : l.kind === "addition" ? "text-emerald-600" : "",
+                        )}
+                      >
+                        {`${l.amount < 0 ? "− " : l.kind === "addition" ? "+ " : ""}${formatMoney(Math.abs(l.amount), preview.currencyCode)}`}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex items-baseline justify-between gap-3 border-t pt-2 text-base font-semibold">
               <span>Total</span>
               <span className="tabular-nums">{formatMoney(preview.total, preview.currencyCode)}</span>
             </div>

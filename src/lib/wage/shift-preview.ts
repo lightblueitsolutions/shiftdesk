@@ -18,6 +18,9 @@ export type ShiftPayPreview =
       hourlyRate: number;
       currencyCode: string;
       lines: ShiftPayLine[];
+      /** Sum of `lines`, before TDS. Shown as its own row only when a TDS line follows it. */
+      grossTotal: number;
+      /** `grossTotal` minus TDS when it applies to this doctor, otherwise equal to it. What's shown as "Total". */
       total: number;
       note: string;
     };
@@ -39,9 +42,11 @@ function minutesBetween(a: string | null, b: string | null): number {
  * to the one shift instead of a month. There is no second formula here, so
  * the pop-up can never disagree with what payroll later computes.
  *
- * Gross only: TDS is a monthly figure applied when that period's payroll is
- * generated (and on-call TDS treatment is itself being revisited in PR #94),
- * so this never attempts a per-shift TDS figure.
+ * Includes TDS when it applies to this doctor: the same
+ * `coalesce(doctor.tds_rate_override, entity.default_tds_rate, 10)`
+ * expression `calculate_wage_period` uses (20261115140000_wage_calculation.sql),
+ * applied to this one shift's gross. A doctor whose rate resolves to 0 (TDS
+ * switched off for them) never has TDS mentioned at all — not even at 0%.
  *
  * Returns null when the pop-up has nothing to say at all (the actor lacks
  * the permission, or the doctor isn't on-call) — the caller should show
@@ -56,7 +61,7 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
   const { data: a } = await supabase
     .from("attendance_records")
     .select(
-      "doctor_id, branch_id, work_date, scheduled_in_at, scheduled_out_at, actual_in_at, actual_out_at, effective_in_at, regular_minutes, ot_minutes, late_minutes, late_treatment, doctors(full_name, category_code, wage_calc_enabled), branches(short_name)",
+      "doctor_id, branch_id, work_date, scheduled_in_at, scheduled_out_at, actual_in_at, actual_out_at, effective_in_at, regular_minutes, ot_minutes, late_minutes, late_treatment, doctors(full_name, category_code, wage_calc_enabled, tds_rate_override), branches(short_name)",
     )
     .eq("shift_id", shiftId)
     .eq("entity_id", user.entity.id)
@@ -71,16 +76,19 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
     return { ok: false, reason: "Check-out hasn't been recorded yet — the amount will show once both times are logged." };
   }
 
-  const { data: rate } = await supabase
-    .from("doctor_branch_rates")
-    .select("hourly_rate")
-    .eq("doctor_id", a.doctor_id)
-    .eq("branch_id", a.branch_id)
-    .lte("effective_from", a.work_date)
-    .or(`effective_to.is.null,effective_to.gte.${a.work_date}`)
-    .order("effective_from", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [{ data: rate }, { data: entity }] = await Promise.all([
+    supabase
+      .from("doctor_branch_rates")
+      .select("hourly_rate")
+      .eq("doctor_id", a.doctor_id)
+      .eq("branch_id", a.branch_id)
+      .lte("effective_from", a.work_date)
+      .or(`effective_to.is.null,effective_to.gte.${a.work_date}`)
+      .order("effective_from", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase.from("entities").select("default_tds_rate").eq("id", user.entity.id).maybeSingle(),
+  ]);
   if (!rate) {
     return {
       ok: false,
@@ -98,34 +106,36 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
   const lateDeductionMinutes = a.late_treatment === "deducted" ? minutesBetween(a.scheduled_in_at, a.effective_in_at) : 0;
   const earlyOutDeductionMinutes = otMinutes > 0 ? 0 : Math.max(0, scheduledMinutes - lateDeductionMinutes - regularMinutes);
 
-  const lines: ShiftPayLine[] = [
-    { label: `Scheduled shift (${hours(scheduledMinutes)} hrs @ hourly rate)`, amount: amount(scheduledMinutes), kind: "base" },
-  ];
+  const lines: ShiftPayLine[] = [{ label: `Scheduled (${hours(scheduledMinutes)} hrs)`, amount: amount(scheduledMinutes), kind: "base" }];
   if (lateMinutes > 0) {
     if (a.late_treatment === "deducted") {
-      lines.push({
-        label: `Late by ${lateMinutes} min → ${lateDeductionMinutes} min deducted`,
-        amount: -amount(lateDeductionMinutes),
-        kind: "deduction",
-      });
+      lines.push({ label: `Late ${lateMinutes} min → −${lateDeductionMinutes} min`, amount: -amount(lateDeductionMinutes), kind: "deduction" });
     } else if (a.late_treatment === "waived") {
-      lines.push({ label: `Late by ${lateMinutes} min — waived, no deduction`, amount: 0, kind: "info" });
+      lines.push({ label: `Late ${lateMinutes} min (waived)`, amount: 0, kind: "info" });
     } else {
-      lines.push({ label: `Late by ${lateMinutes} min — within grace, no deduction`, amount: 0, kind: "info" });
+      lines.push({ label: `Late ${lateMinutes} min (within grace)`, amount: 0, kind: "info" });
     }
   }
   if (earlyOutDeductionMinutes > 0) {
-    lines.push({
-      label: `Checked out early → ${earlyOutDeductionMinutes} min deducted`,
-      amount: -amount(earlyOutDeductionMinutes),
-      kind: "deduction",
-    });
+    lines.push({ label: `Early checkout → −${earlyOutDeductionMinutes} min`, amount: -amount(earlyOutDeductionMinutes), kind: "deduction" });
   }
   if (otMinutes > 0) {
-    lines.push({ label: `Checked out late → ${otMinutes} min overtime added`, amount: amount(otMinutes), kind: "addition" });
+    lines.push({ label: `Overtime +${otMinutes} min`, amount: amount(otMinutes), kind: "addition" });
   }
 
-  const total = Math.round((regularMinutes + otMinutes) * perMinute * 100) / 100;
+  const grossTotal = Math.round((regularMinutes + otMinutes) * perMinute * 100) / 100;
+
+  // Same expression calculate_wage_period uses for fee_calculations.tds_rate.
+  // A rate of 0 means TDS is switched off for this doctor — say nothing
+  // about TDS at all rather than show a 0% line.
+  const tdsRate = Number(a.doctors.tds_rate_override ?? entity?.default_tds_rate ?? 10);
+  let total = grossTotal;
+  if (tdsRate > 0) {
+    const tdsAmount = Math.round(((grossTotal * tdsRate) / 100) * 100) / 100;
+    const rateLabel = Number.isInteger(tdsRate) ? tdsRate : tdsRate.toFixed(2);
+    lines.push({ label: `TDS (${rateLabel}%)`, amount: -tdsAmount, kind: "deduction" });
+    total = Math.round((grossTotal - tdsAmount) * 100) / 100;
+  }
 
   const tz = user.entity.timezone;
   const timeFmt = (iso: string) => new Intl.DateTimeFormat("en-IN", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
@@ -142,7 +152,8 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
     hourlyRate,
     currencyCode: user.entity.currencyCode,
     lines,
+    grossTotal,
     total,
-    note: "Gross pay for this shift, before TDS. TDS is applied when the month's payroll is generated — this figure may differ from the slip by a few paise due to rounding.",
+    note: "Bonus, incentives and other adjustments, if any, are applied when the month's payroll is generated.",
   };
 }
