@@ -1031,6 +1031,7 @@ export type Database = {
       }
       entities: {
         Row: {
+          allow_delete_published_shifts: boolean
           backdate_max_days: number
           checkin_overdue_hours: number
           checkin_window_minutes: number
@@ -1073,6 +1074,7 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          allow_delete_published_shifts?: boolean
           backdate_max_days?: number
           checkin_overdue_hours?: number
           checkin_window_minutes?: number
@@ -1115,6 +1117,7 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          allow_delete_published_shifts?: boolean
           backdate_max_days?: number
           checkin_overdue_hours?: number
           checkin_window_minutes?: number

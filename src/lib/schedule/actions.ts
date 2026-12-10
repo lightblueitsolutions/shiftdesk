@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, isIsoDate, weekStartOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
-import { notifySchedulePublished } from "@/lib/email/notify";
+import { notifySchedulePublished, notifyShiftRemoved } from "@/lib/email/notify";
 import { formValues, type FormState } from "@/lib/forms";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { sourceWeekLeaveDays } from "@/lib/schedule/warnings";
 
@@ -493,12 +494,131 @@ export async function saveShiftAction(
   redirect(backTo(formData, "Saved as a draft. Publish the week when it is ready."));
 }
 
-export async function deleteShiftAction(shiftId: string, formData: FormData) {
-  await requireUser("schedule.manage");
+type RemoveOutcome = { ok: true } | { ok: false; error: string };
+
+/**
+ * Withdraws any swap request, open offer or offer claim still live against a
+ * shift, so a delete never leaves one orphaned by the FK's ON DELETE CASCADE
+ * silently erasing it with no trace and no one told.
+ *
+ * Runs on the admin client, tenant-scoped by hand with `entityId` on every
+ * query: the RLS update policies on these three tables gate on
+ * `requests.manage`, which a scheduler who only holds `schedule.manage`
+ * (the permission this whole flow is gated on) may not have, and this
+ * cleanup must not silently no-op just because of that mismatch.
+ */
+async function withdrawOpenRequestsForShift(entityId: string, shiftId: string): Promise<void> {
+  const admin = createAdminClient();
+  await admin
+    .from("shift_swap_requests")
+    .update({ status: "withdrawn" })
+    .eq("entity_id", entityId)
+    .or(`requester_shift_id.eq.${shiftId},counterparty_shift_id.eq.${shiftId}`)
+    .in("status", ["pending_counterparty", "pending_approver"]);
+
+  const { data: offers } = await admin
+    .from("shift_offers")
+    .update({ status: "withdrawn" })
+    .eq("entity_id", entityId)
+    .eq("shift_id", shiftId)
+    .in("status", ["open", "claimed"])
+    .select("id");
+  if (offers?.length) {
+    await admin
+      .from("shift_offer_claims")
+      .update({ status: "withdrawn" })
+      .eq("entity_id", entityId)
+      .in(
+        "offer_id",
+        offers.map((o) => o.id),
+      )
+      .eq("status", "pending");
+  }
+}
+
+/**
+ * The one place that actually removes a doctor from a shift. A draft is
+ * never visible to the doctor, so it comes off unconditionally; a published
+ * shift only comes off at all when the organisation has turned that on
+ * (Settings > Organisation), and never when it already has a real check-in
+ * recorded, since that would silently erase attendance and wage data.
+ *
+ * The published-shift guard reads use the admin client, tenant-scoped by
+ * hand: a scheduler may not hold read permission on attendance_records, and
+ * that must never make the attendance check silently pass as "nothing found".
+ */
+async function removeShift(user: CurrentUser, shiftId: string): Promise<RemoveOutcome> {
   const supabase = await createClient();
+  const admin = createAdminClient();
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select("id, doctor_id, branch_id, shift_date, start_time, end_time, publish_status")
+    .eq("id", shiftId)
+    .maybeSingle();
+  if (!shift) return { ok: false, error: "That shift no longer exists." };
+
+  const published = shift.publish_status === "published";
+  if (published) {
+    const { data: entity } = await admin
+      .from("entities")
+      .select("allow_delete_published_shifts")
+      .eq("id", user.entity.id)
+      .maybeSingle();
+    if (!entity?.allow_delete_published_shifts) {
+      return {
+        ok: false,
+        error: "Deleting a published shift is turned off for this organisation. Turn it on in Settings > Organisation, or remove it while it is still a draft.",
+      };
+    }
+    const { data: attendance } = await admin
+      .from("attendance_records")
+      .select("actual_in_at")
+      .eq("entity_id", user.entity.id)
+      .eq("shift_id", shiftId)
+      .maybeSingle();
+    if (attendance?.actual_in_at) {
+      return { ok: false, error: "This shift already has a recorded check-in. Remove the attendance record first, or correct it instead of deleting the shift." };
+    }
+  }
+
+  await withdrawOpenRequestsForShift(user.entity.id, shiftId);
+
   const { error } = await supabase.from("shifts").delete().eq("id", shiftId);
+  if (error) return { ok: false, error: `Could not remove: ${error.message}` };
+
+  if (published) {
+    await notifyShiftRemoved({
+      entityId: user.entity.id,
+      doctorId: shift.doctor_id,
+      branchId: shift.branch_id,
+      date: shift.shift_date,
+      start: shift.start_time,
+      end: shift.end_time,
+      actorUserId: user.userId,
+    });
+  }
+  return { ok: true };
+}
+
+export async function deleteShiftAction(shiftId: string, formData: FormData) {
+  const user = await requireUser("schedule.manage");
+  const result = await removeShift(user, shiftId);
   revalidatePath("/app/schedule", "layout");
-  redirect(backTo(formData, error ? `Could not remove: ${error.message}` : "Removed the shift."));
+  redirect(backTo(formData, result.ok ? "Removed the shift." : `${result.error}`));
+}
+
+/**
+ * Called directly (not via a `<form>`) by the schedule board, the old table
+ * view and the day-detail dialog, so a shift can be removed instantly from
+ * wherever it is shown without navigating to the shift editor.
+ */
+export async function removeShiftAction(shiftId: string): Promise<RemoveOutcome> {
+  const auth = await requireManageJson();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  if (!/^[0-9a-f-]{36}$/i.test(shiftId)) return { ok: false, error: "Invalid shift." };
+  const result = await removeShift(auth.user, shiftId);
+  if (result.ok) revalidatePath("/app/schedule", "layout");
+  return result;
 }
 
 /** Publishes one shift ahead of its week, and tells that doctor. */

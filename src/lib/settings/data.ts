@@ -37,6 +37,7 @@ export type OrgSettings = {
   checkinOverdueHours: number;
   backdateMaxDays: number;
   checkinWindowMinutes: number;
+  allowDeletePublishedShifts: boolean;
   pushMasterEnabled: boolean;
   emailMasterEnabled: boolean;
   defaultPayTypeNote: string;
@@ -49,7 +50,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, allow_delete_published_shifts, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -81,6 +82,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     checkinOverdueHours: e.checkin_overdue_hours,
     backdateMaxDays: e.backdate_max_days,
     checkinWindowMinutes: e.checkin_window_minutes,
+    allowDeletePublishedShifts: e.allow_delete_published_shifts,
     pushMasterEnabled: e.push_notifications_master_enabled,
     emailMasterEnabled: e.email_notifications_master_enabled,
     defaultPayTypeNote: e.default_pay_type_note,

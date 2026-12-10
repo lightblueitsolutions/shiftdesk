@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Plus, Send, Wand2 } from "lucide-react";
 
 import { AccessDenied } from "@/components/access-denied";
+import { DayDetailButton } from "@/components/schedule/day-detail-button";
 import { isMonth, monthRange, MonthGrid, type MonthEntry } from "@/components/schedule/month-grid";
+import { ShiftRemoveButton } from "@/components/schedule/shift-remove-button";
 import { WeekBoard, type Lane } from "@/components/schedule/week-board";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -303,6 +305,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
           days={week.days}
           today={today}
           branchId={effectiveBranchId!}
+          branches={branches}
           lanes={lanes}
           doctors={week.doctors}
           shifts={week.shifts}
@@ -325,6 +328,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
                   >
                     <span className="flex items-center gap-1">
                       {formatDayWithWeekday(d)}
+                      {canManage ? (
+                        <DayDetailButton
+                          date={d}
+                          branches={branches}
+                          lockedBranchId={effectiveBranchId}
+                          doctors={week.doctors}
+                          shifts={week.shifts.filter((s) => s.date === d)}
+                          canManage={canManage}
+                          returnTo={here}
+                        />
+                      ) : null}
                       {exportBranchId ? (
                         <ExportDayButton
                           branchName={exportBranchName}
@@ -374,6 +388,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
                                   ? `/app/schedule/shift?doctor=${doc.id}&date=${d}&id=${s.id}&returnTo=${encodeURIComponent(here)}`
                                   : null
                               }
+                              canRemove={canManage && s.dayType === "working"}
                             />
                           ))}
                           {canManage && cells.every((c) => c.dayType === "working") ? (
@@ -403,7 +418,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/app/sch
   );
 }
 
-function ShiftChip({ shift, href }: { shift: ShiftCell; href: string | null }) {
+function ShiftChip({ shift, href, canRemove }: { shift: ShiftCell; href: string | null; canRemove?: boolean }) {
   const label =
     shift.dayType === "working" ? (
       <>
@@ -426,16 +441,24 @@ function ShiftChip({ shift, href }: { shift: ShiftCell; href: string | null }) {
     shift.dayType === "working" && "border-primary/40 bg-primary/5",
     shift.dayType === "leave" && "border-amber-400/60 bg-amber-50 dark:bg-amber-950/30",
     shift.dayType !== "working" && shift.dayType !== "leave" && "bg-muted/40",
+    canRemove && "pr-6",
   );
   const title = `${shift.published ? "Published" : "Draft"}${shift.note ? ` · ${shift.note}` : ""}`;
 
-  return href ? (
+  const body = href ? (
     <Link href={href} className={cn(className, "transition hover:border-primary")} title={title}>
       {label}
     </Link>
   ) : (
     <div className={className} title={title}>
       {label}
+    </div>
+  );
+  if (!canRemove) return body;
+  return (
+    <div className="group relative">
+      {body}
+      <ShiftRemoveButton shiftId={shift.id} label="Remove this shift" />
     </div>
   );
 }

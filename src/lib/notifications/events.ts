@@ -9,6 +9,7 @@
 
 export type EventKey =
   | "schedule_published"
+  | "shift_removed"
   | "leave_awaiting_approval"
   | "leave_approved"
   | "leave_rejected"
@@ -66,6 +67,19 @@ export const EVENT_DEFS: EventDef[] = [
     email: {
       subject: "Your {{brand_name}} schedule has been updated",
       body: "Hi {{recipient_name}},\n\nA roster change you're part of has just been published. Open My Schedule to see what's new.",
+    },
+  },
+  {
+    key: "shift_removed",
+    group: "Schedule",
+    label: "Shift removed",
+    when: "A published shift is removed from the roster.",
+    audiences: ["doctor"],
+    placeholders: ["shift"],
+    push: { title: "A shift was removed from your schedule", body: "{{shift}} has been removed from your roster." },
+    email: {
+      subject: "A shift was removed from your {{brand_name}} schedule",
+      body: "Hi {{recipient_name}},\n\nThis shift has been removed from your roster: {{shift}}.\n\nIf this doesn't look right, check with your scheduler.",
     },
   },
   {
