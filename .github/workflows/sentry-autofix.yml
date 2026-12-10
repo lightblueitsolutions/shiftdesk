@@ -2,14 +2,17 @@ name: Sentry auto-fix
 
 # Sentry's GitHub integration opens an issue labelled `sentry` when the alert
 # rule fires. This job makes exactly one attempt per issue: Claude edits the
-# code, the workflow (not Claude) checks the diff, commits, and opens a draft PR.
-# Nothing here merges, deploys, migrates, or reads app secrets.
+# code, the workflow (not Claude) checks the diff, commits, and opens a PR.
+# A small, confident fix outside sensitive code is merged once CI passes on
+# its exact commit; anything else stays a draft for a human.
+# Nothing here migrates the database or reads app secrets.
 
 on:
   issues:
     types: [opened, labeled]
 
 permissions:
+  actions: write
   contents: write
   issues: write
   pull-requests: write
@@ -33,6 +36,7 @@ jobs:
       ISSUE: ${{ github.event.issue.number }}
       BRANCH: autofix/sentry-${{ github.event.issue.number }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BASE: ${{ github.event.repository.default_branch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       # Claimed before any work, so a re-label or a second event can never
@@ -116,9 +120,13 @@ jobs:
               changes and explain why in the summary instead.
 
             Finish by writing `.autofix/summary.md` (the workflow moves it out of the
-            repo). First line exactly `STATUS: FIXED` or `STATUS: NOT_FIXED`. Then, in
-            plain short sentences: the root cause, the change, the test you added,
-            and anything a reviewer should double-check.
+            repo). First line exactly `STATUS: FIXED` or `STATUS: NOT_FIXED`. Second
+            line exactly `CONFIDENCE: HIGH` or `CONFIDENCE: LOW`. HIGH means the
+            stack trace points at the line you changed, your test reproduces the
+            failure, and the fix cannot change behaviour for working inputs. A HIGH
+            fix may be merged to production without a human reading it, so when in
+            doubt, say LOW. Then, in plain short sentences: the root cause, the
+            change, the test you added, and anything a reviewer should double-check.
 
       - name: Check the result
         id: verify
@@ -153,49 +161,149 @@ jobs:
           npm run lint || fail "Lint failed after the change."
           npm test || fail "Tests failed after the change."
 
-      - name: Open a draft pull request
+          # Passing the checks above earns a PR. Merging without a human also
+          # needs all of the following; otherwise the PR stays a draft.
+          HOLD=""
+          sed -n 2p /tmp/autofix/summary.md | grep -qx 'CONFIDENCE: HIGH' \
+            || HOLD="Claude rated its confidence LOW."
+          SENSITIVE=$(echo "$CHANGED" | grep -E '^src/(proxy\.ts$|instrumentation|sentry\.|app/k/|app/platform/|lib/(auth|supabase|provisioning|platform|wage|timesheets|users|settings)/)' || true)
+          [ -z "$SENSITIVE" ] || HOLD="It touches sign-in, tenant, permission or pay code: $(echo $SENSITIVE)"
+          CODE_FILES=$(echo "$CHANGED" | grep -vE '\.test\.tsx?$' | wc -l)
+          CODE_LINES=$(git diff --cached --numstat -- . ':(exclude)*.test.ts' ':(exclude)*.test.tsx' | awk '{s+=$1+$2} END {print s+0}')
+          [ "$CODE_FILES" -le 3 ] && [ "$CODE_LINES" -le 80 ] \
+            || HOLD="It is larger than the auto-merge limit ($CODE_FILES files, $CODE_LINES lines; limit 3 files, 80 lines)."
+          echo "hold=$HOLD" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request
         id: pr
         if: steps.verify.outcome == 'success'
+        env:
+          HOLD: ${{ steps.verify.outputs.hold }}
         run: |
           set -euo pipefail
           git config user.name "shiftdesk-autofix[bot]"
           git config user.email "shiftdesk-autofix@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git commit -q -m "fix: Sentry issue #$ISSUE (auto-fix draft)"
+          git commit -q -m "fix: Sentry issue #$ISSUE (auto-fix)"
           git push -u origin "$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
           {
-            echo "Draft fix for #$ISSUE, written by Claude from the Sentry error."
+            echo "Fix for #$ISSUE, written by Claude from the Sentry error."
             echo
             tail -n +2 /tmp/autofix/summary.md
             echo
             echo "---"
-            echo "Not merged automatically. Previews share the production database, so review the diff before clicking anything in the preview."
-            echo "Mark this PR **Ready for review** to start CI."
+            if [ -n "$HOLD" ]; then
+              echo "**Held for a human:** $HOLD"
+              echo
+              echo "Previews share the production database, so review the diff before clicking anything in the preview."
+              echo "Mark this PR **Ready for review** to start CI."
+            else
+              echo "Eligible for auto-merge: the bot merges it once CI passes on this exact commit."
+            fi
             echo
             echo "Closes #$ISSUE"
             echo
             echo "[Workflow run]($RUN_URL)"
           } > /tmp/autofix/body.md
 
-          URL=$(gh api "repos/$GITHUB_REPOSITORY/pulls" \
-            -f title="Auto-fix: $(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq .title | cut -c1-200)" \
-            -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" \
-            -F draft=true -F body=@/tmp/autofix/body.md --jq .html_url)
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          DRAFT=$([ -n "$HOLD" ] && echo true || echo false)
+          TITLE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq .title | cut -c1-200)
+          CREATED=$(gh api "repos/$GITHUB_REPOSITORY/pulls" \
+            -f title="Auto-fix: $TITLE" -f head="$BRANCH" -f base="$BASE" \
+            -F draft="$DRAFT" -F body=@/tmp/autofix/body.md --jq '"\(.number) \(.html_url)"')
+          echo "number=${CREATED%% *}" >> "$GITHUB_OUTPUT"
+          echo "url=${CREATED#* }" >> "$GITHUB_OUTPUT"
+
+      # PRs opened with GITHUB_TOKEN do not start pull_request workflows, but
+      # GITHUB_TOKEN may dispatch one. The `checks` result lands on the PR's
+      # head commit, which is what the branch rule on main looks at.
+      - name: Run CI and merge
+        id: merge
+        if: steps.pr.outcome == 'success' && steps.verify.outputs.hold == ''
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          set -euo pipefail
+          fail() { echo "reason=$1" >> "$GITHUB_OUTPUT"; exit 1; }
+
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref="$BRANCH"
+
+          CI_RUN=""
+          for _ in $(seq 1 30); do
+            sleep 10
+            CI_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=$SHA" --jq '.workflow_runs[0].id // empty')
+            [ -n "$CI_RUN" ] && break
+          done
+          [ -n "$CI_RUN" ] || fail "CI did not start within 5 minutes."
+          echo "ci_url=https://github.com/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" >> "$GITHUB_OUTPUT"
+
+          CONCLUSION=""
+          for _ in $(seq 1 60); do
+            read -r STATUS CONCLUSION < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" --jq '"\(.status) \(.conclusion // "")"')
+            [ "$STATUS" = "completed" ] && break
+            sleep 15
+          done
+          [ "$CONCLUSION" = "success" ] || fail "CI did not pass (${CONCLUSION:-still running after 15 minutes})."
+
+          # sha pins the merge to the commit CI passed; it fails if anything was pushed since.
+          MERGED=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/merge" \
+            -f merge_method=squash -f sha="$SHA" \
+            -f commit_title="fix: Sentry issue #$ISSUE (auto-fix, #$NUMBER)" --jq .sha) \
+            || fail "GitHub refused the merge (a merge conflict, or a branch rule the bot cannot meet)."
+          echo "merged_sha=$MERGED" >> "$GITHUB_OUTPUT"
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" > /dev/null || true
 
       - name: Report back on the issue
         if: always() && steps.claim.outputs.skip == 'false'
         env:
           CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
           VERIFY_REASON: ${{ steps.verify.outputs.reason }}
+          HOLD: ${{ steps.verify.outputs.hold }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          MERGE_OUTCOME: ${{ steps.merge.outcome }}
+          MERGE_REASON: ${{ steps.merge.outputs.reason }}
+          MERGED_SHA: ${{ steps.merge.outputs.merged_sha }}
+          CI_URL: ${{ steps.merge.outputs.ci_url }}
         run: |
           set -euo pipefail
+          label() { gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -f "labels[]=$1" > /dev/null; }
+          comment() { gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$1" > /dev/null; }
+
+          if [ -n "${MERGED_SHA:-}" ]; then
+            {
+              echo "**Auto-fix merged to production** without human review."
+              echo
+              echo "| | |"
+              echo "| --- | --- |"
+              echo "| PR | $PR_URL |"
+              echo "| Commit on \`$BASE\` | $MERGED_SHA |"
+              echo "| CI | $CI_URL |"
+              echo "| Fix run | $RUN_URL |"
+              echo "| Files | $(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '[.[].filename] | join(", ")') |"
+              echo
+              tail -n +2 /tmp/autofix/summary.md
+              echo
+              echo "If this deploy misbehaves, roll back in Vercel (Deployments, previous production deploy, Instant Rollback), then revert this commit."
+            } > /tmp/comment.md
+            comment /tmp/comment.md
+            label autofix:merged
+            exit 0
+          fi
+
           if [ -n "${PR_URL:-}" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
-              -f body="Draft fix opened: $PR_URL. It needs a human review and merge." > /dev/null
-            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -f "labels[]=autofix:pr-opened" > /dev/null
+            if [ -n "${HOLD:-}" ]; then
+              echo "Draft fix opened: $PR_URL. Held for a human because: $HOLD" > /tmp/comment.md
+            elif [ "$MERGE_OUTCOME" = "failure" ]; then
+              echo "Fix opened as $PR_URL but not merged: ${MERGE_REASON:-the merge step failed.} It is waiting for you. ${CI_URL:+CI run: $CI_URL}" > /tmp/comment.md
+            else
+              echo "Fix opened as $PR_URL. It needs a human review and merge." > /tmp/comment.md
+            fi
+            comment /tmp/comment.md
+            label autofix:pr-opened
             exit 0
           fi
 
@@ -221,5 +329,5 @@ jobs:
             echo "[Workflow run]($RUN_URL)"
           } > /tmp/comment.md
 
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@/tmp/comment.md > /dev/null
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -f "labels[]=autofix:failed" > /dev/null
+          comment /tmp/comment.md
+          label autofix:failed
