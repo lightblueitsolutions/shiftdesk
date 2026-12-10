@@ -94,6 +94,7 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
   return save(
     {
       allow_delete_published_shifts: formData.get("allowDeletePublishedShifts") === "on",
+      whatsapp_link_requires_published: formData.get("whatsappLinkRequiresPublished") === "on",
       legal_name: v.legalName,
       trade_name: v.tradeName,
       entity_type: v.entityType,

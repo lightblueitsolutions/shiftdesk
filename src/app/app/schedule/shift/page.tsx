@@ -4,6 +4,7 @@ import { MessageCircle, Send } from "lucide-react";
 
 import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { CountdownConfirm } from "@/components/ui/countdown-confirm";
 import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
@@ -11,6 +12,7 @@ import { formatDay, formatTime, isIsoDate } from "@/lib/dates";
 import { whatsAppHref } from "@/lib/phone";
 import { publishShiftAction } from "@/lib/schedule/actions";
 import { getShiftDetail, listActiveBranches, listRosterDoctors, listTimings } from "@/lib/schedule/data";
+import { getWhatsappLinkRequiresPublished } from "@/lib/settings/data";
 
 import { ShiftForm } from "./shift-form";
 
@@ -48,7 +50,12 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
   if (!UUID.test(doctor) || !isIsoDate(date)) notFound();
   const shiftId = typeof id === "string" && UUID.test(id) ? id : null;
 
-  const [shift, branches, timings] = await Promise.all([getShiftDetail(doctor, date, shiftId), listActiveBranches(), listTimings(date)]);
+  const [shift, branches, timings, whatsappRequiresPublished] = await Promise.all([
+    getShiftDetail(doctor, date, shiftId),
+    listActiveBranches(),
+    listTimings(date),
+    getWhatsappLinkRequiresPublished(user.entity.id),
+  ]);
   if (!shift) notFound();
 
   const branchName = branches.find((b) => b.id === shift.branchId)?.name ?? "";
@@ -63,6 +70,7 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
         `Scheduled by ${user.fullName} (${user.username}).`,
       ].join("\n")
     : null;
+  const canContact = message !== null && (!whatsappRequiresPublished || shift.published);
 
   // Mirrors the server-side gate in assignWorkingShift/removeShift: a holder
   // of only schedule.manage can still see this screen, but not change or
@@ -102,13 +110,16 @@ export default async function ShiftPage({ searchParams }: PageProps<"/app/schedu
               action={publishShiftAction.bind(null, shift.id)}
             />
           ) : null}
-          {message ? (
-            <Button asChild variant="outline">
-              <a href={whatsAppHref(shift.doctorMobile, message)} target="_blank" rel="noreferrer">
-                <MessageCircle />
-                WhatsApp {shift.doctorName.split(" ").slice(0, 2).join(" ")}
-              </a>
-            </Button>
+          {canContact ? (
+            <>
+              <Button asChild variant="outline">
+                <a href={whatsAppHref(shift.doctorMobile, message!)} target="_blank" rel="noreferrer">
+                  <MessageCircle />
+                  WhatsApp {shift.doctorName.split(" ").slice(0, 2).join(" ")}
+                </a>
+              </Button>
+              <CopyButton text={message!} />
+            </>
           ) : null}
         </div>
       ) : null}

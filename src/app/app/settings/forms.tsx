@@ -155,6 +155,15 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
               disabled={isPending}
             />
           </div>
+          <div className="sm:col-span-2">
+            <Toggle
+              name="whatsappLinkRequiresPublished"
+              label="Only WhatsApp a doctor once their shift is published"
+              hint="Off by default. On: the WhatsApp link and Copy message button on a shift only show once it's published, so a doctor is never contacted about a shift that could still change. Off: both show for a draft too, same as today."
+              defaultChecked={"whatsappLinkRequiresPublished" in v ? v.whatsappLinkRequiresPublished === "on" : s.whatsappLinkRequiresPublished}
+              disabled={isPending}
+            />
+          </div>
         </CardContent>
       </Card>
       <Save pending={isPending} />
