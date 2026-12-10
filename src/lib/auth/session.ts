@@ -25,6 +25,8 @@ export type CurrentUser = {
     orgId: number;
     /** IANA zone, e.g. "Asia/Kolkata". Every calendar date is read in it. */
     timezone: string;
+    /** ISO 4217 code every money amount is formatted in (Settings > Organisation). */
+    currencyCode: string;
   };
 };
 
@@ -55,7 +57,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone, currency_code)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -93,6 +95,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       name: data.entities.trade_name ?? data.entities.legal_name,
       orgId: data.entities.org_id,
       timezone: data.entities.timezone || "Asia/Kolkata",
+      currencyCode: data.entities.currency_code || "INR",
     },
   };
 });

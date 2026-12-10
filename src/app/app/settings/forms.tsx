@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/forms";
+import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { saveAttendanceRulesAction, saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
 import type { OrgSettings, RuleOverrides } from "@/lib/settings/data";
 
@@ -79,6 +80,17 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
                 {zones.map((z) => (
                   <option key={z} value={z}>
                     {z}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Currency" required error={err("currencyCode")} hint="Every amount shown in ShiftDesk, including the shift pay pop-up, is formatted in this currency.">
+            {(p) => (
+              <Select {...p} name="currencyCode" defaultValue={v.currencyCode ?? s.currencyCode} disabled={isPending}>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
                   </option>
                 ))}
               </Select>

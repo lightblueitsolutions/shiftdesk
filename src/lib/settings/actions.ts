@@ -9,6 +9,7 @@ import { fieldErrors, type FormState } from "@/lib/forms";
 import { autoCheckoutToDb, parseAutoCheckoutForm, parseRulesForm, rulesToDb } from "@/lib/attendance-rules";
 import { createClient } from "@/lib/supabase/server";
 import { timeZones } from "@/lib/settings/zones";
+import { isSupportedCurrency } from "@/lib/currency";
 import { optionalPhone } from "@/lib/phone";
 import type { Database } from "@/types/database";
 
@@ -56,6 +57,7 @@ const orgSchema = z.object({
   supportPhone: optionalPhone,
   website: text(200),
   timezone: z.string().refine((v) => ZONES.has(v), "Choose a time zone."),
+  currencyCode: z.string().refine(isSupportedCurrency, "Choose a currency."),
   checkinOverdueHours: z.coerce
     .number()
     .int("Enter a whole number of hours.")
@@ -107,6 +109,7 @@ export async function saveOrganisationAction(_p: FormState | null, formData: For
       support_phone: v.supportPhone,
       website: v.website,
       timezone: v.timezone,
+      currency_code: v.currencyCode,
       checkin_overdue_hours: v.checkinOverdueHours,
       checkin_window_minutes: v.checkinWindowMinutes,
       backdate_max_days: v.backdateMaxDays,

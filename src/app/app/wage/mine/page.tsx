@@ -7,7 +7,7 @@ import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/session";
 import { mySlips } from "@/lib/wage/data";
-import { monthLabel, rupees } from "@/lib/wage/format";
+import { monthLabel, rupees as rupeesBase } from "@/lib/wage/format";
 
 export const instant = false;
 
@@ -17,6 +17,7 @@ export default async function MyPayslipsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!user.doctorId) return <AccessDenied />;
+  const rupees = (v: number) => rupeesBase(v, user.entity.currencyCode);
   const slips = await mySlips(user.doctorId);
 
   return (

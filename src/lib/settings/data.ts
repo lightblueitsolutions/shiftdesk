@@ -23,6 +23,7 @@ export type OrgSettings = {
   supportPhone: string | null;
   website: string | null;
   timezone: string;
+  currencyCode: string;
   orgId: number;
   tier: string;
   subscriptionStatus: string;
@@ -51,7 +52,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, allow_delete_published_shifts, whatsapp_link_requires_published, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, currency_code, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, allow_delete_published_shifts, whatsapp_link_requires_published, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -69,6 +70,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     supportPhone: e.support_phone,
     website: e.website,
     timezone: e.timezone,
+    currencyCode: e.currency_code,
     orgId: e.org_id,
     tier: e.subscription_tier,
     subscriptionStatus: e.subscription_status,

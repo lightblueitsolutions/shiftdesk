@@ -6,7 +6,7 @@ import { Badge, PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getSlip } from "@/lib/wage/data";
 import { listIncentiveTypes } from "@/lib/wage/incentives";
-import { hours, monthLabel, rupees } from "@/lib/wage/format";
+import { hours, monthLabel, rupees as rupeesBase } from "@/lib/wage/format";
 
 import { Adjustments, PrintButton } from "./adjustments";
 
@@ -21,6 +21,7 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
   if (!user) redirect("/sign-in");
   const staff = can(user, "wage.view");
   if (!staff && !user.doctorId) return <AccessDenied />;
+  const rupees = (v: number) => rupeesBase(v, user.entity.currencyCode);
   const { feeId } = await params;
   if (!UUID.test(feeId)) notFound();
   const slip = await getSlip(feeId);
@@ -121,7 +122,13 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
       {/* Keyed on the slip only: the save itself changes the figures, and a
           data key would remount the form and swallow its confirmation. */}
       {editable ? (
-        <Adjustments key={slip.id} slip={slip} incentiveTypes={incentiveTypes} canManageTypes={can(user, "settings.wage.manage")} />
+        <Adjustments
+          key={slip.id}
+          slip={slip}
+          incentiveTypes={incentiveTypes}
+          canManageTypes={can(user, "settings.wage.manage")}
+          currencyCode={user.entity.currencyCode}
+        />
       ) : null}
     </div>
   );

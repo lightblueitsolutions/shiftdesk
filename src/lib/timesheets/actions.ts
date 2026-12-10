@@ -30,13 +30,31 @@ async function requireCounterAccess(): Promise<CurrentUser> {
   return user;
 }
 
-function backTo(formData: FormData, notice: string): string {
+function backTo(formData: FormData, notice: string, previewShiftId?: string): string {
   const raw = String(formData.get("returnTo") ?? "");
   const allowed = raw === "/app" || raw.startsWith("/app/timesheets") || raw.startsWith("/app/time-clock");
   const base = allowed && !raw.startsWith("//") ? raw : "/app/timesheets";
   const url = new URL(base, "http://x");
   url.searchParams.set("notice", notice);
+  // Opens the pay pop-up (src/components/shift-pay-preview.tsx) on whichever
+  // page this redirect lands on. Only attached once a check-out is on
+  // record and the actor may see it — the component re-checks the
+  // permission itself anyway.
+  if (previewShiftId) url.searchParams.set("payPreview", previewShiftId);
   return url.pathname + url.search;
+}
+
+/** Ibrahim, 10 Dec 2026: the pay pop-up is on-call doctors only, and only once a check-out is on record. */
+function previewFor(
+  shiftId: string,
+  hasCheckout: boolean,
+  categoryCode: string | null | undefined,
+  error: string | null,
+  user: CurrentUser,
+): string | undefined {
+  if (error || !hasCheckout || categoryCode !== "on_call") return undefined;
+  if (!can(user, "wage.view_shift_pay") && !can(user, "wage.view") && !can(user, "wage.manage")) return undefined;
+  return shiftId;
 }
 
 /** "HH:MM" on the shift's date, or now when blank. A time before `after` rolls to the next day. */
@@ -111,7 +129,7 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("attendance_records")
-    .select("actual_in_at")
+    .select("actual_in_at, doctors(category_code)")
     .eq("shift_id", shiftId)
     .maybeSingle();
   if (!existing?.actual_in_at) redirect(backTo(formData, "Check the doctor in first."));
@@ -134,7 +152,8 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
   revalidatePath("/app/timesheets", "layout");
   revalidatePath("/app/time-clock");
   revalidatePath("/app");
-  redirect(backTo(formData, error ? `Could not check out: ${error}` : "Checked out."));
+  const preview = previewFor(shiftId, true, existing.doctors?.category_code, error, user);
+  redirect(backTo(formData, error ? `Could not check out: ${error}` : "Checked out.", preview));
 }
 
 /**
@@ -154,7 +173,12 @@ export async function correctAttendanceAction(
   const tz = user.entity.timezone;
   const supabase = await createClient();
 
-  const { data: shift } = await supabase.from("shifts").select("doctor_id").eq("id", shiftId).eq("entity_id", user.entity.id).maybeSingle();
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select("doctor_id, doctors(category_code)")
+    .eq("id", shiftId)
+    .eq("entity_id", user.entity.id)
+    .maybeSingle();
   if (!shift) return { ok: false, error: "That shift no longer exists." };
 
   const { data: existing } = await supabase
@@ -176,6 +200,7 @@ export async function correctAttendanceAction(
   }
 
   const reason = String(formData.get("reason") ?? "").trim();
+  let previewShiftId: string | undefined;
 
   if (formData.get("intent") === "missed") {
     // Clearing a value that was already on record is a change; a shift
@@ -265,8 +290,9 @@ export async function correctAttendanceAction(
       reason: reason || null,
     });
     if (error) return { ok: false, error: `Could not save: ${error}` };
+    previewShiftId = previewFor(shiftId, actualOut instanceof Date, shift.doctors?.category_code, null, user);
   }
 
   revalidatePath("/app/timesheets", "layout");
-  redirect(backTo(formData, "Attendance updated."));
+  redirect(backTo(formData, "Attendance updated.", previewShiftId));
 }

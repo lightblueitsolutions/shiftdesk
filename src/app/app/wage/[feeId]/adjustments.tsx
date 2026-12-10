@@ -13,7 +13,7 @@ import type { FormState } from "@/lib/forms";
 import { addLineItemAction, removeLineItemAction, saveAdjustmentsAction, saveIncentiveAction } from "@/lib/wage/actions";
 import type { FeeSlip } from "@/lib/wage/data";
 import type { IncentiveType } from "@/lib/wage/incentives";
-import { rupees } from "@/lib/wage/format";
+import { rupees as rupeesBase } from "@/lib/wage/format";
 
 export function PrintButton() {
   return (
@@ -28,11 +28,14 @@ export function Adjustments({
   slip,
   incentiveTypes,
   canManageTypes,
+  currencyCode,
 }: {
   slip: FeeSlip;
   incentiveTypes: IncentiveType[];
   canManageTypes: boolean;
+  currencyCode: string;
 }) {
+  const rupees = (v: number) => rupeesBase(v, currencyCode);
   const [adj, adjAction, adjPending] = useActionState<FormState | null, FormData>(
     saveAdjustmentsAction.bind(null, slip.id),
     null,
@@ -55,10 +58,10 @@ export function Adjustments({
         <form action={adjAction} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           {adjErr ? <div className="sm:col-span-3"><FormError>{adjErr.error}</FormError></div> : null}
           {adj?.ok ? <p role="status" className="text-sm text-primary sm:col-span-3">{adj.message}</p> : null}
-          <Field label="Bonus (₹)" error={adjErr?.fields?.bonus}>
+          <Field label={`Bonus (${currencyCode})`} error={adjErr?.fields?.bonus}>
             {(p) => <Input {...p} name="bonus" type="number" min={0} step="0.01" defaultValue={slip.bonus || ""} />}
           </Field>
-          <Field label="Ad hoc deduction (₹)" hint="e.g. advance recovery" error={adjErr?.fields?.adhocDeduction}>
+          <Field label={`Ad hoc deduction (${currencyCode})`} hint="e.g. advance recovery" error={adjErr?.fields?.adhocDeduction}>
             {(p) => <Input {...p} name="adhocDeduction" type="number" min={0} step="0.01" defaultValue={slip.adhocDeduction || ""} />}
           </Field>
           <Button type="submit" disabled={adjPending}>
@@ -66,7 +69,7 @@ export function Adjustments({
           </Button>
         </form>
 
-        <Incentives slip={slip} types={incentiveTypes} canManageTypes={canManageTypes} />
+        <Incentives slip={slip} types={incentiveTypes} canManageTypes={canManageTypes} currencyCode={currencyCode} />
 
         <div className="flex flex-col gap-3">
           <h3 className="text-sm font-medium">Other fee heads</h3>
@@ -112,7 +115,7 @@ export function Adjustments({
             <Field label="Fee head" error={itemErr?.fields?.label}>
               {(p) => <Input {...p} name="label" maxLength={80} defaultValue={itemErr?.values?.label ?? ""} />}
             </Field>
-            <Field label="Amount (₹)" error={itemErr?.fields?.amount}>
+            <Field label={`Amount (${currencyCode})`} error={itemErr?.fields?.amount}>
               {(p) => <Input {...p} name="amount" type="number" min={0} step="0.01" defaultValue={itemErr?.values?.amount ?? ""} />}
             </Field>
             <Field label="Type">
@@ -137,10 +140,21 @@ export function Adjustments({
  * Incentive lines for this run, picked from the types set up in Settings.
  * Picking a type that is already on the run updates its amount.
  */
-function Incentives({ slip, types, canManageTypes }: { slip: FeeSlip; types: IncentiveType[]; canManageTypes: boolean }) {
+function Incentives({
+  slip,
+  types,
+  canManageTypes,
+  currencyCode,
+}: {
+  slip: FeeSlip;
+  types: IncentiveType[];
+  canManageTypes: boolean;
+  currencyCode: string;
+}) {
   const [state, action, pending] = useActionState<FormState | null, FormData>(saveIncentiveAction.bind(null, slip.id), null);
   const [removing, startRemove] = useTransition();
   const err = state && !state.ok ? state : null;
+  const rupees = (v: number) => rupeesBase(v, currencyCode);
 
   return (
     <div className="flex flex-col gap-3">
@@ -203,7 +217,7 @@ function Incentives({ slip, types, canManageTypes }: { slip: FeeSlip; types: Inc
               </Select>
             )}
           </Field>
-          <Field label="Amount (₹)" error={err?.fields?.amount}>
+          <Field label={`Amount (${currencyCode})`} error={err?.fields?.amount}>
             {(p) => <Input {...p} name="amount" type="number" min={0} step="0.01" required defaultValue={err?.values?.amount ?? ""} />}
           </Field>
           <Button type="submit" variant="outline" disabled={pending}>
