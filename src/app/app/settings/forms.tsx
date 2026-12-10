@@ -108,6 +108,44 @@ export function OrganisationForm({ s, zones }: { s: OrgSettings; zones: string[]
               />
             )}
           </Field>
+          <Field
+            label="Live check-in window (minutes)"
+            required
+            error={err("checkinWindowMinutes")}
+            hint={'How long after the scheduled start "Check in now" stays offered. A 7:30 start with 120 minutes closes it at 9:30; after that, check-in still works through "Enter time".'}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                name="checkinWindowMinutes"
+                type="number"
+                step="1"
+                min="5"
+                max="1440"
+                defaultValue={v.checkinWindowMinutes ?? String(s.checkinWindowMinutes)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
+          <Field
+            label="Backdated entry limit (days)"
+            required
+            error={err("backdateMaxDays")}
+            hint='How many days in the past a counter-typed check-in/out may date a shift. 0 = same day only.'
+          >
+            {(p) => (
+              <Input
+                {...p}
+                name="backdateMaxDays"
+                type="number"
+                step="1"
+                min="0"
+                max="90"
+                defaultValue={v.backdateMaxDays ?? String(s.backdateMaxDays)}
+                disabled={isPending}
+              />
+            )}
+          </Field>
         </CardContent>
       </Card>
       <Save pending={isPending} />

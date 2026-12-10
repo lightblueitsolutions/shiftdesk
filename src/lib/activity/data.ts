@@ -46,6 +46,42 @@ export type ActivityRow = {
 
 export const PAGE_SIZE = 50;
 
+/** Every audit_logs entry for one record, oldest first — the full history of one row, not a page of many. */
+export async function listRecordHistory(table: string, recordId: string, limit = 50): Promise<ActivityRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("audit_logs")
+    .select("id, occurred_at, table_name, action, field_name, old_value, new_value, context, actor:users!audit_logs_actor_fkey(full_name)")
+    .eq("table_name", table)
+    .eq("record_id", recordId)
+    .order("occurred_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(limit);
+  if (error) throw new Error(`Could not load the history: ${error.message}`);
+  const raw = (data ?? []) as unknown as {
+    id: string;
+    occurred_at: string;
+    table_name: string;
+    action: ActivityRow["action"];
+    field_name: string | null;
+    old_value: string | null;
+    new_value: string | null;
+    context: string | null;
+    actor: { full_name: string } | null;
+  }[];
+  return raw.map((r) => ({
+    id: r.id,
+    occurredAt: r.occurred_at,
+    actorName: r.actor?.full_name ?? null,
+    table: r.table_name,
+    action: r.action,
+    field: r.field_name,
+    oldValue: r.old_value,
+    newValue: r.new_value,
+    context: r.context,
+  }));
+}
+
 export type ActivityFilter = { table: string | null; from: string | null; to: string | null; page: number; timeZone: string };
 
 /** One page of the trail, newest first, plus whether another page follows. */

@@ -48,6 +48,9 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
 
   const rows = await getDay(date, branchId, doctorId);
   const canManage = can(user, "timesheets.manage");
+  const canBackdate = canManage || can(user, "timesheets.backdate");
+  const canEdit = canManage || can(user, "timesheets.edit");
+  const canAct = canManage || canBackdate || canEdit;
   const qs = (d: string) =>
     `/app/timesheets?date=${d}${branchId ? `&branch=${branchId}` : ""}${doctorId ? `&doctor=${doctorId}` : ""}`;
   const here = qs(date);
@@ -144,14 +147,14 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
               <TableHead>Late</TableHead>
               <TableHead className="text-right">Regular</TableHead>
               <TableHead className="text-right">OT</TableHead>
-              {canManage ? <TableHead className="text-right">Action</TableHead> : null}
+              {canAct ? <TableHead className="text-right">Action</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.shiftId}>
                 <TableCell>
-                  {canManage ? (
+                  {canAct ? (
                     <Link
                       href={`/app/timesheets/${r.shiftId}?returnTo=${encodeURIComponent(here)}`}
                       className="font-medium underline-offset-4 hover:underline"
@@ -178,6 +181,12 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                       {`${wallTime(r.record.actualIn, tz)} – ${wallTime(r.record.actualOut, tz) || "…"}`}
                       {/* Approved regularisations were indistinguishable from live check-ins (audit 2.20). */}
                       {r.record.status === "regularised" ? <span className="ml-1.5 inline-block"><Badge>Regularised</Badge></span> : null}
+                      {/* Entry source visible at a glance (Ibrahim, 10 Dec 2026): typed vs captured live. */}
+                      {r.record.backdated ? (
+                        <span className="ml-1.5 inline-block" title="Typed in after the fact, not captured at the moment of check-in/out.">
+                          <Badge tone="warning">Typed</Badge>
+                        </span>
+                      ) : null}
                     </>
                   ) : (
                     "—"
@@ -193,7 +202,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                 </TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(r.record?.regularMinutes ?? null)}</TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(r.record?.otMinutes ?? null)}</TableCell>
-                {canManage ? (
+                {canAct ? (
                   <TableCell className="text-right">
                     <RowAction
                       row={r}
@@ -205,6 +214,8 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
                         (r.date === today || r.date === addDays(today, -1)) &&
                         (Boolean(r.record?.actualIn) || !shiftHasEnded(r.date, r.start, r.end, tz))
                       }
+                      canBackdate={canBackdate}
+                      canEdit={canEdit}
                     />
                   </TableCell>
                 ) : null}
@@ -214,7 +225,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/app/t
               <TableCell colSpan={5}>Total effective hours</TableCell>
               <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(totals.regular)}</TableCell>
               <TableCell className="text-right font-mono text-[13px] tabular-nums">{hhmm(totals.ot)}</TableCell>
-              {canManage ? <TableCell /> : null}
+              {canAct ? <TableCell /> : null}
             </TableRow>
           </TableBody>
         </Table>
@@ -240,8 +251,23 @@ function LateBadge({ row }: { row: TimesheetRow }) {
   }
 }
 
-function RowAction({ row, returnTo, live }: { row: TimesheetRow; returnTo: string; live: boolean }) {
+function RowAction({
+  row,
+  returnTo,
+  live,
+  canBackdate,
+  canEdit,
+}: {
+  row: TimesheetRow;
+  returnTo: string;
+  live: boolean;
+  /** May type a time for a shift with nothing recorded yet. */
+  canBackdate: boolean;
+  /** May change a time already on record. */
+  canEdit: boolean;
+}) {
   const r = row.record;
+  const enterLink = `/app/timesheets/${row.shiftId}?returnTo=${encodeURIComponent(returnTo)}`;
   if (r?.actualIn && r.actualOut && r.autoCheckedOut) {
     // Closed by auto checkout: paid to the scheduled end only (B-04). The
     // real time goes in through a regularisation correction.
@@ -251,25 +277,54 @@ function RowAction({ row, returnTo, live }: { row: TimesheetRow; returnTo: strin
       </Link>
     );
   }
-  if (r?.actualIn && r.actualOut) return <span className="text-xs text-muted-foreground">Done</span>;
-  if (r?.status === "missed") return null;
-  // "Now" only makes sense on the shift's own day (or the morning after a
-  // night shift). Any other day is a correction with typed times.
-  if (!live) {
+  if (r?.actualIn && r.actualOut) {
+    // Done, but still correctable: changing an existing time needs
+    // timesheets.edit and a reason, kept in the audit trail.
     return (
-      <Button asChild size="sm" variant="outline">
-        <Link href={`/app/timesheets/${row.shiftId}?returnTo=${encodeURIComponent(returnTo)}`}>Enter times</Link>
-      </Button>
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs text-muted-foreground">Done</span>
+        {canEdit ? (
+          <Button asChild size="sm" variant="ghost">
+            <Link href={enterLink}>Edit</Link>
+          </Button>
+        ) : null}
+      </div>
     );
+  }
+  if (r?.status === "missed") {
+    return canBackdate ? (
+      <Button asChild size="sm" variant="outline">
+        <Link href={enterLink}>Enter time</Link>
+      </Button>
+    ) : null;
+  }
+  // "Now" only makes sense on the shift's own day (or the morning after a
+  // night shift, or still within the check-in window). Any other case is a
+  // typed entry.
+  if (!live) {
+    return canBackdate ? (
+      <Button asChild size="sm" variant="outline">
+        <Link href={enterLink}>Enter time</Link>
+      </Button>
+    ) : null;
   }
   const action = r?.actualIn ? checkOutAction.bind(null, row.shiftId) : checkInAction.bind(null, row.shiftId);
   return (
-    <form action={action} className="inline">
-      <input type="hidden" name="returnTo" value={returnTo} />
-      <Button type="submit" size="sm" variant={r?.actualIn ? "outline" : "default"}>
-        {r?.actualIn ? <LogOut /> : <LogIn />}
-        {r?.actualIn ? "Check out" : "Check in"}
-      </Button>
-    </form>
+    <div className="flex items-center justify-end gap-2">
+      <form action={action} className="inline">
+        <input type="hidden" name="returnTo" value={returnTo} />
+        <Button type="submit" size="sm" variant={r?.actualIn ? "outline" : "default"}>
+          {r?.actualIn ? <LogOut /> : <LogIn />}
+          {r?.actualIn ? "Check out" : "Check in"}
+        </Button>
+      </form>
+      {/* Reception often writes the time down and keys it in later —
+          offered next to "now" even while the shift is still live. */}
+      {canBackdate ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link href={enterLink}>Type a time</Link>
+        </Button>
+      ) : null}
+    </div>
   );
 }

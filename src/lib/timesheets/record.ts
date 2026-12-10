@@ -35,6 +35,10 @@ export async function record(
     position?: { latitude: number; longitude: number; accuracy: number | null; locationId: string | null; within: boolean } | null;
     /** Device position at check-out. */
     outPosition?: { latitude: number; longitude: number; accuracy: number | null } | null;
+    /** True for a typed ("Enter time") entry rather than a live "now" tap. */
+    backdated?: boolean;
+    /** Why a typed entry was made or changed. Kept only as the latest value — its history lives in audit_logs. */
+    reason?: string | null;
   },
 ): Promise<string | null> {
   const supabase = times.mode === "self" ? createAdminClient() : await createClient();
@@ -133,6 +137,8 @@ export async function record(
       : {}),
     recorded_by_user_id: user.userId,
     status: times.status ?? (times.actualIn ? "present" : "scheduled"),
+    backdated: times.backdated ?? false,
+    change_reason: times.reason?.trim() || null,
   };
 
   const { error } = await supabase.from("attendance_records").upsert(row, { onConflict: "shift_id" });

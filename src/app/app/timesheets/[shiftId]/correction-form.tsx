@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/forms";
 import { correctAttendanceAction } from "@/lib/timesheets/actions";
 
@@ -15,12 +16,15 @@ export function CorrectionForm({
   date,
   actualIn,
   actualOut,
+  requireReason,
   returnTo,
 }: {
   shiftId: string;
   date: string;
   actualIn: string;
   actualOut: string;
+  /** True once this shift already has a recorded time — changing it needs a reason. */
+  requireReason: boolean;
   returnTo: string;
 }) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
@@ -41,6 +45,24 @@ export function CorrectionForm({
           </Field>
           <Field label="Actual check-out" hint="Earlier than check-in = next day." error={err("actualOut")}>
             {(p) => <Input {...p} type="time" name="actualOut" defaultValue={failed?.values?.actualOut ?? actualOut} disabled={isPending} />}
+          </Field>
+          <Field
+            label="Reason"
+            required={requireReason}
+            hint={requireReason ? "Required: this shift already has a time on record." : "Optional for a first entry."}
+            error={err("reason")}
+            className="sm:col-span-2"
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                name="reason"
+                rows={2}
+                placeholder="e.g. Reception wrote down 9:05, keying it in now."
+                defaultValue={failed?.values?.reason ?? ""}
+                disabled={isPending}
+              />
+            )}
           </Field>
         </CardContent>
       </Card>
