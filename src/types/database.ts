@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      channel_templates: {
+        Row: {
+          body: string | null
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          enabled: boolean
+          entity_id: string
+          id: string
+          provider_template_id: string | null
+          template_key: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string | null
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id: string
+          id?: string
+          provider_template_id?: string | null
+          template_key: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id?: string
+          id?: string
+          provider_template_id?: string | null
+          template_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_templates_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "channel_templates_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entity_module_grants: {
         Row: {
           created_at: string
@@ -1601,6 +1655,51 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      message_channel_settings: {
+        Row: {
+          channel: string
+          created_at: string
+          created_by_user_id: string | null
+          enabled: boolean
+          entity_id: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          channel: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          created_by_user_id?: string | null
+          enabled?: boolean
+          entity_id?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_channel_settings_created_by_fkey"
+            columns: ["entity_id", "created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+          {
+            foreignKeyName: "message_channel_settings_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       message_templates: {
         Row: {
