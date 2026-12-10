@@ -31,7 +31,8 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
   const doctor = await getDoctor(id, todayIn(user.entity.timezone));
   if (!doctor) notFound();
 
-  const canManage = can(user, "doctors.manage");
+  const canManageAll = can(user, "doctors.manage");
+  const canManage = canManageAll || (can(user, "doctors.manage_oncall") && doctor.category === "on_call");
   const [branches, managers, orgDefaults] = await Promise.all([
     listBranchChoices(),
     canManage ? listManagers() : [],
@@ -62,6 +63,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/a
         canEditRates={can(user, "settings.wage.manage")}
         defaultRounding={orgDefaults.rounding}
         readOnly={!canManage}
+        lockCategory={!canManageAll}
       />
       {doctor.category === "permanent" ? (
         <DoctorLoginCard

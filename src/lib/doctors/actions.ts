@@ -120,7 +120,9 @@ export async function saveDoctorAction(
 ): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "doctors.manage")) {
+  const canManageAll = can(user, "doctors.manage");
+  const canManageOnCall = can(user, "doctors.manage_oncall");
+  if (!canManageAll && !canManageOnCall) {
     return { ok: false, error: "You do not have permission to edit doctors." };
   }
 
@@ -135,6 +137,23 @@ export async function saveDoctorAction(
   if (!parsed.success) return fail("Check the highlighted fields.", fieldErrors(parsed.error));
   const v = parsed.data;
   const permanent = v.category === "permanent";
+
+  // A scoped-only login may only touch on-call doctors — not permanent
+  // ones, and not an on-call doctor it is trying to turn permanent. RLS
+  // enforces the same at the database level; this gives a clear message
+  // before that happens.
+  if (!canManageAll) {
+    if (permanent) {
+      return fail("Your role can only add or edit on-call doctors.");
+    }
+    if (doctorId) {
+      const supabase = await createClient();
+      const { data: existing } = await supabase.from("doctors").select("category_code").eq("id", doctorId).maybeSingle();
+      if (!existing || existing.category_code !== "on_call") {
+        return fail("Your role can only edit on-call doctors.");
+      }
+    }
+  }
   // Own rounding rules: permanent doctors only, and only while switched on.
   const ownRules = permanent && formData.get("ownRounding") === "on" ? parseRulesForm(formData) : null;
   if (ownRules && !ownRules.ok) return fail("Check the highlighted fields.", ownRules.fields);

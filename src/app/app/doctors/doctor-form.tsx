@@ -25,9 +25,20 @@ type Props = {
   /** The organisation's rules, to prefill a new override. */
   defaultRounding: RoundingRules;
   readOnly?: boolean;
+  /** True when the actor's role can only touch on-call doctors (doctors.manage_oncall, not doctors.manage). */
+  lockCategory?: boolean;
 };
 
-export function DoctorForm({ doctor, initialCategory, branches, managers, canEditRates, defaultRounding, readOnly = false }: Props) {
+export function DoctorForm({
+  doctor,
+  initialCategory,
+  branches,
+  managers,
+  canEditRates,
+  defaultRounding,
+  readOnly = false,
+  lockCategory = false,
+}: Props) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
     saveDoctorAction.bind(null, doctor?.id ?? null),
     null,
@@ -41,7 +52,7 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
   const flag = (name: string, stored: boolean) => (echoed ? echoed[name] === "on" : stored);
 
   const [category, setCategory] = useState<DoctorCategory>(
-    (echoed?.category as DoctorCategory | undefined) ?? initialCategory,
+    lockCategory ? "on_call" : ((echoed?.category as DoctorCategory | undefined) ?? initialCategory),
   );
   const permanent = category === "permanent";
 
@@ -104,40 +115,51 @@ export function DoctorForm({ doctor, initialCategory, branches, managers, canEdi
           <CardHeader>
             <CardTitle as="h2">Category</CardTitle>
             <CardDescription>
-              Permanent doctors have a home branch and a weekly roster. On-call doctors are records only:
-              no login, and checked in at the counter.
+              {lockCategory
+                ? "Your role can only add or edit on-call doctors."
+                : "Permanent doctors have a home branch and a weekly roster. On-call doctors are records only: no login, and checked in at the counter."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div role="radiogroup" aria-label="Category" className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ["permanent", "Permanent", "Rostered every week from a template."],
-                  ["on_call", "On-call", "Called in when a shift needs covering."],
-                ] as const
-              ).map(([value, label, hint]) => (
-                <label
-                  key={value}
-                  className={cn(
-                    "flex cursor-pointer flex-col gap-0.5 rounded-lg border p-4 text-sm transition-colors",
-                    category === value ? "border-primary bg-primary/5" : "hover:bg-secondary",
-                  )}
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <input
-                      type="radio"
-                      name="category"
-                      value={value}
-                      checked={category === value}
-                      onChange={() => setCategory(value)}
-                      className="size-4 accent-primary"
-                    />
-                    {label}
-                  </span>
-                  <span className="pl-6 text-muted-foreground">{hint}</span>
-                </label>
-              ))}
-            </div>
+            {lockCategory ? (
+              <>
+                <input type="hidden" name="category" value="on_call" />
+                <div className="flex flex-col gap-0.5 rounded-lg border border-primary bg-primary/5 p-4 text-sm">
+                  <span className="font-medium">On-call</span>
+                  <span className="text-muted-foreground">Called in when a shift needs covering.</span>
+                </div>
+              </>
+            ) : (
+              <div role="radiogroup" aria-label="Category" className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["permanent", "Permanent", "Rostered every week from a template."],
+                    ["on_call", "On-call", "Called in when a shift needs covering."],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <label
+                    key={value}
+                    className={cn(
+                      "flex cursor-pointer flex-col gap-0.5 rounded-lg border p-4 text-sm transition-colors",
+                      category === value ? "border-primary bg-primary/5" : "hover:bg-secondary",
+                    )}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <input
+                        type="radio"
+                        name="category"
+                        value={value}
+                        checked={category === value}
+                        onChange={() => setCategory(value)}
+                        className="size-4 accent-primary"
+                      />
+                      {label}
+                    </span>
+                    <span className="pl-6 text-muted-foreground">{hint}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 

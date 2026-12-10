@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * still hands off to the doctor form via the same `?category=` query param
  * the doctor form already reads; nothing about the data model changes.
  */
-export function DoctorIntakeChoice() {
+export function DoctorIntakeChoice({ onCallOnly = false }: { onCallOnly?: boolean }) {
   const [isDoctor, setIsDoctor] = useState(false);
 
   return (
@@ -39,7 +39,16 @@ export function DoctorIntakeChoice() {
         </span>
       </label>
 
-      {isDoctor ? (
+      {isDoctor && onCallOnly ? (
+        <Link href="/app/doctors/new" className="block">
+          <Card className="cursor-pointer transition-colors hover:border-primary hover:bg-primary/5">
+            <CardHeader>
+              <CardTitle as="h3">On-call</CardTitle>
+              <CardDescription>Your role can only add on-call doctors. Called in when a shift needs covering.</CardDescription>
+            </CardHeader>
+          </Card>
+        </Link>
+      ) : isDoctor ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Is this a permanent doctor or an on-call doctor?</p>
           <div className="grid gap-3 sm:grid-cols-2">

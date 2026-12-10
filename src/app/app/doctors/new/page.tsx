@@ -16,7 +16,9 @@ export const metadata: Metadata = { title: "Add doctor" };
 export default async function NewDoctorPage({ searchParams }: PageProps<"/app/doctors/new">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!can(user, "doctors.manage")) return <AccessDenied />;
+  const canManageAll = can(user, "doctors.manage");
+  const canManageOnCall = can(user, "doctors.manage_oncall");
+  if (!canManageAll && !canManageOnCall) return <AccessDenied />;
 
   const { category } = await searchParams;
   const [branches, managers, orgDefaults] = await Promise.all([listBranchChoices(), listManagers(), getAttendanceDefaults(user.entity.id)]);
@@ -27,7 +29,8 @@ export default async function NewDoctorPage({ searchParams }: PageProps<"/app/do
       <DoctorForm
         key={crypto.randomUUID()}
         doctor={null}
-        initialCategory={category === "on_call" ? "on_call" : "permanent"}
+        initialCategory={canManageAll && category === "on_call" ? "on_call" : canManageAll ? "permanent" : "on_call"}
+        lockCategory={!canManageAll}
         branches={branches}
         managers={managers}
         canEditRates={can(user, "settings.wage.manage")}

@@ -16,7 +16,8 @@ export const metadata: Metadata = { title: "Add user" };
 export default async function NewUserPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  const canDoctor = can(user, "doctors.manage");
+  const canManageAll = can(user, "doctors.manage");
+  const canDoctor = canManageAll || can(user, "doctors.manage_oncall");
   if (!can(user, "users.manage")) {
     if (canDoctor) redirect("/app/doctors/new");
     return <AccessDenied />;
@@ -27,7 +28,7 @@ export default async function NewUserPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Add person" backTo="/app/users" backLabel="People" />
-      {canDoctor ? <DoctorIntakeChoice /> : null}
+      {canDoctor ? <DoctorIntakeChoice onCallOnly={!canManageAll} /> : null}
       <UserForm key={crypto.randomUUID()} user={null} roles={roles} branches={branches} actorIsEntityAdmin={user.isEntityAdmin} isSelf={false} />
     </div>
   );
