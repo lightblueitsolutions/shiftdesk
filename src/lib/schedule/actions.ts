@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, formatDay, isIsoDate, weekStartOf, shiftMinutes, WEEKDAYS } from "@/lib/dates";
-import { notifySchedulePublished, notifyShiftRemoved } from "@/lib/email/notify";
+import { notifySchedulePublished, notifyShiftChanged, notifyShiftRemoved } from "@/lib/email/notify";
 import { formValues, type FormState } from "@/lib/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -238,6 +238,25 @@ type AssignOutcome =
   | { ok: true; id: string }
   | { ok: false; error: string; fields?: Record<string, string>; confirm?: "same-shift" };
 
+const PUBLISHED_EDIT_DENIED =
+  "Editing a published shift needs the \"Edit a published shift\" role access. Ask your administrator to grant it, or restore this from draft if it hasn't been published yet.";
+
+/**
+ * Whether `user` may change or remove a shift that is *already* published,
+ * for the doctor it belongs to. Mirrors the doctors.manage/doctors.manage_
+ * oncall split: the full grant covers every doctor, the scoped one only
+ * on-call doctors. Reads the doctor's category on the admin client, tenant-
+ * scoped by hand, since a scheduler holding only schedule.manage may not
+ * also hold doctors.view (same reasoning as removeShift's attendance read).
+ */
+async function canEditPublishedShift(user: CurrentUser, doctorId: string): Promise<boolean> {
+  if (can(user, "schedule.edit_published")) return true;
+  if (!can(user, "schedule.edit_published_oncall")) return false;
+  const admin = createAdminClient();
+  const { data } = await admin.from("doctors").select("category_code").eq("id", doctorId).eq("entity_id", user.entity.id).maybeSingle();
+  return data?.category_code === "on_call";
+}
+
 /**
  * The checks and the write for one working doctor-day: the single place that
  * knows about branch hours, the "already scheduled" confirm, and the
@@ -332,13 +351,32 @@ async function assignWorkingShift(input: {
   };
 
   if (shiftId) {
-    const { data: existing } = await supabase.from("shifts").select("source").eq("id", shiftId).maybeSingle();
+    const { data: existing } = await supabase
+      .from("shifts")
+      .select("source, publish_status, doctor_id, branch_id, shift_date, start_time, end_time")
+      .eq("id", shiftId)
+      .maybeSingle();
     if (!existing) return { ok: false, error: "That shift no longer exists." };
+    const wasPublished = existing.publish_status === "published";
+    if (wasPublished && !(await canEditPublishedShift(user, existing.doctor_id))) {
+      return { ok: false, error: PUBLISHED_EDIT_DENIED };
+    }
     const { error } = await supabase
       .from("shifts")
       .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
       .eq("id", shiftId);
     if (error) return { ok: false, error: `Could not save: ${explainDbError(error)}` };
+    if (wasPublished) {
+      await notifyShiftChanged({
+        entityId: user.entity.id,
+        doctorId: existing.doctor_id,
+        branchId: existing.branch_id,
+        date: existing.shift_date,
+        start: existing.start_time?.slice(0, 5) ?? null,
+        end: existing.end_time?.slice(0, 5) ?? null,
+        actorUserId: user.userId,
+      });
+    }
     return { ok: true, id: shiftId };
   }
 
@@ -472,12 +510,31 @@ export async function saveShiftAction(
 
   let error;
   if (shiftId) {
-    const { data: existing } = await supabase.from("shifts").select("source").eq("id", shiftId).maybeSingle();
+    const { data: existing } = await supabase
+      .from("shifts")
+      .select("source, publish_status, doctor_id, branch_id, shift_date, start_time, end_time")
+      .eq("id", shiftId)
+      .maybeSingle();
     if (!existing) return fail("That shift no longer exists.");
+    const wasPublished = existing.publish_status === "published";
+    if (wasPublished && !(await canEditPublishedShift(user, existing.doctor_id))) {
+      return fail(PUBLISHED_EDIT_DENIED);
+    }
     ({ error } = await supabase
       .from("shifts")
       .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
       .eq("id", shiftId));
+    if (!error && wasPublished) {
+      await notifyShiftChanged({
+        entityId: user.entity.id,
+        doctorId: existing.doctor_id,
+        branchId: existing.branch_id,
+        date: existing.shift_date,
+        start: existing.start_time?.slice(0, 5) ?? null,
+        end: existing.end_time?.slice(0, 5) ?? null,
+        actorUserId: user.userId,
+      });
+    }
   } else {
     ({ error } = await supabase.from("shifts").insert({
       ...row,
@@ -559,6 +616,9 @@ async function removeShift(user: CurrentUser, shiftId: string): Promise<RemoveOu
 
   const published = shift.publish_status === "published";
   if (published) {
+    if (!(await canEditPublishedShift(user, shift.doctor_id))) {
+      return { ok: false, error: PUBLISHED_EDIT_DENIED };
+    }
     const { data: entity } = await admin
       .from("entities")
       .select("allow_delete_published_shifts")
