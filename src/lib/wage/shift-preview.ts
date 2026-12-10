@@ -42,11 +42,13 @@ function minutesBetween(a: string | null, b: string | null): number {
  * to the one shift instead of a month. There is no second formula here, so
  * the pop-up can never disagree with what payroll later computes.
  *
- * Includes TDS when it applies to this doctor: the same
- * `coalesce(doctor.tds_rate_override, entity.default_tds_rate, 10)`
- * expression `calculate_wage_period` uses (20261115140000_wage_calculation.sql),
- * applied to this one shift's gross. A doctor whose rate resolves to 0 (TDS
- * switched off for them) never has TDS mentioned at all — not even at 0%.
+ * Includes TDS when it applies to this doctor: the same case expression
+ * `calculate_wage_period` uses for `fee_calculations.tds_rate`
+ * (20261210200000_tds_oncall_toggle.sql) — `doctor.tds_excluded` first, then
+ * the entity's on-call toggle, then `coalesce(doctor.tds_rate_override,
+ * entity.default_tds_rate, 10)` — applied to this one shift's gross. A
+ * doctor whose rate resolves to 0 never has TDS mentioned at all — not even
+ * at 0%.
  *
  * Returns null when the pop-up has nothing to say at all (the actor lacks
  * the permission, or the doctor isn't on-call) — the caller should show
@@ -61,7 +63,7 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
   const { data: a } = await supabase
     .from("attendance_records")
     .select(
-      "doctor_id, branch_id, work_date, scheduled_in_at, scheduled_out_at, actual_in_at, actual_out_at, effective_in_at, regular_minutes, ot_minutes, late_minutes, late_treatment, doctors(full_name, category_code, wage_calc_enabled, tds_rate_override), branches(short_name)",
+      "doctor_id, branch_id, work_date, scheduled_in_at, scheduled_out_at, actual_in_at, actual_out_at, effective_in_at, regular_minutes, ot_minutes, late_minutes, late_treatment, doctors(full_name, category_code, wage_calc_enabled, tds_rate_override, tds_excluded), branches(short_name)",
     )
     .eq("shift_id", shiftId)
     .eq("entity_id", user.entity.id)
@@ -87,7 +89,7 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
       .order("effective_from", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.from("entities").select("default_tds_rate").eq("id", user.entity.id).maybeSingle(),
+    supabase.from("entities").select("default_tds_rate, apply_tds_to_oncall").eq("id", user.entity.id).maybeSingle(),
   ]);
   if (!rate) {
     return {
@@ -125,10 +127,14 @@ export async function getShiftPayPreview(user: CurrentUser, shiftId: string): Pr
 
   const grossTotal = Math.round((regularMinutes + otMinutes) * perMinute * 100) / 100;
 
-  // Same expression calculate_wage_period uses for fee_calculations.tds_rate.
-  // A rate of 0 means TDS is switched off for this doctor — say nothing
-  // about TDS at all rather than show a 0% line.
-  const tdsRate = Number(a.doctors.tds_rate_override ?? entity?.default_tds_rate ?? 10);
+  // Same case expression calculate_wage_period uses for fee_calculations.tds_rate
+  // (20261210200000_tds_oncall_toggle.sql). A rate of 0 means TDS is switched
+  // off for this doctor — say nothing about TDS at all rather than show a 0% line.
+  const tdsRate = a.doctors.tds_excluded
+    ? 0
+    : !entity?.apply_tds_to_oncall
+      ? 0
+      : Number(a.doctors.tds_rate_override ?? entity?.default_tds_rate ?? 10);
   let total = grossTotal;
   if (tdsRate > 0) {
     const tdsAmount = Math.round(((grossTotal * tdsRate) / 100) * 100) / 100;

@@ -8,9 +8,10 @@
 -- 20261115081720_attendance.sql), and applies calculate_wage_period's own
 -- (regular+ot minutes) x rate / 60 expression (20261115140000_
 -- wage_calculation.sql) to the one shift instead of a month — there is no
--- second formula, so the pop-up can never disagree with payroll. It shows
--- gross shift pay only: TDS is a monthly figure, applied when that period's
--- payroll is generated, not per shift.
+-- second formula, so the pop-up can never disagree with payroll. TDS is
+-- deducted right there too, using the same case expression
+-- calculate_wage_period uses (20261210200000_tds_oncall_toggle.sql) —
+-- never mentioned at all when it doesn't apply to this doctor.
 --
 -- Also adds entities.currency_code: the format every money amount in the
 -- app is shown in (next to Time zone in Settings > Organisation). Defaults
