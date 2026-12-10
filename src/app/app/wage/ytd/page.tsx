@@ -13,7 +13,7 @@ import { todayIn } from "@/lib/dates";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { financialYear, ytdSummary } from "@/lib/wage/data";
 import { listIncentiveTypes } from "@/lib/wage/incentives";
-import { rupees } from "@/lib/wage/format";
+import { rupees as rupeesBase } from "@/lib/wage/format";
 
 export const instant = false;
 
@@ -23,6 +23,7 @@ export default async function YtdPage({ searchParams }: PageProps<"/app/wage/ytd
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "wage.view")) return <AccessDenied />;
+  const rupees = (v: number) => rupeesBase(v, user.entity.currencyCode);
 
   const params = await searchParams;
   const today = todayIn(user.entity.timezone);

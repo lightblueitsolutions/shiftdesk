@@ -6,6 +6,8 @@ import { useEffect, useId, useState } from "react";
 import type { NavMenu } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+import { ShiftPayPreview } from "@/components/shift-pay-preview";
+
 import type { BranchOption } from "./branch-selector";
 import { DrawerNav } from "./nav-list";
 import { PushPrompt } from "./push-prompt";
@@ -65,6 +67,7 @@ export function AppShell({ menu, admin, children, ...bar }: AppShellProps) {
     <div className="flex min-h-full flex-1 flex-col">
       <UpdateButton />
       <PushPrompt />
+      <ShiftPayPreview />
       <header className="sticky top-0 z-30" data-print="hide">
         <TopBar {...bar} menu={menu} admin={admin} navOpen={navOpen} navId={navId} onOpenNav={() => setNavOpen(true)} />
       </header>

@@ -1,6 +1,7 @@
-const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+import { DEFAULT_CURRENCY, formatMoney } from "@/lib/currency";
 
-export const rupees = (v: number) => inr.format(v);
+/** Kept as "rupees" for every existing call site; pass the entity's currency to format in it instead of INR. */
+export const rupees = (v: number, currencyCode: string = DEFAULT_CURRENCY) => formatMoney(v, currencyCode);
 
 export const hours = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 

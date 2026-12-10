@@ -1095,6 +1095,7 @@ export type Database = {
           checkin_window_minutes: number
           cin_llpin: string | null
           created_at: string
+          currency_code: string
           default_pay_type_note: string
           default_tds_rate: number
           email_notifications_master_enabled: boolean
@@ -1140,6 +1141,7 @@ export type Database = {
           checkin_window_minutes?: number
           cin_llpin?: string | null
           created_at?: string
+          currency_code?: string
           default_pay_type_note?: string
           default_tds_rate?: number
           email_notifications_master_enabled?: boolean
@@ -1185,6 +1187,7 @@ export type Database = {
           checkin_window_minutes?: number
           cin_llpin?: string | null
           created_at?: string
+          currency_code?: string
           default_pay_type_note?: string
           default_tds_rate?: number
           email_notifications_master_enabled?: boolean

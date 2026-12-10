@@ -7,7 +7,22 @@ import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
+import { getShiftPayPreview, type ShiftPayPreview } from "./shift-preview";
+
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Called by the pop-up client component after a counter check-in/out save
+ * redirects with `?payPreview=<shiftId>`. Re-checks the permission itself
+ * (the redirect only decided whether to attach the param) so a crafted URL
+ * gets nothing back.
+ */
+export async function getShiftPayPreviewAction(shiftId: string): Promise<ShiftPayPreview | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  if (!/^[0-9a-f-]{36}$/i.test(shiftId)) return null;
+  return getShiftPayPreview(user, shiftId);
+}
 
 async function requireManager(): Promise<CurrentUser> {
   const user = await getCurrentUser();

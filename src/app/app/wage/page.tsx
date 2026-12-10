@@ -14,7 +14,7 @@ import { todayIn } from "@/lib/dates";
 import { listActiveBranches } from "@/lib/schedule/data";
 import { calculateAction, generateReportAction, reopenAction } from "@/lib/wage/actions";
 import { getPeriod } from "@/lib/wage/data";
-import { hours, monthLabel, rupees } from "@/lib/wage/format";
+import { hours, monthLabel, rupees as rupeesBase } from "@/lib/wage/format";
 
 export const instant = false;
 
@@ -30,6 +30,7 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!can(user, "wage.view")) return <AccessDenied />;
+  const rupees = (v: number) => rupeesBase(v, user.entity.currencyCode);
 
   const params = await searchParams;
   const month =
