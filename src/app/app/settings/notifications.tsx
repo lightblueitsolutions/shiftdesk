@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import Link from "next/link";
+import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,11 +13,9 @@ import type { FormState } from "@/lib/forms";
 import {
   resetNotificationRuleAction,
   saveNotificationRuleAction,
-  saveTemplateAction,
   sendTestNotificationAction,
 } from "@/lib/notifications/actions";
 import { COMMON_PLACEHOLDERS, EVENT_DEFS, EVENT_GROUPS, FIXED_AUDIENCES, type EventDef } from "@/lib/notifications/events";
-import { TEMPLATE_DEFS, type TemplateKey } from "@/lib/notifications/templates";
 import type { NotificationRuleRow } from "@/lib/notifications/templates-data";
 import { saveNotificationTogglesAction } from "@/lib/settings/actions";
 import type { OrgSettings } from "@/lib/settings/data";
@@ -178,14 +177,15 @@ function RuleCard({ def, rule, roles }: { def: EventDef; rule: NotificationRuleR
               {(p) => <Textarea {...p} name="pushBody" rows={3} defaultValue={rule?.pushBody ?? def.push.body} maxLength={500} disabled={isPending} />}
             </Field>
           </div>
-          <div className="flex flex-col gap-3">
-            <h4 className="text-sm font-semibold">Email</h4>
-            <Field label="Subject" error={err("emailSubject")}>
-              {(p) => <Input {...p} name="emailSubject" defaultValue={rule?.emailSubject ?? def.email.subject} maxLength={200} disabled={isPending} />}
-            </Field>
-            <Field label="Body" error={err("emailBody")} hint="A button linking to the request is added under it.">
-              {(p) => <Textarea {...p} name="emailBody" rows={6} defaultValue={rule?.emailBody ?? def.email.body} maxLength={4000} disabled={isPending} />}
-            </Field>
+          <div className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm">
+            <h4 className="font-semibold">Email</h4>
+            <p className="text-muted-foreground">
+              The email&apos;s subject and wording are edited in{" "}
+              <Link href="/app/settings/templates?channel=email" className="font-medium text-primary underline-offset-4 hover:underline">
+                Message Templates
+              </Link>
+              , alongside the SMS and WhatsApp versions of this message.
+            </p>
           </div>
         </div>
         <Placeholders names={[...COMMON_PLACEHOLDERS, ...def.placeholders]} />
@@ -221,57 +221,6 @@ export function NotificationRules({ rules, roles }: { rules: Record<string, Noti
             <RuleCard key={def.key} def={def} rule={rules[def.key]} roles={roles} />
           ))}
         </div>
-      ))}
-    </div>
-  );
-}
-
-function TemplateCard({ def, current }: { def: (typeof TEMPLATE_DEFS)[number]; current: string }) {
-  const { formAction, isPending, failed, succeeded } = useForm(saveTemplateAction);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 pt-6">
-        <h3 className="font-medium">{def.label}</h3>
-        {failed ? <FormError>{failed.error}</FormError> : null}
-        {succeeded ? <Saved /> : null}
-        <form action={formAction} className="flex flex-col gap-3">
-          <input type="hidden" name="key" value={def.key} />
-          <Textarea ref={textareaRef} name="body" defaultValue={current} disabled={isPending} rows={8} maxLength={1000} className="font-mono text-xs" />
-          <Placeholders names={def.placeholders} />
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isPending}
-              onClick={() => {
-                if (textareaRef.current) textareaRef.current.value = def.default;
-              }}
-            >
-              Reset to default
-            </Button>
-            <Button type="submit" size="sm" disabled={isPending}>
-              {isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}
-
-export function WhatsAppTemplates({ overrides }: { overrides: Map<TemplateKey, string> }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-base font-semibold">WhatsApp templates</h2>
-        <p className="text-sm text-muted-foreground">
-          Pre-typed messages staff send from a WhatsApp button, e.g. on an open shift&apos;s page next to each doctor.
-        </p>
-      </div>
-      {TEMPLATE_DEFS.map((def) => (
-        <TemplateCard key={def.key} def={def} current={overrides.get(def.key) ?? def.default} />
       ))}
     </div>
   );

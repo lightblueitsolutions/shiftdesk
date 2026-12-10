@@ -8,6 +8,7 @@ import {
   Gift,
   IndianRupee,
   Landmark,
+  MessageSquareText,
   Repeat,
   ScrollText,
   ShieldCheck,
@@ -84,7 +85,10 @@ export const SETTINGS_GROUPS: Group[] = [
   {
     label: "Notifications",
     icon: Bell,
-    items: [{ key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS }],
+    items: [
+      { key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS },
+      { key: "templates", label: "Message Templates", icon: MessageSquareText, href: "/app/settings/templates", permission: ["templates.view", "templates.manage"] },
+    ],
   },
   {
     label: "Pay",

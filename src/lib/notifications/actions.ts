@@ -10,7 +10,6 @@ import { sendEmail } from "@/lib/email/resend";
 import { fieldErrors, type FormState } from "@/lib/forms";
 import { textToHtml } from "@/lib/notifications/dispatch";
 import { eventDef, FIXED_AUDIENCES } from "@/lib/notifications/events";
-import { TEMPLATE_DEFS, type TemplateKey } from "@/lib/notifications/templates";
 import { sendPush } from "@/lib/push/send";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,35 +18,6 @@ async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   return user;
-}
-
-const TEMPLATE_KEYS = new Set(TEMPLATE_DEFS.map((t) => t.key));
-
-/** Saves (or clears, on an empty body) the entity's override of one template's text. */
-export async function saveTemplateAction(_p: FormState | null, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
-  if (!can(user, "settings.organisation.manage")) return { ok: false, error: "You do not have permission to manage notifications." };
-  const key = String(formData.get("key") ?? "");
-  if (!TEMPLATE_KEYS.has(key as TemplateKey)) return { ok: false, error: "Unknown template." };
-  const body = String(formData.get("body") ?? "").trim();
-  if (body.length < 1 || body.length > 1000) {
-    return { ok: false, error: "Check the message.", fields: { body: "Keep the message between 1 and 1000 characters." } };
-  }
-
-  const supabase = await createClient();
-  const def = TEMPLATE_DEFS.find((t) => t.key === key)!;
-  if (body === def.default) {
-    // Back to the built-in default: clear the override rather than storing a duplicate.
-    await supabase.from("message_templates").delete().eq("entity_id", user.entity.id).eq("key", key);
-  } else {
-    const { error } = await supabase
-      .from("message_templates")
-      .upsert({ entity_id: user.entity.id, key, channel: def.channel, body, created_by_user_id: user.userId }, { onConflict: "entity_id,key" });
-    if (error) return { ok: false, error: `Could not save: ${error.message}` };
-  }
-
-  revalidatePath("/app/settings");
-  return { ok: true, message: "Template saved." };
 }
 
 const testSchema = z.object({
@@ -95,7 +65,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Saves one event's rule: push/email on or off, who receives it, and its
- * wording. A text field left equal to the built-in default (or blank) is
+ * push wording. Email wording is edited in Settings → Message Templates and
+ * is left untouched here (an upsert only writes the columns it names). A text field left equal to the built-in default (or blank) is
  * stored as null, so it keeps following the default if that wording is
  * improved later.
  */
@@ -115,13 +86,9 @@ export async function saveNotificationRuleAction(_p: FormState | null, formData:
   };
   const pushTitle = text("pushTitle", def.push.title, 120);
   const pushBody = text("pushBody", def.push.body, 500);
-  const emailSubject = text("emailSubject", def.email.subject, 200);
-  const emailBody = text("emailBody", def.email.body.trim(), 4000);
   const fields: Record<string, string> = {};
   if (pushTitle.tooLong) fields.pushTitle = "Keep the title under 120 characters.";
   if (pushBody.tooLong) fields.pushBody = "Keep the message under 500 characters.";
-  if (emailSubject.tooLong) fields.emailSubject = "Keep the subject under 200 characters.";
-  if (emailBody.tooLong) fields.emailBody = "Keep the email under 4000 characters.";
   if (Object.keys(fields).length) return { ok: false, error: "Check the highlighted fields.", fields };
 
   const supabase = await createClient();
@@ -134,8 +101,6 @@ export async function saveNotificationRuleAction(_p: FormState | null, formData:
       audiences: [...new Set(audiences)],
       push_title: pushTitle.value,
       push_body: pushBody.value,
-      email_subject: emailSubject.value,
-      email_body: emailBody.value,
       created_by_user_id: user.userId,
     },
     { onConflict: "entity_id,event_key" },
@@ -145,11 +110,20 @@ export async function saveNotificationRuleAction(_p: FormState | null, formData:
   return { ok: true, message: `${def.label} saved.` };
 }
 
-/** Puts one event back on its built-in default: on, default recipients, default wording. */
+/**
+ * Puts one event's push and recipients back on the built-in default: push
+ * on, default recipients, default push wording. The email's on/off and
+ * wording belong to Message Templates and are kept.
+ */
 export async function resetNotificationRuleAction(eventKey: string): Promise<void> {
   const user = await requireUser();
-  if (!can(user, "settings.organisation.manage") || !eventDef(eventKey)) return;
+  const def = eventDef(eventKey);
+  if (!can(user, "settings.organisation.manage") || !def) return;
   const supabase = await createClient();
-  await supabase.from("notification_rules").delete().eq("entity_id", user.entity.id).eq("event_key", eventKey);
+  await supabase
+    .from("notification_rules")
+    .update({ push_enabled: true, audiences: def.audiences, push_title: null, push_body: null })
+    .eq("entity_id", user.entity.id)
+    .eq("event_key", eventKey);
   revalidatePath("/app/settings");
 }
