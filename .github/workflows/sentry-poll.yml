@@ -1,18 +1,18 @@
 name: Sentry poll
 
 # Replaces Sentry's "Create a GitHub issue" alert action, which needs Sentry's
-# Business plan. Every 15 minutes this reads repeated production errors from
+# Business plan. Every 8 hours this reads repeated production errors from
 # Sentry and opens one GitHub issue per Sentry issue, then starts
 # sentry-autofix.yml for it. The script makes no AI calls: Claude only runs
 # inside sentry-autofix.yml, once per new issue.
 #
-# Billing: each run is rounded up to 1 Actions minute, about 2,900 a month.
-# On GitHub's free plan the private-repo allowance is 2,000, so lengthen the
-# cron below (every 30 minutes is about 1,450) if the allowance runs short.
+# Billing: each run is rounded up to 1 Actions minute, about 90 a month at
+# this spacing. To react faster, shorten the cron below; every 15 minutes is
+# about 2,900 a month, more than GitHub's free 2,000 for private repos.
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "17 */8 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
