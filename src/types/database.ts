@@ -68,6 +68,48 @@ export type Database = {
           },
         ]
       }
+      contact_submissions: {
+        Row: {
+          branches: string | null
+          created_at: string
+          doctors: string | null
+          email: string
+          emailed_at: string | null
+          id: string
+          ip: string | null
+          message: string | null
+          name: string
+          organisation: string
+          phone: string
+        }
+        Insert: {
+          branches?: string | null
+          created_at?: string
+          doctors?: string | null
+          email: string
+          emailed_at?: string | null
+          id?: string
+          ip?: string | null
+          message?: string | null
+          name: string
+          organisation: string
+          phone: string
+        }
+        Update: {
+          branches?: string | null
+          created_at?: string
+          doctors?: string | null
+          email?: string
+          emailed_at?: string | null
+          id?: string
+          ip?: string | null
+          message?: string | null
+          name?: string
+          organisation?: string
+          phone?: string
+        }
+        Relationships: []
+      }
       entity_module_grants: {
         Row: {
           created_at: string
