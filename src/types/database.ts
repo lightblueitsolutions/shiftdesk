@@ -3026,6 +3026,14 @@ export type Database = {
         Args: { p_challenge_id: string }
         Returns: boolean
       }
+      can_grant_role: {
+        Args: { p_role_id: string }
+        Returns: boolean
+      }
+      can_manage_user: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       calculate_wage_period: {
         Args: { p_branch_id: string; p_month: string; p_lock?: boolean }
         Returns: number

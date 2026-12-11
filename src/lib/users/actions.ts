@@ -60,12 +60,19 @@ function isFormState(value: CurrentUser | FormState): value is FormState {
 async function checkReferences(
   roleId: string | null,
   branchIds: string[],
+  currentRoleId: string | null = null,
 ): Promise<Record<string, string> | null> {
   const supabase = await createClient();
 
   if (roleId) {
     const { data } = await supabase.from("roles").select("id").eq("id", roleId).maybeSingle();
     if (!data) return { roleId: "That role no longer exists." };
+    // BUG-04: you can only give a role whose permissions you hold yourself.
+    // The database refuses it too; this just says so next to the field.
+    if (roleId !== currentRoleId) {
+      const { data: grantable } = await supabase.rpc("can_grant_role", { p_role_id: roleId });
+      if (!grantable) return { roleId: "This role has permissions you don't hold, so you can't give it." };
+    }
   }
 
   if (branchIds.length > 0) {
@@ -76,6 +83,15 @@ async function checkReferences(
   }
 
   return null;
+}
+
+const OUTRANKED = "This person's role has permissions you don't hold, so you can't change their account.";
+
+/** BUG-04: the target's role (and admin flag) are within the caller's own. */
+async function canManage(userId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("can_manage_user", { p_user_id: userId });
+  return data === true;
 }
 
 /** Translate the database's guard-trigger refusals into plain sentences. */
@@ -227,14 +243,18 @@ export async function updateUserAction(
   }
   const v = parsed.data;
 
-  const refError = await checkReferences(v.roleId, v.branchIds);
-  if (refError) return { ok: false, error: "Check the highlighted fields.", fields: refError, values: echo };
-
   const supabase = await createClient();
 
   // The guard trigger is the real enforcement; this only gives a clearer
   // message for the commonest attempt before the round trip.
   const isSelf = userId === actor.userId;
+
+  const { data: target } = await supabase.from("users").select("role_id").eq("id", userId).maybeSingle();
+  if (!target) return { ok: false, error: "That user no longer exists.", values: echo };
+  if (!isSelf && !(await canManage(userId))) return { ok: false, error: OUTRANKED, values: echo };
+
+  const refError = await checkReferences(v.roleId, v.branchIds, target.role_id);
+  if (refError) return { ok: false, error: "Check the highlighted fields.", fields: refError, values: echo };
 
   const { error } = await supabase
     .from("users")
@@ -318,6 +338,12 @@ export async function resetPasswordAction(
   if (target.is_entity_admin && !actor.isEntityAdmin) {
     return { ok: false, error: "Only an entity admin can reset an entity admin's password." };
   }
+  // BUG-04: resetting a more senior user's password would let you sign in
+  // as them. Your own password is changed from your profile, not here.
+  if (target.id === actor.userId) {
+    return { ok: false, error: "Change your own password from your profile, not here." };
+  }
+  if (!(await canManage(userId))) return { ok: false, error: OUTRANKED };
 
   // Flag first, through RLS and the guard trigger. If this is refused, the
   // password is never touched.
@@ -368,6 +394,7 @@ export async function changeUsernameAction(
   if (target.is_entity_admin && !actor.isEntityAdmin) {
     return { ok: false, error: "Only an entity admin can change an entity admin's username." };
   }
+  if (target.id !== actor.userId && !(await canManage(userId))) return { ok: false, error: OUTRANKED, values: echo };
 
   const nextUsername = parsed.data.username;
   if (nextUsername.toLowerCase() === target.username.toLowerCase()) {

@@ -28,23 +28,33 @@ export default async function EditUserPage({ params }: PageProps<"/app/users/[id
   if (!user) notFound();
 
   const isSelf = user.id === actor.userId;
-  // Mirrors the database guard: only an entity admin may edit an entity admin.
-  const canEdit = can(actor, "users.manage") && (!user.isEntityAdmin || actor.isEntityAdmin);
-  const [roles, branches] = canEdit
-    ? await Promise.all([listRoleOptions(), listBranchOptions()])
+  const manager = can(actor, "users.manage");
+  const [roles, branches] = manager
+    ? await Promise.all([listRoleOptions(actor), listBranchOptions()])
     : [[], []];
+  // Mirrors the database guards: only an entity admin may edit an entity
+  // admin, and nobody may edit a user whose role has permissions they lack
+  // (BUG-04) — apart from their own profile.
+  const outranked = !isSelf && user.roleId !== null && roles.find((r) => r.id === user.roleId)?.grantable === false;
+  const canEdit = manager && (!user.isEntityAdmin || actor.isEntityAdmin) && !outranked;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader
         title={user.fullName}
-        description={canEdit ? undefined : "You can view this user but not edit them."}
+        description={
+          canEdit
+            ? undefined
+            : outranked
+              ? "This person's role has permissions you don't hold, so only an entity admin or someone with at least the same permissions can edit them."
+              : "You can view this user but not edit them."
+        }
         backTo="/app/users"
         backLabel="Users"
       />
       {canEdit ? (
         <>
-          <UserForm key={JSON.stringify(user)} user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} isSelf={isSelf} />
+          <UserForm key={JSON.stringify(user)} user={user} roles={roles} branches={branches} actorIsEntityAdmin={actor.isEntityAdmin} actorIsApprover={actor.isApprover} isSelf={isSelf} />
           {isSelf ? null : (
             <>
               <ChangeUsername userId={user.id} username={user.username} />
