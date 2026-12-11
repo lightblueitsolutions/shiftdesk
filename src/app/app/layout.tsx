@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
+import { SubscriptionBanner } from "@/components/app-shell/subscription-banner";
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { getSelectedBranchId } from "@/lib/branches/selection";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
@@ -57,6 +58,7 @@ export default async function AppLayout({
       selectedBranchId={selectedBranchId}
       canViewAllBranches={canViewAllBranches}
     >
+      <SubscriptionBanner status={user.entity.subscriptionStatus} graceUntil={user.entity.graceUntil} />
       {children}
     </AppShell>
   );
