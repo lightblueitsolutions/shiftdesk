@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { notifyRegularisationAwaiting, notifyRegularisationDecision } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
+import { runFinalApproval } from "@/lib/regularisation/final-approval";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { record } from "@/lib/timesheets/record";
 import { anchorTypedPair } from "@/lib/timesheets/anchor";
@@ -103,23 +105,58 @@ export async function approveRegularisationAction(id: string, formData: FormData
     const { data: step } = await supabase.rpc("regularisation_step", { p_request_id: id });
     if (step !== "first" && step !== "final") error = "You are not the approver for this request at this stage.";
     else {
-      // Attendance is written only on the final approval.
-      if (step === "final") {
-        error = await record(user, r.shift_id, {
-          actualIn: new Date(r.submitted_in_at),
-          actualOut: new Date(r.submitted_out_at),
-          status: "regularised",
-        });
-      }
-      if (!error) {
+      const decide = async () => {
         const res = await supabase.rpc("decide_regularisation", {
           p_request_id: id,
           p_approve: true,
           p_note: String(formData.get("note") ?? ""),
         });
-        error = res.error?.message ?? null;
+        return res.error?.message ?? null;
+      };
+      if (step === "first") {
+        error = await decide();
+        firstStage = true;
+      } else {
+        // Attendance is written only on the final approval, and only after
+        // the decision itself has gone through (BUG-19). The decision is what
+        // authorises the write, so it runs as a system recompute: an approver
+        // need not hold timesheet rights.
+        const admin = createAdminClient();
+        error = await runFinalApproval({
+          decide,
+          writeAttendance: () =>
+            record(user, r.shift_id, {
+              actualIn: new Date(r.submitted_in_at),
+              actualOut: new Date(r.submitted_out_at),
+              status: "regularised",
+              system: true,
+            }),
+          linkAttendance: async () => {
+            const { data: att } = await admin
+              .from("attendance_records")
+              .select("id")
+              .eq("shift_id", r.shift_id)
+              .eq("entity_id", user.entity.id)
+              .maybeSingle();
+            if (att) {
+              await admin
+                .from("regularisation_requests")
+                .update({ attendance_record_id: att.id })
+                .eq("id", id)
+                .eq("entity_id", user.entity.id);
+            }
+          },
+          revertDecision: async () => {
+            await admin
+              .from("regularisation_requests")
+              .update({ status: "pending", approver_user_id: null, decided_at: null, attendance_record_id: null })
+              .eq("id", id)
+              .eq("entity_id", user.entity.id)
+              .eq("status", "approved")
+              .eq("approver_user_id", user.userId);
+          },
+        });
       }
-      firstStage = step === "first";
     }
   }
   if (!error) {

@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { computeAttendance } from "./engine";
+import { isNewLateCheckIn } from "./late-alert";
 
 /**
  * Recomputes and stores one shift's attendance from its actual times.
@@ -72,7 +73,7 @@ export async function record(
   const [{ data: existing }, { count: waivedElsewhere }, { data: entity }] = await Promise.all([
     supabase
       .from("attendance_records")
-      .select("id, late_treatment")
+      .select("id, late_treatment, actual_in_at")
       .eq("shift_id", shiftId)
       .eq("entity_id", user.entity.id)
       .maybeSingle(),
@@ -150,13 +151,14 @@ export async function record(
 
   const { error } = await supabase.from("attendance_records").upsert(row, { onConflict: "shift_id" });
 
-  if (!error && c.lateMinutes !== null && c.lateMinutes > 0) {
+  if (!error && isNewLateCheckIn({ previousActualIn: existing?.actual_in_at, newActualIn: times.actualIn, lateMinutes: c.lateMinutes })) {
     await notifyLateCheckinAlert({
       entityId: user.entity.id,
       branchId: shift.branch_id,
       doctorId: shift.doctor_id,
+      shiftId,
       workDate: shift.shift_date,
-      lateMinutes: c.lateMinutes,
+      lateMinutes: c.lateMinutes ?? 0,
     });
   }
 
