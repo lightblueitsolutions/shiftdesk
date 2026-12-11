@@ -193,6 +193,8 @@ export async function casualDaysUsed(doctorId: string, month: string): Promise<n
     .from("leave_request_dates")
     .select("leave_date, leave_requests!inner(status, leave_type_code)", { count: "exact", head: true })
     .eq("doctor_id", doctorId)
+    // Days the doctor was already off cost no leave (BUG-17).
+    .eq("counts_toward_quota", true)
     .eq("leave_requests.leave_type_code", "casual")
     .in("leave_requests.status", ["pending", "approved"])
     .gte("leave_date", start)
