@@ -86,6 +86,7 @@ export default async function OfferPage({ params, searchParams }: PageProps<"/ap
                     {c.status === "won" ? <Badge tone="positive">First valid claim</Badge> : null}
                     {c.status === "lost" ? <Badge>Behind</Badge> : null}
                     {c.status === "withdrawn" ? <Badge>Withdrawn</Badge> : null}
+                    {c.status === "rejected" ? <Badge tone="danger">Turned down</Badge> : null}
                     <span className="ml-auto text-xs text-muted-foreground">{fmt(c.claimedAt)}</span>
                   </li>
                 ))}
