@@ -34,7 +34,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/app/users
   const params = await searchParams;
   const page = pageParam(params.page);
   const str = (v: unknown) => (typeof v === "string" && v ? v : null);
-  const [branches, roles, globalBranch] = await Promise.all([listActiveBranches(), seeUsers ? listRoleOptions() : [], getActiveSelectedBranchId()]);
+  const [branches, roles, globalBranch] = await Promise.all([listActiveBranches(), seeUsers ? listRoleOptions(user) : [], getActiveSelectedBranchId()]);
   const filter: PeopleFilter = {
     type: params.type === "doctor" || params.type === "staff" ? params.type : null,
     branchId: typeof params.branch === "string" ? (branches.some((b) => b.id === params.branch) ? params.branch : null) : globalBranch,

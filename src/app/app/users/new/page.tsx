@@ -23,13 +23,13 @@ export default async function NewUserPage() {
     return <AccessDenied />;
   }
 
-  const [roles, branches] = await Promise.all([listRoleOptions(), listBranchOptions()]);
+  const [roles, branches] = await Promise.all([listRoleOptions(user), listBranchOptions()]);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader title="Add person" backTo="/app/users" backLabel="People" />
       {canDoctor ? <DoctorIntakeChoice onCallOnly={!canManageAll} /> : null}
-      <UserForm key={crypto.randomUUID()} user={null} roles={roles} branches={branches} actorIsEntityAdmin={user.isEntityAdmin} isSelf={false} />
+      <UserForm key={crypto.randomUUID()} user={null} roles={roles} branches={branches} actorIsEntityAdmin={user.isEntityAdmin} actorIsApprover={user.isApprover} isSelf={false} />
     </div>
   );
 }

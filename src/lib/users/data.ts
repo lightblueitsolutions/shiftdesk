@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { roleWithinActor, type Grantor } from "@/lib/users/ceiling";
 
 export type UserListRow = {
   id: string;
@@ -30,7 +31,8 @@ export type UserDetail = {
   branchIds: string[];
 };
 
-export type RoleOption = { id: string; name: string };
+/** grantable: the signed-in user holds every permission of the role (BUG-04). */
+export type RoleOption = { id: string; name: string; grantable: boolean };
 export type BranchOption = { id: string; name: string; isActive: boolean };
 
 export const USERS_PAGE_SIZE = 50;
@@ -133,10 +135,14 @@ export async function getUser(id: string): Promise<UserDetail | null> {
   };
 }
 
-export async function listRoleOptions(): Promise<RoleOption[]> {
+export async function listRoleOptions(actor: Grantor): Promise<RoleOption[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("roles").select("id, name").order("name");
-  return data ?? [];
+  const { data } = await supabase.from("roles").select("id, name, role_permissions(permission_code)").order("name");
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    grantable: roleWithinActor(actor, (r.role_permissions ?? []).map((p) => p.permission_code)),
+  }));
 }
 
 export async function listBranchOptions(): Promise<BranchOption[]> {

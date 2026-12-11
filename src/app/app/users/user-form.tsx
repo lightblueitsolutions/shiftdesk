@@ -18,12 +18,15 @@ export function UserForm({
   roles,
   branches,
   actorIsEntityAdmin,
+  actorIsApprover,
   isSelf,
 }: {
   user: UserDetail | null;
   roles: RoleOption[];
   branches: BranchOption[];
   actorIsEntityAdmin: boolean;
+  /** Only an entity admin or an approver may change who is an approver (BUG-04). */
+  actorIsApprover: boolean;
   isSelf: boolean;
 }) {
   const action = user ? updateUserAction.bind(null, user.id) : createUserAction;
@@ -43,6 +46,7 @@ export function UserForm({
   // enforces this too). Disabled inputs are not submitted, so the current
   // values travel as hidden fields instead.
   const lockSelf = isSelf;
+  const lockApprover = lockSelf || !(actorIsEntityAdmin || actorIsApprover);
 
   return (
     <form
@@ -113,7 +117,11 @@ export function UserForm({
               <Select {...p} name={lockSelf ? undefined : "roleId"} defaultValue={val("roleId", user?.roleId)} disabled={isPending || lockSelf}>
                 <option value="">No role</option>
                 {roles.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
+                  // A role with permissions you don't hold can't be given (BUG-04);
+                  // the current one stays listed so the form still shows it.
+                  <option key={r.id} value={r.id} disabled={!r.grantable && r.id !== user?.roleId}>
+                    {r.grantable ? r.name : `${r.name} (has permissions you don't hold)`}
+                  </option>
                 ))}
               </Select>
             )}
@@ -134,7 +142,8 @@ export function UserForm({
               label="Approver"
               hint="Can approve leave and shift changes."
               defaultChecked={flag("isApprover", user?.isApprover ?? false)}
-              disabled={isPending}
+              disabled={isPending || lockApprover}
+              hiddenValue={lockApprover ? (user?.isApprover ?? false) : undefined}
             />
             {user ? (
               <Toggle
