@@ -42,18 +42,22 @@ jobs:
 
   # SQL behaviour tests (supabase/tests). Runs every migration on a throwaway
   # local Postgres 16 with small Supabase stand-ins, then each *.test.sql.
-  # ubuntu-latest ships PostgreSQL 16; it only needs the pg_cron stub copied
-  # in and a cluster started.
+  # Uses the runner's PostgreSQL (installed if absent); it only needs the
+  # pg_cron stub copied in and a cluster started.
   db-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
-      - name: Start local Postgres 16
+      - name: Start a local Postgres
         run: |
-          PGBIN=/usr/lib/postgresql/16/bin
-          sudo cp scripts/pg_cron_stub/* "$($PGBIN/pg_config --sharedir)/extension/"
+          if ! ls -d /usr/lib/postgresql/*/bin >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql >/dev/null
+          fi
+          VER=$(ls /usr/lib/postgresql | sort -V | tail -1)
+          PGBIN=/usr/lib/postgresql/$VER/bin
+          sudo cp scripts/pg_cron_stub/* "/usr/share/postgresql/$VER/extension/"
           mkdir -p /tmp/pg
           $PGBIN/initdb -D /tmp/pg/data -U postgres --auth=trust >/dev/null
           $PGBIN/pg_ctl -D /tmp/pg/data -l /tmp/pg/log -o "-p 54329 -k /tmp/pg" -w start
