@@ -128,7 +128,8 @@ create trigger shift_publish_guard
 -- doctors and doctor_branches
 -- ---------------------------------------------------------------------------
 -- A doctor is in scope through any of their branches, or (while being
--- created, before doctor_branches rows exist) through their home branch.
+-- created, before doctor_branches rows exist) through their home branch or
+-- having none yet.
 
 alter policy doctors_write on public.doctors
   using (
@@ -157,7 +158,10 @@ alter policy doctors_write on public.doctors
       and (
         (select app.is_entity_admin())
         or app.doctor_in_user_branches(id)
-        or (home_branch_id is not null and app.can_access_branch(home_branch_id))
+        -- An on-call doctor may be created with no home branch; its branch
+        -- links, which are scoped, are added straight after.
+        or home_branch_id is null
+        or app.can_access_branch(home_branch_id)
       )
     )
   );

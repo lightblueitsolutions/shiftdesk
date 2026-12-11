@@ -104,6 +104,14 @@ begin
     values ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-00000000000b') $q$)
     = '42501', 'manager linked a doctor to Branch B';
 
+  -- A new doctor homed at B is refused; one with no home branch yet is fine.
+  assert test.sqlstate_of($q$ insert into public.doctors (id, entity_id, category_code, full_name, mobile, home_branch_id)
+    values ('d0000000-0000-0000-0000-0000000000b2', 'e0000000-0000-0000-0000-000000000001', 'permanent', 'Dr Bee Two',
+            '+919000000082', 'b0000000-0000-0000-0000-00000000000b') $q$) = '42501', 'manager created a Branch B doctor';
+  assert test.sqlstate_of($q$ insert into public.doctors (id, entity_id, category_code, full_name, mobile, home_branch_id)
+    values ('d0000000-0000-0000-0000-0000000000a9', 'e0000000-0000-0000-0000-000000000001', 'on_call', 'Dr Floating',
+            '+919000000083', null) $q$) is null, 'manager could not create a doctor with no home branch';
+
   -- A Branch B doctor can't be edited.
   update public.doctors set full_name = 'Dr Bee renamed' where id = 'd0000000-0000-0000-0000-0000000000b1';
   get diagnostics n = row_count;
