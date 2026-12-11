@@ -39,3 +39,23 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+  # SQL behaviour tests (supabase/tests). Runs every migration on a throwaway
+  # local Postgres 16 with small Supabase stand-ins, then each *.test.sql.
+  # ubuntu-latest ships PostgreSQL 16; it only needs the pg_cron stub copied
+  # in and a cluster started.
+  db-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start local Postgres 16
+        run: |
+          PGBIN=/usr/lib/postgresql/16/bin
+          sudo cp scripts/pg_cron_stub/* "$($PGBIN/pg_config --sharedir)/extension/"
+          mkdir -p /tmp/pg
+          $PGBIN/initdb -D /tmp/pg/data -U postgres --auth=trust >/dev/null
+          $PGBIN/pg_ctl -D /tmp/pg/data -l /tmp/pg/log -o "-p 54329 -k /tmp/pg" -w start
+
+      - run: ./scripts/db-test.sh

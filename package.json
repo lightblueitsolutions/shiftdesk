@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:db": "./scripts/db-test.sh"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.2.1",
