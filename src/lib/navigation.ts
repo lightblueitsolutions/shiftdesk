@@ -9,7 +9,7 @@
 export type NavModule = {
   label: string;
   href: string;
-  /** Route segment, for the placeholder pages. */
+  /** Route segment under /app that the module's pages live in. */
   segment: string;
   permission: string;
   icon: string;
