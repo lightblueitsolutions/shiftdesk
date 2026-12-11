@@ -93,23 +93,29 @@ export async function verifyCodeAction(_p: GateState, formData: FormData): Promi
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   const admin = createAdminClient();
 
-  if (code.length !== 6 || sha256(code) !== challenge.otpHash) {
-    const attempts = challenge.otpAttempts + 1;
-    await admin
-      .from("provisioning_challenges")
-      .update({ otp_attempts: attempts, ...(attempts >= MAX_OTP_ATTEMPTS ? { burned_at: new Date().toISOString() } : {}) })
-      .eq("id", challenge.id);
-    if (attempts >= MAX_OTP_ATTEMPTS) await clearGateCookie();
+  // Spend the guess atomically before comparing, then claim the success
+  // atomically (BUG-03): the old read-compare-write let parallel requests
+  // each get a free guess.
+  const { data: spent } = await admin.rpc("consume_provisioning_attempt", {
+    p_challenge_id: challenge.id,
+    p_max: MAX_OTP_ATTEMPTS,
+  });
+  const guess = spent?.[0];
+  if (!guess) {
+    await clearGateCookie();
     return { error: "That code didn't work." };
   }
 
-  await admin
-    .from("provisioning_challenges")
-    .update({
-      otp_verified_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + SESSION_TTL_MINUTES * 60_000).toISOString(),
-    })
-    .eq("id", challenge.id);
+  if (code.length !== 6 || sha256(code) !== guess.otp_hash) {
+    if (guess.attempts >= MAX_OTP_ATTEMPTS) await clearGateCookie();
+    return { error: "That code didn't work." };
+  }
+
+  const { data: claimed } = await admin.rpc("claim_provisioning_otp", {
+    p_challenge_id: challenge.id,
+    p_session_minutes: SESSION_TTL_MINUTES,
+  });
+  if (!claimed) return { error: "That code didn't work." };
   return { done: true };
 }
 
@@ -132,6 +138,14 @@ export async function verifyPassphraseAction(_p: GateState, formData: FormData):
 
   const input = String(formData.get("passphrase") ?? "");
   const admin = createAdminClient();
+
+  // One try per challenge, claimed before the comparison (BUG-03): parallel
+  // requests could otherwise each test a passphrase before the burn landed.
+  const { data: claimed } = await admin.rpc("claim_provisioning_passphrase_try", { p_challenge_id: challenge.id });
+  if (!claimed) {
+    await clearGateCookie();
+    return { error: "Verification failed." };
+  }
 
   if (passphraseMatches(input)) {
     await admin
