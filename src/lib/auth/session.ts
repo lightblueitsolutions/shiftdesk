@@ -27,6 +27,10 @@ export type CurrentUser = {
     timezone: string;
     /** ISO 4217 code every money amount is formatted in (Settings > Organisation). */
     currencyCode: string;
+    /** Suspended or cancelled means read-only apart from attendance (BUG-20). */
+    subscriptionStatus: "active" | "grace" | "suspended" | "cancelled";
+    /** Last day of the grace period, when the subscription is in grace. */
+    graceUntil: string | null;
   };
 };
 
@@ -57,7 +61,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone, currency_code)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -96,6 +100,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       orgId: data.entities.org_id,
       timezone: data.entities.timezone || "Asia/Kolkata",
       currencyCode: data.entities.currency_code || "INR",
+      subscriptionStatus: data.entities.subscription_status,
+      graceUntil: data.entities.grace_until,
     },
   };
 });

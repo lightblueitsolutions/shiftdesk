@@ -4,7 +4,7 @@ import { Check, Minus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { EXTRA_DOCTOR_PRICE, MODULES, PLANS, TIER_ORDER, YEARLY_DISCOUNT, formatINR, type PlanTier } from "@/lib/site/content";
+import { MODULES, PLANS, TIER_ORDER, YEARLY_DISCOUNT, formatINR, type PlanTier } from "@/lib/site/content";
 import { cn } from "@/lib/utils";
 
 type Billing = "monthly" | "yearly";
@@ -92,9 +92,8 @@ export function PricingPlans() {
                 )}
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-2 rounded-[16px] bg-[var(--surface-sunken)] p-3 text-center ring-1 ring-[var(--line)]">
-                <span className="text-[13px] font-semibold text-[var(--ink)]">{p.doctors}</span>
-                <span className="border-l border-[var(--line)] text-[13px] font-semibold text-[var(--ink)]">{p.branches}</span>
+              <div className="mt-6 rounded-[16px] bg-[var(--surface-sunken)] p-3 text-center ring-1 ring-[var(--line)]">
+                <span className="text-[13px] font-semibold text-[var(--ink)]">{p.branches}</span>
               </div>
 
               <Link
@@ -128,7 +127,7 @@ export function PricingPlans() {
       </div>
 
       <p className="mt-10 max-w-[70ch] text-center text-[15px] leading-relaxed text-[var(--ink-soft)]">
-        Need more doctors on your plan? Add each extra doctor for {formatINR(billing === "monthly" ? EXTRA_DOCTOR_PRICE : EXTRA_DOCTOR_PRICE * (1 - YEARLY_DISCOUNT))} a month. Prices are in Indian rupees and exclude GST.
+        Every plan rosters as many doctors as you need. Prices are in Indian rupees and exclude GST.
       </p>
 
       <ComparisonTable />
@@ -152,7 +151,6 @@ function Cell({ on }: { on: boolean }) {
 
 function ComparisonTable() {
   const limits: [string, string[]][] = [
-    ["Doctors", PLANS.map((p) => p.doctors.replace("Up to ", ""))],
     ["Branches", PLANS.map((p) => p.branches.replace("Up to ", ""))],
   ];
   return (

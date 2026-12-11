@@ -21,12 +21,24 @@ export type OutboundMessage = {
   providerTemplateId: string | null;
 };
 
+/**
+ * Providers with a working adapter below. Both are empty: no provider has
+ * been chosen (BUG-22, decided 11 Dec 2026), so both channels show as "Not
+ * available yet" and cannot be switched on. Add the provider's name here in
+ * the same change that writes its adapter.
+ */
+const SMS_ADAPTERS: ReadonlySet<string> = new Set();
+const WHATSAPP_API_ADAPTERS: ReadonlySet<string> = new Set();
+
+/** True only when a provider is named in env, has a key, and has an adapter here. */
 export function smsProviderConfigured(): boolean {
-  return Boolean(process.env.SMS_PROVIDER && process.env.SMS_API_KEY);
+  const provider = process.env.SMS_PROVIDER;
+  return Boolean(provider && process.env.SMS_API_KEY && SMS_ADAPTERS.has(provider));
 }
 
 export function whatsAppApiProviderConfigured(): boolean {
-  return Boolean(process.env.WHATSAPP_API_PROVIDER && process.env.WHATSAPP_API_KEY);
+  const provider = process.env.WHATSAPP_API_PROVIDER;
+  return Boolean(provider && process.env.WHATSAPP_API_KEY && WHATSAPP_API_ADAPTERS.has(provider));
 }
 
 export async function sendSms(message: OutboundMessage): Promise<ProviderResult> {

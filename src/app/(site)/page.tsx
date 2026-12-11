@@ -46,7 +46,7 @@ const STATS = [
 ];
 
 const BUILT_FOR = [
-  { icon: Stethoscope, title: "Single-branch clinics", body: "Get the roster, check-ins and leave off WhatsApp and into one place, from four doctors up.", eg: "e.g. Family clinics, GP practices, speciality OPDs" },
+  { icon: Stethoscope, title: "Single-branch clinics", body: "Get the roster, check-ins and leave off WhatsApp and into one place, however many doctors you roster.", eg: "e.g. Family clinics, GP practices, speciality OPDs" },
   { icon: Network, title: "Multi-branch clinic chains", body: "One doctor directory, per-branch rates and approvers, and a branch switcher that every screen follows.", eg: "e.g. Polyclinic groups, dental and skin chains" },
   { icon: Hospital, title: "Hospitals", body: "Round-the-clock duty rosters with permanent staff and an on-call pool, and fees calculated from real hours.", eg: "e.g. Multi-speciality hospitals, nursing homes" },
   { icon: Store, title: "Day-care and diagnostic centres", body: "Short sessions, visiting consultants and hourly fees, all reconciled against actual check-in times.", eg: "e.g. Day-care centres, dialysis units, scan centres" },

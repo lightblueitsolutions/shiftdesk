@@ -13,9 +13,9 @@ const PLANS = [
 
 const STATUS: Record<string, { label: string; tone: "positive" | "warning" | "neutral"; note: string }> = {
   active: { label: "Active", tone: "positive", note: "Your subscription is in good standing." },
-  grace: { label: "Grace period", tone: "warning", note: "Payment is overdue. Everything still works until the grace period ends." },
-  suspended: { label: "Suspended", tone: "warning", note: "Access is limited until the subscription is renewed." },
-  cancelled: { label: "Cancelled", tone: "neutral", note: "This subscription has been cancelled." },
+  grace: { label: "Grace period", tone: "warning", note: "Payment is overdue. Everything still works until the grace period ends; then the account becomes read-only." },
+  suspended: { label: "Suspended", tone: "warning", note: "Read-only until renewed: you can view, export and clock in or out, but not make changes." },
+  cancelled: { label: "Cancelled", tone: "neutral", note: "This subscription has been cancelled. The account is read-only." },
 };
 
 function formatDate(iso: string | null) {
