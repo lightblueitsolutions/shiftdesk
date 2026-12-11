@@ -1,42 +1,15 @@
 "use server";
 
-import { createHash } from "node:crypto";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { resolveSignInAccount } from "@/lib/auth/account-lookup";
+import { bookPasswordAttempt, clearPasswordAttempt, clientIp, LOCKOUT_MESSAGE, lockoutKeys } from "@/lib/auth/lockout";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInResult = { ok: true } | { ok: false; error: string };
 
 const GENERIC_SIGN_IN_FAILURE = "Sign-in details incorrect.";
-const LOCKOUT_MESSAGE = "Too many attempts. Try again in 15 minutes.";
-
-/** Failures in any 15-minute window before an identity is locked out (sign-in-flow-standard.md §2). */
-const MAX_FAILURES_PER_15_MIN = 5;
-
-const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
-const identityKey = (identity: string) => sha256(identity.trim().toLowerCase());
-
-async function clientIp(): Promise<string | null> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
-}
-
-async function isLockedOut(admin: ReturnType<typeof createAdminClient>, key: string): Promise<boolean> {
-  const since = new Date(Date.now() - 15 * 60_000).toISOString();
-  const { count } = await admin
-    .from("sign_in_password_attempts")
-    .select("id", { count: "exact", head: true })
-    .eq("identity_hash", key)
-    .gte("created_at", since);
-  return (count ?? 0) >= MAX_FAILURES_PER_15_MIN;
-}
-
-async function recordFailure(admin: ReturnType<typeof createAdminClient>, key: string, ip: string | null) {
-  await admin.from("sign_in_password_attempts").insert({ identity_hash: key, ip });
-}
 
 /**
  * ShiftDesk signs in with a username, email or mobile number (sign-in-flow-
@@ -59,24 +32,24 @@ export async function signInWithUsername(
   if (!trimmed || !password) return genericFailure;
 
   const admin = createAdminClient();
-  const key = identityKey(trimmed);
-  if (await isLockedOut(admin, key)) {
-    return { ok: false, error: LOCKOUT_MESSAGE };
-  }
 
+  // Resolve first so the lockout is keyed on the account, not on whichever
+  // spelling of it was typed (BUG-09).
   const account = await resolveSignInAccount(trimmed);
-  if (!account) {
-    await recordFailure(admin, key, await clientIp());
-    return genericFailure;
-  }
+  const keys = [lockoutKeys.typed(trimmed)];
+  if (account) keys.push(lockoutKeys.account(account.userId));
+
+  const booked = await bookPasswordAttempt(admin, keys, await clientIp());
+  if (!booked) return { ok: false, error: LOCKOUT_MESSAGE };
+
+  // An unknown identity leaves its booked attempt standing as a failure.
+  if (!account) return genericFailure;
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: account.email, password });
-  if (error) {
-    await recordFailure(admin, key, await clientIp());
-    return genericFailure;
-  }
+  if (error) return genericFailure;
 
+  await clearPasswordAttempt(admin, booked);
   return { ok: true };
 }
 

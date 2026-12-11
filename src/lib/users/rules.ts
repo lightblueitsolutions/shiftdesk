@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import { z } from "zod";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -54,7 +56,12 @@ export async function usernameTaken(admin: ReturnType<typeof createAdminClient>,
  * Many staff have no email of their own. Supabase Auth needs one, so a
  * synthetic address under the reserved .invalid TLD stands in: it can never be
  * delivered to, and it is never shown to anyone.
+ *
+ * The random part keeps it unguessable (BUG-09). Without it, anyone who knew
+ * a username and the clinic's org id could aim password guesses straight at
+ * Supabase Auth with the public key, skipping ShiftDesk's lockout. Sign-in
+ * reads the stored address, so nothing ever needs to rebuild it.
  */
 export function synthesiseLoginEmail(name: string, orgId: string | number): string {
-  return `${name.toLowerCase()}@${orgId}.users.shiftdesk.invalid`;
+  return `${name.toLowerCase()}.${randomBytes(6).toString("hex")}@${orgId}.users.shiftdesk.invalid`;
 }

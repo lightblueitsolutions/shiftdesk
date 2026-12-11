@@ -75,6 +75,34 @@ Both failure paths — unknown username and wrong password — return the same
 message on purpose. Distinguishing them would tell an attacker which usernames
 exist across every clinic on the platform.
 
+### Password lockout
+
+`src/lib/auth/lockout.ts`, backed by `public.register_password_attempt`
+(service role only):
+
+- **5 failures per account in 15 minutes.** The key is the resolved account,
+  so a username, its email and every way of typing its mobile number share
+  one budget. Identities that match no account are counted by the typed text.
+- **30 failures per IP in 15 minutes**, across all accounts.
+- Platform-admin sign-in (`/platform/sign-in`) uses the same lockout, keyed
+  on the email.
+- Each attempt is **booked before the password is checked**, under an
+  advisory lock, so parallel requests can't slip past the limit. A
+  successful sign-in clears only its own booking.
+
+Synthetic login emails (`<username>.<random>@<orgId>.users.shiftdesk.invalid`)
+carry a random part, so they can't be guessed and aimed straight at Supabase
+Auth's `/token` endpoint with the publishable key. Accounts created before
+11 Dec 2026 still have the old guessable form, and real email addresses are
+guessable by nature, so Supabase's own limits are the backstop for a direct
+call. Set in the dashboard, under Authentication:
+
+- **Rate Limits →** "Sign-ups and sign-ins" per 5 minutes per IP: keep it at
+  30 or lower.
+- **Attack Protection →** CAPTCHA (hCaptcha or Cloudflare Turnstile) on sign-in
+  stops scripted direct calls completely. It needs the site key added to the
+  sign-in form and the token passed through the server action; not wired yet.
+
 ### Never create an auth user with raw SQL
 
 Create accounts through the Supabase Auth admin API, never with an
@@ -257,9 +285,9 @@ Two deliberate deviations, both worth knowing about:
   spec and the Phase 1 brief both specified Next.js.
 
 Two items from §6 are Supabase Auth project settings rather than schema, and
-are not set by any migration: **login lockout after 5 failed attempts** and
-the **leaked-password check**. Both are toggles in the Supabase dashboard
-under Authentication.
+are not set by any migration: the **leaked-password check** (a toggle in the
+Supabase dashboard under Authentication) and Supabase's own sign-in rate
+limit. ShiftDesk's own lockout is described under Authentication above.
 
 ## Status
 
