@@ -320,6 +320,7 @@ export type Database = {
           in_latitude: number | null
           in_longitude: number | null
           in_within_geofence: boolean | null
+          late_alert_sent_at: string | null
           late_minutes: number | null
           late_treatment: Database["public"]["Enums"]["late_treatment"]
           ot_minutes: number | null
@@ -355,6 +356,7 @@ export type Database = {
           in_latitude?: number | null
           in_longitude?: number | null
           in_within_geofence?: boolean | null
+          late_alert_sent_at?: string | null
           late_minutes?: number | null
           late_treatment?: Database["public"]["Enums"]["late_treatment"]
           ot_minutes?: number | null
@@ -390,6 +392,7 @@ export type Database = {
           in_latitude?: number | null
           in_longitude?: number | null
           in_within_geofence?: boolean | null
+          late_alert_sent_at?: string | null
           late_minutes?: number | null
           late_treatment?: Database["public"]["Enums"]["late_treatment"]
           ot_minutes?: number | null
