@@ -8,15 +8,17 @@ import { formatInstantDateTime } from "@/lib/dates";
 import { sendEmail } from "@/lib/email/resend";
 import { emailShell } from "@/lib/email/template";
 import {
-  MAX_CHALLENGES_PER_15_MIN,
+  MAX_CHALLENGES_PER_HOUR,
+  MAX_CHALLENGES_PER_IP_15_MIN,
   MAX_OTP_ATTEMPTS,
   OTP_TTL_MINUTES,
-  PROVISION_ADMIN_EMAIL,
   SESSION_TTL_MINUTES,
   clearGateCookie,
   currentChallenge,
   newSessionToken,
   passphraseMatches,
+  provisionAdminEmail,
+  provisioningConfigured,
   requestMeta,
   setGateCookie,
   sha256,
@@ -39,38 +41,51 @@ const istStamp = (d = new Date()) => `${formatInstantDateTime(d, "Asia/Kolkata")
 /**
  * Issues a code. Every address gets the same response and the same next
  * screen, so the page never confirms which address is the admin's; only
- * PROVISION_ADMIN_EMAIL actually receives an email.
+ * the configured admin address (PROVISION_ADMIN_EMAIL) actually receives an email.
  */
 export async function requestCodeAction(_p: GateState, formData: FormData): Promise<GateState> {
+  const adminEmail = provisionAdminEmail();
+  if (!adminEmail || !provisioningConfigured()) return { error: "Verification is not available." };
+
   const email = String(formData.get("email") ?? "").trim().toLowerCase().slice(0, 200);
   if (!z.string().email().safeParse(email).success) return { error: "Enter an email address." };
 
   const admin = createAdminClient();
-  const since = new Date(Date.now() - 15 * 60_000).toISOString();
-  const { count } = await admin
-    .from("provisioning_challenges")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", since);
-
   const code = sixDigitCode();
   const token = newSessionToken();
   const meta = await requestMeta();
-  const throttled = (count ?? 0) >= MAX_CHALLENGES_PER_15_MIN;
+
+  // BUG-23b: throttle per IP, so a stranger can't use up the admin's codes,
+  // with a higher platform-wide cap as a backstop for the inbox.
+  const [{ count: fromIp }, { count: lastHour }] = await Promise.all([
+    meta.ip
+      ? admin
+          .from("provisioning_challenges")
+          .select("id", { count: "exact", head: true })
+          .eq("ip", meta.ip)
+          .gte("created_at", new Date(Date.now() - 15 * 60_000).toISOString())
+      : Promise.resolve({ count: 0 }),
+    admin
+      .from("provisioning_challenges")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString()),
+  ]);
+  const throttled = (fromIp ?? 0) >= MAX_CHALLENGES_PER_IP_15_MIN || (lastHour ?? 0) >= MAX_CHALLENGES_PER_HOUR;
 
   if (!throttled) {
     await admin.from("provisioning_challenges").insert({
       email,
       // A non-admin address gets a hash of a code nobody was sent.
-      otp_hash: sha256(email === PROVISION_ADMIN_EMAIL ? code : sixDigitCode() + newSessionToken()),
+      otp_hash: sha256(email === adminEmail ? code : sixDigitCode() + newSessionToken()),
       session_hash: sha256(token),
       ip: meta.ip,
       user_agent: meta.userAgent,
       expires_at: new Date(Date.now() + OTP_TTL_MINUTES * 60_000).toISOString(),
     });
 
-    if (email === PROVISION_ADMIN_EMAIL) {
+    if (email === adminEmail) {
       await sendEmail({
-        to: PROVISION_ADMIN_EMAIL,
+        to: adminEmail,
         subject: `Your verification code: ${code}`,
         html: emailShell(
           "Verification code",
@@ -160,7 +175,8 @@ export async function verifyPassphraseAction(_p: GateState, formData: FormData):
 
   const meta = await requestMeta();
   await sendEmail({
-    to: PROVISION_ADMIN_EMAIL,
+    // currentChallenge() is null unless the admin address is set.
+    to: provisionAdminEmail()!,
     subject: "Urgent: passphrase attempt",
     html: emailShell(
       "Urgent: someone is trying to enter the passphrase",

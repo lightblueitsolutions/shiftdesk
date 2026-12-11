@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,29 +16,67 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 export const PROVISION_PATH = "/k/7f3qz";
 
-/** Only this address ever receives a code. Any other address gets the same screen and no email. */
-export const PROVISION_ADMIN_EMAIL = (process.env.PROVISION_ADMIN_EMAIL ?? "admin@shiftdesk.in").toLowerCase();
+/**
+ * Only this address ever receives a code. Any other address gets the same
+ * screen and no email. No default (BUG-23): unset, the page is a 404.
+ */
+export function provisionAdminEmail(): string | null {
+  return process.env.PROVISION_ADMIN_EMAIL?.trim().toLowerCase() || null;
+}
 
 /**
- * SHA-256 of the verification passphrase. The phrase itself is never in the
- * repository; an env var can replace the hash without a code change.
+ * The verification passphrase is never in the repository, and since BUG-23
+ * neither is any hash of it: the old hard-coded SHA-256 fallback was public
+ * and, being fast and unsalted, crackable offline.
+ *
+ * Preferred: PROVISION_PASSPHRASE_SCRYPT = "<salt hex>:<key hex>", from
+ * `node scripts/hash-passphrase.mjs`. Still accepted until it is replaced:
+ * PROVISION_PASSPHRASE_SHA256 (hex). Neither set: nothing matches.
  */
-const PASSPHRASE_SHA256 =
-  process.env.PROVISION_PASSPHRASE_SHA256 ?? "d33273d13b0621ba96e1ac9a303089a29bef99d1ec017fe6813b42798d237976";
+type Verifier = { kind: "scrypt"; salt: Buffer; key: Buffer } | { kind: "sha256"; digest: Buffer };
+
+function passphraseVerifier(): Verifier | null {
+  const scrypt = process.env.PROVISION_PASSPHRASE_SCRYPT?.trim();
+  if (scrypt) {
+    const [salt, key] = scrypt.split(":");
+    if (salt && key && /^[0-9a-f]+$/i.test(salt) && /^[0-9a-f]{64,}$/i.test(key)) {
+      return { kind: "scrypt", salt: Buffer.from(salt, "hex"), key: Buffer.from(key, "hex") };
+    }
+    return null;
+  }
+  const sha = process.env.PROVISION_PASSPHRASE_SHA256?.trim();
+  if (sha && /^[0-9a-f]{64}$/i.test(sha)) return { kind: "sha256", digest: Buffer.from(sha, "hex") };
+  return null;
+}
+
+/** Both settings present: otherwise the page and its actions refuse everything. */
+export function provisioningConfigured(): boolean {
+  return provisionAdminEmail() !== null && passphraseVerifier() !== null;
+}
 
 const COOKIE = "sd_kx";
 export const OTP_TTL_MINUTES = 10;
 export const SESSION_TTL_MINUTES = 30;
 export const MAX_OTP_ATTEMPTS = 5;
-/** Platform-wide cap on codes issued, so the page can't be used to flood the admin inbox. */
-export const MAX_CHALLENGES_PER_15_MIN = 5;
+/**
+ * Codes issued per IP address in 15 minutes (BUG-23b). A platform-wide cap
+ * of 5 let anyone lock the real admin out by requesting codes themselves.
+ */
+export const MAX_CHALLENGES_PER_IP_15_MIN = 5;
+/** Platform-wide backstop, so the page can't be used to flood the admin inbox. */
+export const MAX_CHALLENGES_PER_HOUR = 50;
 
 export const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 
 export function passphraseMatches(input: string): boolean {
-  const a = Buffer.from(sha256(input), "hex");
-  const b = Buffer.from(PASSPHRASE_SHA256, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+  const v = passphraseVerifier();
+  if (!v) return false;
+  if (v.kind === "scrypt") {
+    const got = scryptSync(input, v.salt, v.key.length);
+    return timingSafeEqual(got, v.key);
+  }
+  const got = Buffer.from(sha256(input), "hex");
+  return got.length === v.digest.length && timingSafeEqual(got, v.digest);
 }
 
 export function sixDigitCode(): string {
@@ -90,6 +128,7 @@ export type Challenge = {
  * from anything the browser sends.
  */
 export async function currentChallenge(): Promise<Challenge | null> {
+  if (!provisioningConfigured()) return null;
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
-import { currentChallenge } from "@/lib/provisioning/gate";
+import { currentChallenge, provisioningConfigured } from "@/lib/provisioning/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { CodeStep, EmailStep, PassphraseStep } from "./gate-forms";
@@ -35,6 +36,8 @@ async function loadCatalogue(): Promise<{ plans: WizardPlan[]; modules: WizardMo
 
 export default async function Page() {
   await connection();
+  // Without its admin address and passphrase settings the page doesn't exist (BUG-23).
+  if (!provisioningConfigured()) notFound();
   const challenge = await currentChallenge();
   const stage = challenge?.stage ?? "email";
 
