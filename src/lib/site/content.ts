@@ -466,7 +466,6 @@ export type Plan = {
   tier: PlanTier;
   name: string;
   monthly: number | null;
-  doctors: string;
   branches: string;
   blurb: string;
   inherits?: string;
@@ -477,14 +476,12 @@ export type Plan = {
 
 /** Yearly billing is this fraction off the monthly price. */
 export const YEARLY_DISCOUNT = 0.2;
-export const EXTRA_DOCTOR_PRICE = 199;
 
 export const PLANS: Plan[] = [
   {
     tier: "desk",
     name: "Desk",
     monthly: 1200,
-    doctors: "Up to 4 doctors",
     branches: "1 branch",
     blurb: "For a single clinic getting its roster and attendance in order.",
     highlights: [
@@ -501,7 +498,6 @@ export const PLANS: Plan[] = [
     tier: "ward",
     name: "Ward",
     monthly: 3499,
-    doctors: "Up to 15 doctors",
     branches: "Up to 3 branches",
     blurb: "For growing clinics that pay doctors by the hour.",
     inherits: "Everything in Desk, plus",
@@ -520,7 +516,6 @@ export const PLANS: Plan[] = [
     tier: "campus",
     name: "Campus",
     monthly: 7999,
-    doctors: "Up to 50 doctors",
     branches: "Up to 15 branches",
     blurb: "For hospital groups and chains with HR and accounts teams.",
     inherits: "Everything in Ward, plus",
@@ -537,7 +532,6 @@ export const PLANS: Plan[] = [
     tier: "enterprise",
     name: "Custom",
     monthly: null,
-    doctors: "Unlimited doctors",
     branches: "Unlimited branches",
     blurb: "For large groups that need custom limits, onboarding or terms.",
     inherits: "Everything in Campus, plus",
