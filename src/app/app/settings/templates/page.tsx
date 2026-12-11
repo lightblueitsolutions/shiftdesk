@@ -26,7 +26,7 @@ export default async function MessageTemplatesPage({ searchParams }: PageProps<"
 
   const paid = (c: "sms" | "whatsapp_api"): TabStatus =>
     !summary[c].providerConnected
-      ? { tone: "warning", text: "No provider yet" }
+      ? { tone: "warning", text: "Not available yet" }
       : summary[c].masterEnabled
         ? { tone: "positive", text: "On" }
         : { tone: "neutral", text: "Off" };

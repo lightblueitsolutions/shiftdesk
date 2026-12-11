@@ -134,7 +134,7 @@ export function ChannelIntro({
   switchedOff: number;
   edited: number;
 }) {
-  const [on, setOn] = useState(masterEnabled ?? false);
+  const [on, setOn] = useState((masterEnabled ?? false) && providerConnected !== false);
   const [state, setState] = useState<FormState | null>(null);
   const [isPending, startTransition] = useTransition();
   const Icon = ICONS[channel.value];
@@ -167,12 +167,14 @@ export function ChannelIntro({
           <div className="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 sm:w-auto">
             <div className="sm:text-right">
               <div className="text-sm font-medium">{channel.label} channel</div>
-              <div className="text-xs text-muted-foreground">{on ? "On for every template below" : "Off: nothing is sent"}</div>
+              <div className="text-xs text-muted-foreground">
+                {!providerConnected ? "Not available yet" : on ? "On for every template below" : "Off: nothing is sent"}
+              </div>
             </div>
             <Switch
               label={`${channel.label} channel`}
               checked={on}
-              disabled={!canEdit || isPending}
+              disabled={!canEdit || isPending || !providerConnected}
               onChange={(next) => {
                 setOn(next);
                 startTransition(async () => {
@@ -188,8 +190,8 @@ export function ChannelIntro({
 
       {paid && !providerConnected ? (
         <p className="rounded-md bg-[var(--amber-bg)] px-3 py-2 text-sm text-[var(--amber)]">
-          No {channel.label} provider is connected yet, so nothing is delivered on this channel even when it is on. You can write and save
-          the templates now; they start sending the day a provider is connected.
+          {channel.label} is not available yet: no provider is connected, so it cannot be switched on and nothing is sent on it. Email and
+          WhatsApp links work today. You can still write and save these templates; they start sending once a provider is connected.
         </p>
       ) : null}
       {!canEdit ? (

@@ -12,6 +12,7 @@ import { eventDef } from "@/lib/notifications/events";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { channelDef, renderSample, templateDef, unknownPlaceholders } from "@/lib/templates/catalogue";
+import { smsProviderConfigured, whatsAppApiProviderConfigured } from "@/lib/templates/providers";
 
 const PAGE = "/app/settings/templates";
 const DENIED = "You do not have permission to perform this action";
@@ -116,6 +117,10 @@ export async function setChannelMasterAction(channel: "sms" | "whatsapp_api", en
   const user = await requireManager();
   if (!user) return { ok: false, error: DENIED };
   if (channel !== "sms" && channel !== "whatsapp_api") return { ok: false, error: "Unknown channel." };
+  // BUG-22: no provider is connected, so switching the channel on would only
+  // let admins believe messages go out. Switching it off is always allowed.
+  const connected = channel === "sms" ? smsProviderConfigured() : whatsAppApiProviderConfigured();
+  if (enabled && !connected) return { ok: false, error: `${channelDef(channel)!.label} is not available yet.` };
   const supabase = await createClient();
   const { error } = await supabase
     .from("message_channel_settings")
