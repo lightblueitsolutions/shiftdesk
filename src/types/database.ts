@@ -3166,7 +3166,7 @@ export type Database = {
       audit_action: "insert" | "update" | "delete"
       availability_window: "morning" | "evening" | "both"
       checkin_mode: "self" | "counter"
-      claim_status: "pending" | "won" | "lost" | "withdrawn"
+      claim_status: "pending" | "won" | "lost" | "withdrawn" | "rejected"
       day_type: "working" | "weekly_off" | "off_day" | "leave"
       fee_line_kind: "earning" | "deduction"
       feedback_kind: "complaint" | "review"
@@ -3338,7 +3338,7 @@ export const Constants = {
       audit_action: ["insert", "update", "delete"],
       availability_window: ["morning", "evening", "both"],
       checkin_mode: ["self", "counter"],
-      claim_status: ["pending", "won", "lost", "withdrawn"],
+      claim_status: ["pending", "won", "lost", "withdrawn", "rejected"],
       day_type: ["working", "weekly_off", "off_day", "leave"],
       fee_line_kind: ["earning", "deduction"],
       feedback_kind: ["complaint", "review"],
