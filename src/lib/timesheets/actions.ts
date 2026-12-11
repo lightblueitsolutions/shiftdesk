@@ -9,6 +9,7 @@ import type { FormState } from "@/lib/forms";
 import { getAttendanceEntryLimits, getCheckinOverdueHours } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 
+import { anchorTypedPair, scheduledWindow } from "./anchor";
 import { record } from "./record";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -57,15 +58,8 @@ function previewFor(
   return shiftId;
 }
 
-/** "HH:MM" on the shift's date, or now when blank. A time before `after` rolls to the next day. */
-function readTime(raw: FormDataEntryValue | null, date: string, tz: string, after?: Date | null): Date | null | "invalid" {
-  const value = String(raw ?? "").trim();
-  if (!value) return null;
-  if (!TIME.test(value)) return "invalid";
-  let at = zonedInstant(date, value, tz);
-  if (after && at < after) at = zonedInstant(addDays(date, 1), value, tz);
-  return at;
-}
+/** A typed check-in further than this from the scheduled start needs a second save to confirm. */
+const FAR_FROM_START_MS = 6 * 3600_000;
 
 export async function checkInAction(shiftId: string, formData: FormData) {
   const user = await requireManager();
@@ -165,7 +159,6 @@ export async function checkOutAction(shiftId: string, formData: FormData) {
  */
 export async function correctAttendanceAction(
   shiftId: string,
-  date: string,
   _previous: FormState | null,
   formData: FormData,
 ): Promise<FormState> {
@@ -173,13 +166,20 @@ export async function correctAttendanceAction(
   const tz = user.entity.timezone;
   const supabase = await createClient();
 
+  // The date is the shift's own, read here — never one the browser sends
+  // (BUG-13: a client-bound date let an old shift dodge backdate_max_days
+  // and anchored the typed times on the wrong day).
   const { data: shift } = await supabase
     .from("shifts")
-    .select("doctor_id, doctors(category_code)")
+    .select("doctor_id, shift_date, start_time, end_time, day_type, doctors(category_code)")
     .eq("id", shiftId)
     .eq("entity_id", user.entity.id)
     .maybeSingle();
   if (!shift) return { ok: false, error: "That shift no longer exists." };
+  if (shift.day_type !== "working" || !shift.start_time || !shift.end_time) {
+    return { ok: false, error: "That shift is not a working shift." };
+  }
+  const date = shift.shift_date;
 
   const { data: existing } = await supabase
     .from("attendance_records")
@@ -221,8 +221,19 @@ export async function correctAttendanceAction(
     });
     if (error) return { ok: false, error: `Could not save: ${error}` };
   } else {
-    const actualIn = readTime(formData.get("actualIn"), date, tz);
-    const actualOut = readTime(formData.get("actualOut"), date, tz, actualIn instanceof Date ? actualIn : null);
+    // BUG-06: each typed time goes on the calendar day nearest its scheduled
+    // instant, so an after-midnight arrival on an overnight shift is late,
+    // not a full day early (which paid ₹0).
+    const inRaw = String(formData.get("actualIn") ?? "").trim();
+    const outRaw = String(formData.get("actualOut") ?? "").trim();
+    const anchored = anchorTypedPair(
+      TIME.test(inRaw) ? inRaw : null,
+      TIME.test(outRaw) ? outRaw : null,
+      { shiftDate: date, start: shift.start_time, end: shift.end_time },
+      tz,
+    );
+    const actualIn: Date | null | "invalid" = inRaw && !TIME.test(inRaw) ? "invalid" : anchored.actualIn;
+    const actualOut: Date | null | "invalid" = outRaw && !TIME.test(outRaw) ? "invalid" : anchored.actualOut;
     const fields: Record<string, string> = {};
     if (actualIn === "invalid") fields.actualIn = "Enter a time.";
     if (actualOut === "invalid") fields.actualOut = "Enter a time.";
@@ -247,13 +258,29 @@ export async function correctAttendanceAction(
       };
     }
     if (changesRecordedValue && !reason) fields.reason = "Enter a reason for this change.";
-    const values = {
+    const values: Record<string, string> = {
       actualIn: String(formData.get("actualIn") ?? ""),
       actualOut: String(formData.get("actualOut") ?? ""),
       reason,
     };
     if (Object.keys(fields).length) {
       return { ok: false, error: "Check the highlighted fields.", fields, values };
+    }
+
+    // A check-in far from the scheduled start is usually a typo (or the
+    // wrong shift). Ask once; the second save goes through.
+    const { scheduledIn } = scheduledWindow(date, shift.start_time, shift.end_time, tz);
+    if (
+      actualIn instanceof Date &&
+      Math.abs(actualIn.getTime() - scheduledIn.getTime()) > FAR_FROM_START_MS &&
+      formData.get("confirmFar") !== "1"
+    ) {
+      return {
+        ok: false,
+        error: "This check-in is more than 6 hours from the scheduled start. Check the time and the shift, then save again to confirm.",
+        fields: { actualIn: "More than 6 hours from the scheduled start." },
+        values: { ...values, confirmFar: "1" },
+      };
     }
 
     // A doctor can't be checked into two shifts at once (same guard as the

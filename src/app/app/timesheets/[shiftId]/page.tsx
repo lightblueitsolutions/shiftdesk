@@ -51,7 +51,6 @@ export default async function CorrectionPage({ params, searchParams }: PageProps
       <CorrectionForm
         key={JSON.stringify(row.record)}
         shiftId={row.shiftId}
-        date={row.date}
         actualIn={wallTime(row.record?.actualIn ?? null, tz)}
         actualOut={wallTime(row.record?.actualOut ?? null, tz)}
         requireReason={hadEntry}

@@ -13,14 +13,12 @@ import { correctAttendanceAction } from "@/lib/timesheets/actions";
 
 export function CorrectionForm({
   shiftId,
-  date,
   actualIn,
   actualOut,
   requireReason,
   returnTo,
 }: {
   shiftId: string;
-  date: string;
   actualIn: string;
   actualOut: string;
   /** True once this shift already has a recorded time — changing it needs a reason. */
@@ -28,7 +26,7 @@ export function CorrectionForm({
   returnTo: string;
 }) {
   const [state, formAction, isPending] = useActionState<FormState | null, FormData>(
-    correctAttendanceAction.bind(null, shiftId, date),
+    correctAttendanceAction.bind(null, shiftId),
     null,
   );
   const failed = state && !state.ok ? state : null;
@@ -38,6 +36,7 @@ export function CorrectionForm({
     <form action={formAction} key={failed ? JSON.stringify(failed.values) : "initial"} className="flex flex-col gap-6">
       {failed ? <FormError>{failed.error}</FormError> : null}
       <input type="hidden" name="returnTo" value={returnTo} />
+      {failed?.values?.confirmFar ? <input type="hidden" name="confirmFar" value="1" /> : null}
       <Card>
         <CardContent className="grid gap-5 pt-6 sm:grid-cols-2">
           <Field label="Actual check-in" error={err("actualIn")}>

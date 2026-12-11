@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { can, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
-import { addDays, zonedInstant } from "@/lib/dates";
 import { notifyRegularisationAwaiting, notifyRegularisationDecision } from "@/lib/email/notify";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { record } from "@/lib/timesheets/record";
+import { anchorTypedPair } from "@/lib/timesheets/anchor";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -45,19 +45,22 @@ export async function submitRegularisationAction(_previous: FormState | null, fo
   const supabase = await createClient();
   const { data: shift } = await supabase
     .from("shifts")
-    .select("id, doctor_id, shift_date, day_type")
+    .select("id, doctor_id, shift_date, start_time, end_time, day_type")
     .eq("id", values.shiftId)
     .maybeSingle();
-  if (!shift || shift.day_type !== "working") return { ok: false, error: "That shift is not available.", values };
+  if (!shift || shift.day_type !== "working" || !shift.start_time || !shift.end_time) {
+    return { ok: false, error: "That shift is not available.", values };
+  }
   if (shift.doctor_id !== user.doctorId && !can(user, "timesheets.manage")) {
     return { ok: false, error: "You can only regularise your own shifts.", values };
   }
 
   const tz = user.entity.timezone;
-  const start = zonedInstant(shift.shift_date, values.in, tz);
-  let end = zonedInstant(shift.shift_date, values.out, tz);
-  // A finish before the start ran past midnight.
-  if (end <= start) end = zonedInstant(addDays(shift.shift_date, 1), values.out, tz);
+  // BUG-06: same day-picking as the counter's typed entry, so an
+  // after-midnight start on an overnight shift lands on the right day.
+  const anchored = anchorTypedPair(values.in, values.out, { shiftDate: shift.shift_date, start: shift.start_time, end: shift.end_time }, tz);
+  const start = anchored.actualIn!;
+  const end = anchored.actualOut!;
   if (end.getTime() - start.getTime() > 16 * 3600_000) {
     return { ok: false, error: "Check the highlighted fields.", fields: { out: "A shift cannot run over 16 hours." }, values };
   }
