@@ -65,6 +65,9 @@ export default async function SlipPage({ params }: PageProps<"/app/wage/[feeId]"
         <div className="grid gap-6 sm:grid-cols-2">
           <section>
             <h3 className="mb-1 font-medium">Attendance</h3>
+            {slip.workableDays === 0 ? (
+              <p className="mb-1 text-xs text-muted-foreground">No qualifying shifts this month. Only manual adjustments, if any, are paid.</p>
+            ) : null}
             <dl className="divide-y">
               {line("Days worked", `${slip.daysWorked} of ${slip.workableDays}`)}
               {line("Regular hours", hours(slip.regularMinutes))}
