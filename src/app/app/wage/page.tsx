@@ -189,7 +189,12 @@ export default async function WagePage({ searchParams }: PageProps<"/app/wage">)
                   <Link href={`/app/wage/${r.id}`} className="font-medium underline-offset-4 hover:underline">
                     {r.doctorName}
                   </Link>
-                  {r.hourlyRate === 0 ? <div className="text-xs text-destructive">No hourly rate set</div> : null}
+                  {r.workableDays === 0 ? (
+                    // BUG-02: zeroed on recalculation; any manual adjustments are kept.
+                    <div className="text-xs text-muted-foreground">No qualifying shifts this month</div>
+                  ) : r.hourlyRate === 0 ? (
+                    <div className="text-xs text-destructive">No hourly rate set</div>
+                  ) : null}
                 </TableCell>
                 <TableCell className="text-right font-mono text-[13px] tabular-nums">
                   {r.daysWorked}/{r.workableDays}
