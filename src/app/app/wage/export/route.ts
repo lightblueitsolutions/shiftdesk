@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { csvText } from "@/lib/csv";
 import { getPeriod } from "@/lib/wage/data";
 
 /** Payroll export (spec §9): one row per doctor, for an accounting system. */
@@ -25,11 +26,8 @@ export async function GET(request: NextRequest) {
     "Hourly rate", "Consultation fee", ...incentiveCols.map(([, label]) => label), "Incentives total", "Other heads", "Bonus",
     "Ad hoc deduction", "Gross", "TDS rate %", "TDS", "Amount credited",
   ];
-  // Quote every cell, and neutralise a leading =+-@ so a name can't run as a spreadsheet formula.
-  const cell = (v: string | number) => {
-    const s = String(v);
-    return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-  };
+  // Quote every cell, neutralising formula-like starts (see csvText).
+  const cell = (v: string | number) => csvText(String(v));
   const lines = [header, ...period.rows.map((r) => [
     r.doctorName, r.daysWorked, r.workableDays, (r.regularMinutes / 60).toFixed(2), (r.otMinutes / 60).toFixed(2),
     r.latesWaived, r.latesDeducted, r.hourlyRate.toFixed(2), r.professionalFee.toFixed(2),

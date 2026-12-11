@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { can, getCurrentUser } from "@/lib/auth/session";
+import { csvText } from "@/lib/csv";
 import { todayIn } from "@/lib/dates";
 import { buildReport } from "@/lib/reports/data";
 import { readReportParams } from "@/lib/reports/params";
@@ -16,12 +17,8 @@ export async function GET(request: NextRequest) {
   const scope = readReportParams(params, todayIn(user.entity.timezone), branches.map((b) => b.id));
   const table = await buildReport(scope.report, scope, todayIn(user.entity.timezone));
 
-  // Quote every cell, and neutralise a leading =+-@ so a name can't run as a spreadsheet formula.
-  const cell = (v: string | number) => {
-    if (typeof v === "number") return String(v);
-    const s = v;
-    return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-  };
+  // Quote every text cell, neutralising formula-like starts (see csvText).
+  const cell = (v: string | number) => (typeof v === "number" ? String(v) : csvText(v));
   const lines = [table.columns, ...table.rows].map((row) => row.map(cell).join(","));
   return new NextResponse(lines.join("\r\n") + "\r\n", {
     headers: {
