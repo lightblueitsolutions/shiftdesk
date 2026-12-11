@@ -1493,6 +1493,7 @@ export type Database = {
       }
       leave_request_dates: {
         Row: {
+          counts_toward_quota: boolean
           created_at: string
           doctor_id: string
           entity_id: string
@@ -1501,6 +1502,7 @@ export type Database = {
           shift_id: string | null
         }
         Insert: {
+          counts_toward_quota?: boolean
           created_at?: string
           doctor_id: string
           entity_id: string
@@ -1509,6 +1511,7 @@ export type Database = {
           shift_id?: string | null
         }
         Update: {
+          counts_toward_quota?: boolean
           created_at?: string
           doctor_id?: string
           entity_id?: string
