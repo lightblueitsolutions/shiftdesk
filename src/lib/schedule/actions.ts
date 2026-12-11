@@ -10,6 +10,7 @@ import { formValues, type FormState } from "@/lib/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { sourceWeekLeaveDays } from "@/lib/schedule/warnings";
+import { record } from "@/lib/timesheets/record";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -257,6 +258,24 @@ async function canEditPublishedShift(user: CurrentUser, doctorId: string): Promi
   return data?.category_code === "on_call";
 }
 
+const HAS_CHECKIN =
+  "This shift has a recorded check-in. Correct or remove the attendance first, then change the shift.";
+
+/**
+ * The shift's attendance, read on the admin client and tenant-scoped by
+ * hand: a scheduler may not hold timesheets.view, and that must never make
+ * the check silently pass as "nothing recorded" (BUG-05).
+ */
+async function attendanceOf(user: CurrentUser, shiftId: string) {
+  const { data } = await createAdminClient()
+    .from("attendance_records")
+    .select("actual_in_at, actual_out_at, status, checkin_mode_used, backdated")
+    .eq("entity_id", user.entity.id)
+    .eq("shift_id", shiftId)
+    .maybeSingle();
+  return data?.actual_in_at ? data : null;
+}
+
 /**
  * The checks and the write for one working doctor-day: the single place that
  * knows about branch hours, the "already scheduled" confirm, and the
@@ -361,11 +380,30 @@ async function assignWorkingShift(input: {
     if (wasPublished && !(await canEditPublishedShift(user, existing.doctor_id))) {
       return { ok: false, error: PUBLISHED_EDIT_DENIED };
     }
+    // BUG-05: a worked shift may change its times, never its branch.
+    const worked = await attendanceOf(user, shiftId);
+    if (worked && existing.branch_id !== branchId) return { ok: false, error: HAS_CHECKIN };
     const { error } = await supabase
       .from("shifts")
       .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
       .eq("id", shiftId);
     if (error) return { ok: false, error: `Could not save: ${explainDbError(error)}` };
+    if (worked) {
+      // Same actual times, measured against the new schedule: late, regular
+      // and OT minutes follow the edit instead of keeping the old shift's.
+      const recomputeError = await record(user, shiftId, {
+        actualIn: new Date(worked.actual_in_at!),
+        actualOut: worked.actual_out_at ? new Date(worked.actual_out_at) : null,
+        status: worked.status === "regularised" ? "regularised" : "present",
+        mode: worked.checkin_mode_used,
+        backdated: worked.backdated,
+        reason: "Shift times changed",
+        system: true,
+      });
+      if (recomputeError) {
+        return { ok: false, error: `The shift was saved, but its attendance could not be recalculated: ${recomputeError}` };
+      }
+    }
     if (wasPublished) {
       await notifyShiftChanged({
         entityId: user.entity.id,
@@ -520,6 +558,8 @@ export async function saveShiftAction(
     if (wasPublished && !(await canEditPublishedShift(user, existing.doctor_id))) {
       return fail(PUBLISHED_EDIT_DENIED);
     }
+    // BUG-05: a worked day can't become an off day — its hours would drop out of pay.
+    if (await attendanceOf(user, shiftId)) return fail(HAS_CHECKIN);
     ({ error } = await supabase
       .from("shifts")
       .update({ ...row, source: existing.source === "template" ? "override" : existing.source })
@@ -630,15 +670,12 @@ async function removeShift(user: CurrentUser, shiftId: string): Promise<RemoveOu
         error: "Deleting a published shift is turned off for this organisation. Turn it on in Settings > Organisation, or remove it while it is still a draft.",
       };
     }
-    const { data: attendance } = await admin
-      .from("attendance_records")
-      .select("actual_in_at")
-      .eq("entity_id", user.entity.id)
-      .eq("shift_id", shiftId)
-      .maybeSingle();
-    if (attendance?.actual_in_at) {
-      return { ok: false, error: "This shift already has a recorded check-in. Remove the attendance record first, or correct it instead of deleting the shift." };
-    }
+  }
+
+  // Draft or published (BUG-05): a doctor can self check-in to a draft shift,
+  // and deleting it would cascade the attendance away with it.
+  if (await attendanceOf(user, shiftId)) {
+    return { ok: false, error: "This shift already has a recorded check-in. Remove the attendance record first, or correct it instead of deleting the shift." };
   }
 
   await withdrawOpenRequestsForShift(user.entity.id, shiftId);

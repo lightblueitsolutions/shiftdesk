@@ -39,9 +39,16 @@ export async function record(
     backdated?: boolean;
     /** Why a typed entry was made or changed. Kept only as the latest value — its history lives in audit_logs. */
     reason?: string | null;
+    /**
+     * A recompute the server starts itself — e.g. a scheduler changed a
+     * worked shift's times (BUG-05). Written with the service role, because
+     * the person who edited the roster need not hold timesheet rights; the
+     * caller must already have authorised the change that triggered it.
+     */
+    system?: boolean;
   },
 ): Promise<string | null> {
-  const supabase = times.mode === "self" ? createAdminClient() : await createClient();
+  const supabase = times.mode === "self" || times.system ? createAdminClient() : await createClient();
   const { data: shift } = await supabase
     .from("shifts")
     .select(
