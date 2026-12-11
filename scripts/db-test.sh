@@ -30,4 +30,14 @@ for t in supabase/tests/[0-9a-z]*.test.sql; do
     echo "FAIL $t"; sed 's/^/     /' /tmp/db-test.out; status=1
   fi
 done
+# Shell tests: for behaviour one session can't show, such as concurrency.
+# They get PGHOST/PGPORT/PGUSER and DB, and exit non-zero on failure.
+for t in supabase/tests/[0-9a-z]*.test.sh; do
+  [ -e "$t" ] || continue
+  if DB="$DB" bash "$t" >/tmp/db-test.out 2>&1; then
+    echo "ok   $t"
+  else
+    echo "FAIL $t"; sed 's/^/     /' /tmp/db-test.out; status=1
+  fi
+done
 exit $status

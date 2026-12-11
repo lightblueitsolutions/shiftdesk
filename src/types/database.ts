@@ -251,6 +251,7 @@ export type Database = {
           otp_attempts: number
           otp_hash: string
           otp_verified_at: string | null
+          passphrase_tried_at: string | null
           passphrase_verified_at: string | null
           session_hash: string | null
           user_agent: string | null
@@ -267,6 +268,7 @@ export type Database = {
           otp_attempts?: number
           otp_hash: string
           otp_verified_at?: string | null
+          passphrase_tried_at?: string | null
           passphrase_verified_at?: string | null
           session_hash?: string | null
           user_agent?: string | null
@@ -283,6 +285,7 @@ export type Database = {
           otp_attempts?: number
           otp_hash?: string
           otp_verified_at?: string | null
+          passphrase_tried_at?: string | null
           passphrase_verified_at?: string | null
           session_hash?: string | null
           user_agent?: string | null
@@ -3002,6 +3005,26 @@ export type Database = {
       complete_password_change: {
         Args: never
         Returns: undefined
+      }
+      consume_otp_attempt: {
+        Args: { p_challenge_id: string; p_max: number }
+        Returns: { attempts: number; code_hash: string }[]
+      }
+      claim_otp_challenge: {
+        Args: { p_challenge_id: string }
+        Returns: boolean
+      }
+      consume_provisioning_attempt: {
+        Args: { p_challenge_id: string; p_max: number }
+        Returns: { attempts: number; otp_hash: string }[]
+      }
+      claim_provisioning_otp: {
+        Args: { p_challenge_id: string; p_session_minutes: number }
+        Returns: boolean
+      }
+      claim_provisioning_passphrase_try: {
+        Args: { p_challenge_id: string }
+        Returns: boolean
       }
       calculate_wage_period: {
         Args: { p_branch_id: string; p_month: string; p_lock?: boolean }

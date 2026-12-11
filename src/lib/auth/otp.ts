@@ -26,7 +26,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const COOKIE = "sd_otp";
 const OTP_TTL_MINUTES = 10;
+/** Guesses per challenge, across every resend of it (BUG-03: resends no longer reset the count). */
 const MAX_OTP_ATTEMPTS = 3;
+/** Wrong codes per account per hour, across challenges, before OTP sign-in pauses. */
+const MAX_OTP_FAILURES_PER_ACCOUNT_HOUR = 10;
 const MAX_SENDS_PER_CHALLENGE = 3;
 const RESEND_COOLDOWN_SECONDS = 30;
 /** Server-side cap, independent of what one browser session has done (§5). */
@@ -232,7 +235,9 @@ export async function resendOtpAction(previous: OtpState): Promise<OtpState> {
   const nextSendCount = challenge.send_count + 1;
   await admin
     .from("sign_in_otp_challenges")
-    .update({ code_hash: sha256(code), send_count: nextSendCount, attempts: 0, last_sent_at: new Date().toISOString(), ip: meta.ip })
+    // attempts is deliberately NOT reset (BUG-03): a resend used to hand an
+    // attacker three fresh guesses. The cap is per challenge, across sends.
+    .update({ code_hash: sha256(code), send_count: nextSendCount, last_sent_at: new Date().toISOString(), ip: meta.ip })
     .eq("id", challenge.id);
 
   if (challenge.target_user_id) {
@@ -268,16 +273,51 @@ export async function verifyOtpAction(previous: OtpState, formData: FormData): P
   }
 
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const expired: OtpState = {
+    ok: false,
+    stage: "identify",
+    error: "That code has expired or was tried too many times. Ask for a new code.",
+  };
 
-  if (code.length !== 6 || sha256(code) !== challenge.code_hash) {
-    const attempts = challenge.attempts + 1;
-    if (challenge.target_user_id) await auditSignInEvent(admin, "otp_failed", challenge.target_user_id);
-    if (attempts >= MAX_OTP_ATTEMPTS) {
-      await admin.from("sign_in_otp_challenges").update({ attempts, burned_at: new Date().toISOString() }).eq("id", challenge.id);
+  // Per-account ceiling across challenges, so starting over again and again
+  // can't buy unlimited guesses either.
+  if (challenge.target_user_id) {
+    const { count: recentFailures } = await admin
+      .from("sign_in_audit_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", challenge.target_user_id)
+      .eq("event", "otp_failed")
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+    if ((recentFailures ?? 0) >= MAX_OTP_FAILURES_PER_ACCOUNT_HOUR) {
+      await admin.from("sign_in_otp_challenges").update({ burned_at: new Date().toISOString() }).eq("id", challenge.id);
       await clearChallengeCookie();
-      return { ok: false, stage: "identify", error: "That code has expired or was tried too many times. Ask for a new code." };
+      // Same wording as any spent challenge, so the ceiling doesn't reveal
+      // which identities are real accounts.
+      return expired;
     }
-    await admin.from("sign_in_otp_challenges").update({ attempts }).eq("id", challenge.id);
+  }
+
+  // Spend the guess atomically BEFORE comparing (BUG-03). The read above is
+  // only a fast path: parallel requests all saw the same attempt count, and
+  // each got a free guess. consume_otp_attempt is one UPDATE ... RETURNING,
+  // so no more than MAX_OTP_ATTEMPTS comparisons can ever happen per
+  // challenge, however many requests arrive at once.
+  const { data: spent } = await admin.rpc("consume_otp_attempt", {
+    p_challenge_id: challenge.id,
+    p_max: MAX_OTP_ATTEMPTS,
+  });
+  const guess = spent?.[0];
+  if (!guess) {
+    await clearChallengeCookie();
+    return expired;
+  }
+
+  if (code.length !== 6 || sha256(code) !== guess.code_hash) {
+    if (challenge.target_user_id) await auditSignInEvent(admin, "otp_failed", challenge.target_user_id);
+    if (guess.attempts >= MAX_OTP_ATTEMPTS) {
+      await clearChallengeCookie();
+      return expired;
+    }
     return {
       ok: false,
       stage: "code",
@@ -300,6 +340,14 @@ export async function verifyOtpAction(previous: OtpState, formData: FormData): P
     };
   }
 
+  // Only one request may turn a right code into a session, even if two
+  // arrive together with it.
+  const { data: claimed } = await admin.rpc("claim_otp_challenge", { p_challenge_id: challenge.id });
+  if (!claimed) {
+    await clearChallengeCookie();
+    return expired;
+  }
+
   const { data: user } = await admin.from("users").select("email").eq("id", challenge.target_user_id).maybeSingle();
   if (!user) {
     return { ok: false, stage: "identify", error: "That code has expired or was tried too many times. Ask for a new code." };
@@ -320,10 +368,6 @@ export async function verifyOtpAction(previous: OtpState, formData: FormData): P
     return { ok: false, stage: "identify", error: "Sign-in is unavailable. Please try again." };
   }
 
-  await admin
-    .from("sign_in_otp_challenges")
-    .update({ verified_at: new Date().toISOString(), consumed_at: new Date().toISOString() })
-    .eq("id", challenge.id);
   await auditSignInEvent(admin, "otp_verified", challenge.target_user_id);
   await clearChallengeCookie();
 
