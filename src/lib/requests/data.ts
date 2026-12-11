@@ -203,7 +203,7 @@ export type OfferRow = {
   note: string | null;
   expiresAt: string;
   createdAt: string;
-  claims: { doctorId: string; name: string; status: "pending" | "won" | "lost" | "withdrawn"; claimedAt: string }[];
+  claims: { doctorId: string; name: string; status: "pending" | "won" | "lost" | "withdrawn" | "rejected"; claimedAt: string }[];
 };
 
 const OFFER_COLUMNS =
