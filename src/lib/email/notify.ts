@@ -437,6 +437,8 @@ export async function notifyLateCheckinAlert(params: {
   entityId: string;
   branchId: string;
   doctorId: string;
+  /** The shift whose check-in crossed the threshold; marked once the alert is claimed. */
+  shiftId: string;
   workDate: string;
   lateMinutes: number;
 }): Promise<void> {
@@ -472,6 +474,28 @@ export async function notifyLateCheckinAlert(params: {
   ]);
 
   if (count !== occurrences || !recipient?.email || !doctor) return;
+
+  // BUG-18: one alert per doctor, branch and month. Skip if any check-in this
+  // month already carried it, then claim this row before sending, so two
+  // overlapping saves can't both send.
+  const { count: alreadySent } = await supabase
+    .from("attendance_records")
+    .select("id", { count: "exact", head: true })
+    .eq("entity_id", params.entityId)
+    .eq("doctor_id", params.doctorId)
+    .eq("branch_id", params.branchId)
+    .not("late_alert_sent_at", "is", null)
+    .gte("work_date", monthStart)
+    .lt("work_date", nextMonth.toISOString().slice(0, 10));
+  if (alreadySent) return;
+  const { data: claimed } = await supabase
+    .from("attendance_records")
+    .update({ late_alert_sent_at: new Date().toISOString() })
+    .eq("shift_id", params.shiftId)
+    .eq("entity_id", params.entityId)
+    .is("late_alert_sent_at", null)
+    .select("id");
+  if (!claimed?.length) return;
 
   await sendEmail({
     to: recipient.email,
