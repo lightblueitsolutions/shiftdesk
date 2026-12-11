@@ -2789,18 +2789,21 @@ export type Database = {
       }
       sign_in_password_attempts: {
         Row: {
+          cleared_at: string | null
           created_at: string
           id: string
           identity_hash: string
           ip: string | null
         }
         Insert: {
+          cleared_at?: string | null
           created_at?: string
           id?: string
           identity_hash: string
           ip?: string | null
         }
         Update: {
+          cleared_at?: string | null
           created_at?: string
           id?: string
           identity_hash?: string
@@ -3033,6 +3036,20 @@ export type Database = {
       can_manage_user: {
         Args: { p_user_id: string }
         Returns: boolean
+      }
+      clear_password_attempts: {
+        Args: { p_ids: string[] }
+        Returns: undefined
+      }
+      register_password_attempt: {
+        Args: {
+          p_ip: string | null
+          p_keys: string[]
+          p_max: number
+          p_max_per_ip: number
+          p_window_minutes: number
+        }
+        Returns: string[] | null
       }
       calculate_wage_period: {
         Args: { p_branch_id: string; p_month: string; p_lock?: boolean }
