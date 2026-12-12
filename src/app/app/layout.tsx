@@ -8,8 +8,11 @@ import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigatio
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Session-dependent: this route reads the auth cookie, so it cannot be
- * prerendered. Everything it renders is specific to the signed-in user.
+ * Opts this segment out of Next's instant-navigation validation, so moving
+ * into /app blocks on the server instead of being flagged for not having a
+ * static shell. It does not make the route dynamic: that comes from
+ * `connection()` in the Supabase client and `getCurrentUser`, which must run
+ * before anything reads the clock.
  */
 export const instant = false;
 
