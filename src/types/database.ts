@@ -1157,6 +1157,7 @@ export type Database = {
           rounding_rules: Json
           mfa_required: boolean
           onboarding_dismissed_at: string | null
+          mcp_enabled: boolean
           org_id: number
           pan: string | null
           push_notifications_master_enabled: boolean
@@ -1203,6 +1204,7 @@ export type Database = {
           rounding_rules?: Json
           mfa_required?: boolean
           onboarding_dismissed_at?: string | null
+          mcp_enabled?: boolean
           org_id?: number
           pan?: string | null
           push_notifications_master_enabled?: boolean
@@ -1249,6 +1251,7 @@ export type Database = {
           rounding_rules?: Json
           mfa_required?: boolean
           onboarding_dismissed_at?: string | null
+          mcp_enabled?: boolean
           org_id?: number
           pan?: string | null
           push_notifications_master_enabled?: boolean
