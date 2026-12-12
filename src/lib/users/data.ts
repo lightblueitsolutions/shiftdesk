@@ -29,10 +29,21 @@ export type UserDetail = {
   isApprover: boolean;
   isActive: boolean;
   branchIds: string[];
+  /** §5.7: whether this user currently signs in with a second factor. */
+  twoFactorOn: boolean;
+  /** §5.7: whether the user may turn two_factor_on off themselves (only live under an "optional" role). */
+  twoFactorLocked: boolean;
 };
 
 /** grantable: the signed-in user holds every permission of the role (BUG-04). */
-export type RoleOption = { id: string; name: string; grantable: boolean };
+export type RoleOption = {
+  id: string;
+  name: string;
+  grantable: boolean;
+  /** §5.7: this role's two-factor mode, shown on the User Master form to decide which 2FA fields apply. */
+  twoFactorMode: TwoFactorMode;
+  twoFactorUserCanDisable: boolean;
+};
 export type BranchOption = { id: string; name: string; isActive: boolean };
 
 export const USERS_PAGE_SIZE = 50;
@@ -112,7 +123,9 @@ export async function getUser(id: string): Promise<UserDetail | null> {
   const [{ data: user }, { data: links }] = await Promise.all([
     supabase
       .from("users")
-      .select("id, username, email, full_name, phone, employee_id, role_id, is_entity_admin, is_approver, is_active")
+      .select(
+        "id, username, email, full_name, phone, employee_id, role_id, is_entity_admin, is_approver, is_active, two_factor_on, two_factor_locked",
+      )
       .eq("id", id)
       .maybeSingle(),
     supabase.from("user_branches").select("branch_id").eq("user_id", id),
@@ -132,16 +145,23 @@ export async function getUser(id: string): Promise<UserDetail | null> {
     isApprover: user.is_approver,
     isActive: user.is_active,
     branchIds: (links ?? []).map((l) => l.branch_id),
+    twoFactorOn: user.two_factor_on,
+    twoFactorLocked: user.two_factor_locked,
   };
 }
 
 export async function listRoleOptions(actor: Grantor): Promise<RoleOption[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("roles").select("id, name, role_permissions(permission_code)").order("name");
+  const { data } = await supabase
+    .from("roles")
+    .select("id, name, two_factor_mode, two_factor_user_can_disable, role_permissions(permission_code)")
+    .order("name");
   return (data ?? []).map((r) => ({
     id: r.id,
     name: r.name,
     grantable: roleWithinActor(actor, (r.role_permissions ?? []).map((p) => p.permission_code)),
+    twoFactorMode: r.two_factor_mode as TwoFactorMode,
+    twoFactorUserCanDisable: r.two_factor_user_can_disable,
   }));
 }
 
@@ -165,12 +185,26 @@ export type RoleListRow = {
   userCount: number;
 };
 
+/** §5.7. */
+export type TwoFactorMode = "off" | "optional" | "mandatory";
+/** §5.7. Kept open-ended (not a literal union) because the database CHECK on
+ * roles.two_factor_mode is the only place "off"/"optional"/"mandatory" is
+ * enforced — allowed values for two_factor_methods are checked in
+ * application code only (see the migration), so a server row with a method
+ * this build doesn't know about should not crash the page, just be ignored
+ * by the UI. */
+export type TwoFactorMethod = "email" | "authenticator";
+
 export type RoleDetail = {
   id: string;
   name: string;
   description: string | null;
   isSystem: boolean;
   permissionCodes: string[];
+  twoFactorMode: TwoFactorMode;
+  twoFactorMethods: TwoFactorMethod[];
+  twoFactorRememberDays: number;
+  twoFactorUserCanDisable: boolean;
 };
 
 export type PermissionGroup = {
@@ -206,7 +240,13 @@ export async function getRole(id: string): Promise<RoleDetail | null> {
   const supabase = await createClient();
 
   const [{ data: role }, { data: grants }] = await Promise.all([
-    supabase.from("roles").select("id, name, description, is_system").eq("id", id).maybeSingle(),
+    supabase
+      .from("roles")
+      .select(
+        "id, name, description, is_system, two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable",
+      )
+      .eq("id", id)
+      .maybeSingle(),
     supabase.from("role_permissions").select("permission_code").eq("role_id", id),
   ]);
 
@@ -218,6 +258,10 @@ export async function getRole(id: string): Promise<RoleDetail | null> {
     description: role.description,
     isSystem: role.is_system,
     permissionCodes: (grants ?? []).map((g) => g.permission_code),
+    twoFactorMode: role.two_factor_mode as TwoFactorMode,
+    twoFactorMethods: (role.two_factor_methods ?? []) as TwoFactorMethod[],
+    twoFactorRememberDays: role.two_factor_remember_days,
+    twoFactorUserCanDisable: role.two_factor_user_can_disable,
   };
 }
 

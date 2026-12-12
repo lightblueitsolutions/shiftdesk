@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +47,16 @@ export function UserForm({
   // values travel as hidden fields instead.
   const lockSelf = isSelf;
   const lockApprover = lockSelf || !(actorIsEntityAdmin || actorIsApprover);
+
+  // §5.7, creator-facing fields only — the self-service screen and the
+  // actual sign-in challenge are a follow-up PR (see this PR's body).
+  // Tracked as state so picking a different role immediately shows the
+  // right combination of controls; the server re-derives the real values
+  // from the chosen role's mode regardless of what travels in the form.
+  const [roleId, setRoleId] = useState(val("roleId", user?.roleId));
+  const roleMode = roles.find((r) => r.id === roleId)?.twoFactorMode ?? "off";
+  const twoFactorOn = flag("twoFactorOn", user?.twoFactorOn ?? false);
+  const twoFactorLocked = flag("twoFactorLocked", user?.twoFactorLocked ?? false);
 
   return (
     <form
@@ -114,7 +124,13 @@ export function UserForm({
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <Field label="Role" error={err("roleId")}>
             {(p) => (
-              <Select {...p} name={lockSelf ? undefined : "roleId"} defaultValue={val("roleId", user?.roleId)} disabled={isPending || lockSelf}>
+              <Select
+                {...p}
+                name={lockSelf ? undefined : "roleId"}
+                value={roleId}
+                onChange={(e) => setRoleId(e.target.value)}
+                disabled={isPending || lockSelf}
+              >
                 <option value="">No role</option>
                 {roles.map((r) => (
                   // A role with permissions you don't hold can't be given (BUG-04);
@@ -186,6 +202,40 @@ export function UserForm({
             )}
           </fieldset>
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Two-factor</CardTitle>
+          <CardDescription>
+            {roleMode === "off"
+              ? "This role has two-factor switched off — nothing to set here. Change it on the role to turn this on."
+              : roleMode === "mandatory"
+                ? "This role requires two-factor for everyone in it. Fixed on, fixed locked — set on Role Master, not here."
+                : "This role makes two-factor optional. Choose it for this person below."}
+          </CardDescription>
+        </CardHeader>
+        {roleMode === "off" ? null : (
+          <CardContent className="flex flex-col gap-3">
+            <Toggle
+              name="twoFactorOn"
+              label="Two-factor on"
+              hint="This person needs a second step to sign in."
+              defaultChecked={twoFactorOn}
+              disabled={isPending || roleMode === "mandatory"}
+              hiddenValue={roleMode === "mandatory" ? true : undefined}
+            />
+            {roleMode === "mandatory" ? null : (
+              <Toggle
+                name="twoFactorLocked"
+                label="They may not turn it off themselves"
+                hint="Leave unticked to let them disable it later from their own account. Part 2 of §5.7 builds that screen."
+                defaultChecked={twoFactorLocked}
+                disabled={isPending}
+              />
+            )}
+          </CardContent>
+        )}
       </Card>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

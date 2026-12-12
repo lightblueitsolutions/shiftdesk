@@ -2143,6 +2143,10 @@ export type Database = {
           id: string
           is_system: boolean
           name: string
+          two_factor_mode: string
+          two_factor_methods: string[]
+          two_factor_remember_days: number
+          two_factor_user_can_disable: boolean
           updated_at: string
         }
         Insert: {
@@ -2152,6 +2156,10 @@ export type Database = {
           id?: string
           is_system?: boolean
           name: string
+          two_factor_mode?: string
+          two_factor_methods?: string[]
+          two_factor_remember_days?: number
+          two_factor_user_can_disable?: boolean
           updated_at?: string
         }
         Update: {
@@ -2161,6 +2169,10 @@ export type Database = {
           id?: string
           is_system?: boolean
           name?: string
+          two_factor_mode?: string
+          two_factor_methods?: string[]
+          two_factor_remember_days?: number
+          two_factor_user_can_disable?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -2875,6 +2887,10 @@ export type Database = {
           password_changed_at: string | null
           phone: string | null
           role_id: string | null
+          two_factor_locked: boolean
+          two_factor_on: boolean
+          two_factor_totp_confirmed_at: string | null
+          two_factor_totp_secret: string | null
           updated_at: string
           username: string
         }
@@ -2893,6 +2909,10 @@ export type Database = {
           password_changed_at?: string | null
           phone?: string | null
           role_id?: string | null
+          two_factor_locked?: boolean
+          two_factor_on?: boolean
+          two_factor_totp_confirmed_at?: string | null
+          two_factor_totp_secret?: string | null
           updated_at?: string
           username: string
         }
@@ -2911,6 +2931,10 @@ export type Database = {
           password_changed_at?: string | null
           phone?: string | null
           role_id?: string | null
+          two_factor_locked?: boolean
+          two_factor_on?: boolean
+          two_factor_totp_confirmed_at?: string | null
+          two_factor_totp_secret?: string | null
           updated_at?: string
           username?: string
         }
@@ -2927,6 +2951,41 @@ export type Database = {
             columns: ["entity_id", "role_id"]
             isOneToOne: false
             referencedRelation: "roles"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
+      two_factor_backup_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          entity_id: string
+          id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          created_at?: string
+          entity_id: string
+          id?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          entity_id?: string
+          id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_backup_codes_user_fkey"
+            columns: ["entity_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["entity_id", "id"]
           },
         ]
