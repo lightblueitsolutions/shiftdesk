@@ -30,6 +30,7 @@ export type TopBarProps = {
   /** Same feed as the dashboard's Notifications tile (§9.2): last 7 days, newest first. */
   notifications: NotificationItem[];
   timeZone: string;
+  showMcp: boolean;
   navOpen: boolean;
   navId: string;
   onOpenNav: () => void;
@@ -121,6 +122,7 @@ export function TopBar({
   canViewAllBranches,
   notifications,
   timeZone,
+  showMcp,
   navOpen,
   navId,
   onOpenNav,
@@ -226,6 +228,7 @@ export function TopBar({
             </div>
             <div className="mx-1 my-1 h-px bg-border" />
             <PanelLink link={{ label: "Change Password", href: "/change-password", permission: "" }} pathname={pathname} />
+            {showMcp ? <PanelLink link={{ label: "MCP", href: "/app/mcp", permission: "" }} pathname={pathname} /> : null}
             {/* Without organisation settings the gear lands on Branches; say so rather than "Settings" (audit 2.20). */}
             {admin ? (
               <PanelLink

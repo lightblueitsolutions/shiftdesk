@@ -27,6 +27,8 @@ type AppShellProps = {
   canViewAllBranches: boolean;
   notifications: NotificationItem[];
   timeZone: string;
+  /** Whether to show the account menu's MCP entry. */
+  showMcp: boolean;
   children: React.ReactNode;
 };
 

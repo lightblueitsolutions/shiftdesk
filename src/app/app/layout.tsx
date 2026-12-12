@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { SubscriptionBanner } from "@/components/app-shell/subscription-banner";
-import { canSelf, getCurrentUser, requiresSecondFactor } from "@/lib/auth/session";
+import { canSelf, canUseMcp, getCurrentUser, requiresSecondFactor } from "@/lib/auth/session";
 import { secondFactorAlreadyCleared } from "@/lib/auth/two-factor";
 import { getSelectedBranchId } from "@/lib/branches/selection";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
@@ -78,6 +78,7 @@ export default async function AppLayout({
       canViewAllBranches={canViewAllBranches}
       notifications={notifications}
       timeZone={user.entity.timezone}
+      showMcp={canUseMcp(user)}
     >
       <SubscriptionBanner status={user.entity.subscriptionStatus} graceUntil={user.entity.graceUntil} />
       {children}
