@@ -3,6 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
 
+import { currentBearerToken } from "@/lib/supabase/bearer";
 import { createClient } from "@/lib/supabase/server";
 
 export type CurrentUser = {
@@ -67,7 +68,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Verified locally against the project's asymmetric signing key, so no
   // auth-server round trip. Every query below still runs under RLS with the
   // same token, so a forged or expired one gets nothing back.
-  const { data: auth } = await supabase.auth.getClaims();
+  // An AI-connector request carries its token in a header, not a cookie, so
+  // there is no stored session to read it from.
+  const { data: auth } = await supabase.auth.getClaims(currentBearerToken() ?? undefined);
   const authUserId = auth?.claims.sub;
   if (!authUserId) return null;
 

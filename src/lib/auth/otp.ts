@@ -14,6 +14,7 @@ import { sendEmail } from "@/lib/email/resend";
 import { emailShell } from "@/lib/email/template";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 /**
  * Email OTP sign-in (sign-in-flow-standard.md §3-5).
@@ -388,5 +389,5 @@ export async function verifyOtpAction(previous: OtpState, formData: FormData): P
     redirect("/verify-2fa");
   }
 
-  redirect("/app");
+  redirect(await afterSignInPath());
 }

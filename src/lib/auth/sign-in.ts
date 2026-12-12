@@ -9,6 +9,7 @@ import { secondFactorAlreadyCleared } from "@/lib/auth/two-factor";
 import { setFirstFactorCookie } from "@/lib/auth/two-factor-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 export type SignInResult = { ok: true } | { ok: false; error: string };
 
@@ -101,5 +102,5 @@ export async function signInFormAction(
     redirect("/verify-2fa");
   }
 
-  redirect("/app");
+  redirect(await afterSignInPath());
 }

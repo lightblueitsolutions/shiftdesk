@@ -9,6 +9,7 @@ import { signOut } from "@/lib/auth/sign-out";
 import { twoFactorGateStatus } from "@/lib/auth/two-factor-policy";
 
 import { VerifyTwoFactorCard } from "./verify-two-factor-card";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 export const instant = false;
 
@@ -24,7 +25,7 @@ export default async function VerifyTwoFactorPage() {
   if (!user) redirect("/sign-in");
 
   const status = await twoFactorGateStatus(user);
-  if (!status.pending) redirect("/app");
+  if (!status.pending) redirect(await afterSignInPath());
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-gradient-to-b from-primary/10 via-background to-background px-4 py-12">

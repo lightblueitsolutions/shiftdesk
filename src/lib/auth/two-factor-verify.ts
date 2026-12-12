@@ -16,6 +16,7 @@ import { sendEmail } from "@/lib/email/resend";
 import { emailShell } from "@/lib/email/template";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -168,5 +169,5 @@ export async function verifySecondFactorAction(
   }
 
   await markSecondFactorCleared(user.userId, user.entity.id, { remember, rememberDays: user.twoFactor.rememberDays });
-  redirect("/app");
+  redirect(await afterSignInPath());
 }
