@@ -13,6 +13,9 @@ on:
     branches: [main]
     paths:
       - "supabase/migrations/**"
+  # Manual re-run, e.g. to verify a workflow-only fix (no migration file
+  # change) without waiting for the next migration PR to merge.
+  workflow_dispatch: {}
 
 permissions:
   contents: read
