@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import type { NavMenu } from "@/lib/navigation";
+import type { NotificationItem } from "@/lib/notifications/data";
 import { cn } from "@/lib/utils";
 
 import { ShiftPayPreview } from "@/components/shift-pay-preview";
@@ -24,6 +25,8 @@ type AppShellProps = {
   branches: BranchOption[];
   selectedBranchId: string | null;
   canViewAllBranches: boolean;
+  notifications: NotificationItem[];
+  timeZone: string;
   children: React.ReactNode;
 };
 

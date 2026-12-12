@@ -5,6 +5,7 @@ import { SubscriptionBanner } from "@/components/app-shell/subscription-banner";
 import { canSelf, getCurrentUser } from "@/lib/auth/session";
 import { getSelectedBranchId } from "@/lib/branches/selection";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
+import { recentNotifications } from "@/lib/notifications/data";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -24,11 +25,14 @@ export default async function AppLayout({
   // The branch list needs only the session cookie, not the profile, so it is
   // fetched alongside the user rather than after it. RLS returns nothing to a
   // signed-out caller, who is redirected below anyway.
-  const [user, { data: branches }] = await Promise.all([
+  const [user, { data: branches }, notifications] = await Promise.all([
     getCurrentUser(),
     createClient().then((supabase) =>
       supabase.from("branches").select("id, short_name, branch_code").eq("is_active", true).order("short_name"),
     ),
+    // Reuses the dashboard tile's own data source (audit §9.2): same
+    // RLS-scoped query, just surfaced in the top bar on every page too.
+    recentNotifications(),
   ]);
   if (!user) redirect("/sign-in");
   // Blueprint §6: an administrator-issued password must be replaced before
@@ -60,6 +64,8 @@ export default async function AppLayout({
       branches={branchOptions}
       selectedBranchId={selectedBranchId}
       canViewAllBranches={canViewAllBranches}
+      notifications={notifications}
+      timeZone={user.entity.timezone}
     >
       <SubscriptionBanner status={user.entity.subscriptionStatus} graceUntil={user.entity.graceUntil} />
       {children}
