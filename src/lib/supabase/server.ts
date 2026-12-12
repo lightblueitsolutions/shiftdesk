@@ -1,8 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import type { Database } from "@/types/database";
+
+import { currentBearerToken } from "./bearer";
 
 /**
  * Supabase client for Server Components, Route Handlers and Server Actions.
@@ -15,6 +18,19 @@ export async function createClient() {
   // render (prefetch/runtime stage), where that read is an error, so wait
   // for the actual request before any query can start.
   await connection();
+
+  const bearer = currentBearerToken();
+  if (bearer) {
+    return createSupabaseClient<Database>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        global: { headers: { Authorization: `Bearer ${bearer}` } },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      },
+    );
+  }
+
   const cookieStore = await cookies();
 
   return createServerClient<Database>(
