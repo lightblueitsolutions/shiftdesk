@@ -45,6 +45,8 @@ export type CurrentUser = {
     subscriptionStatus: "active" | "grace" | "suspended" | "cancelled";
     /** Last day of the grace period, when the subscription is in grace. */
     graceUntil: string | null;
+    /** Settings > MCP: whether this organisation's users may connect AI apps. */
+    mcpEnabled: boolean;
   };
 };
 
@@ -77,7 +79,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, two_factor_on, two_factor_locked, two_factor_totp_confirmed_at, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until), roles(two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, two_factor_on, two_factor_locked, two_factor_totp_confirmed_at, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until, mcp_enabled), roles(two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -133,6 +135,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       currencyCode: data.entities.currency_code || "INR",
       subscriptionStatus: data.entities.subscription_status,
       graceUntil: data.entities.grace_until,
+      mcpEnabled: data.entities.mcp_enabled,
     },
   };
 });
@@ -140,6 +143,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 /** §5.7: whether this user must clear a second factor to use the app at all. */
 export function requiresSecondFactor(user: CurrentUser): boolean {
   return user.twoFactor.mode === "mandatory" || (user.twoFactor.mode === "optional" && user.twoFactor.on);
+}
+
+/** Whether this login may connect an AI app over MCP: the organisation switch and the role's "MCP" permission. */
+export function canUseMcp(user: CurrentUser): boolean {
+  return user.entity.mcpEnabled && can(user, "mcp.use");
 }
 
 /** Whether the user may see something gated by `code`. */

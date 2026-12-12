@@ -3,7 +3,7 @@ import "server-only";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { can, canSelf, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
+import { can, canSelf, canUseMcp, getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { addDays, todayIn } from "@/lib/dates";
 import { listLeave } from "@/lib/leave/data";
 import { doctorDays } from "@/lib/me/data";
@@ -33,6 +33,7 @@ async function withUser(fn: (user: CurrentUser) => Promise<ToolResult>): Promise
   const user = await getCurrentUser();
   if (!user) return fail("This ShiftDesk login is not active. Reconnect the app and sign in again.");
   if (user.mustChangePassword) return fail("Sign in to ShiftDesk in a browser and change your password first.");
+  if (!canUseMcp(user)) return fail("MCP is turned off for this login. Ask your ShiftDesk administrator.");
   return fn(user);
 }
 

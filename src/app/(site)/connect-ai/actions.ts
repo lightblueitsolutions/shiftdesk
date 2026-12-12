@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { rememberReturnTo } from "@/lib/auth/return-to";
-import { getCurrentUser } from "@/lib/auth/session";
+import { canUseMcp, getCurrentUser } from "@/lib/auth/session";
 import { signInStep } from "./sign-in-step";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,9 +29,15 @@ export async function decideConnection(formData: FormData) {
   const id = authorizationId(formData);
   if ((await signInStep()) !== "done") throw new Error("Finish signing in first.");
 
+  const approve = formData.get("decision") === "approve";
+  if (approve) {
+    const user = await getCurrentUser();
+    if (!user || !canUseMcp(user)) throw new Error("MCP is turned off for this login.");
+  }
+
   const supabase = await createClient();
   const { data, error } =
-    formData.get("decision") === "approve"
+    approve
       ? await supabase.auth.oauth.approveAuthorization(id)
       : await supabase.auth.oauth.denyAuthorization(id);
   if (error || !data) throw new Error(error?.message ?? "Could not complete the connection.");
