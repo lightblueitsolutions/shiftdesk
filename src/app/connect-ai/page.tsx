@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Connect an AI app" };
  * signs in as usual and approves; the app then gets a token for this one
  * login, so it can never reach more than the login itself could.
  */
-export default async function ConsentPage({ searchParams }: PageProps<"/mcp/connect">) {
+export default async function ConsentPage({ searchParams }: PageProps<"/connect-ai">) {
   const { authorization_id } = await searchParams;
   const id = typeof authorization_id === "string" && /^[A-Za-z0-9_-]+$/.test(authorization_id) ? authorization_id : null;
   if (!id) return <Shell title="This link is not valid" description="Start the connection again from your AI app." />;

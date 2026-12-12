@@ -9,7 +9,7 @@ const COOKIE = "sd_return_to";
  * would make this cookie an open redirect after sign-in.
  */
 function isAllowed(path: string): boolean {
-  return /^\/mcp\/connect\?authorization_id=[A-Za-z0-9_-]+$/.test(path);
+  return /^\/connect-ai\?authorization_id=[A-Za-z0-9_-]+$/.test(path);
 }
 
 /** Remembers where to send the user once sign-in (and any second factor) is done. */
