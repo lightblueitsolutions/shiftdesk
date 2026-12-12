@@ -12,7 +12,8 @@ name: Sentry poll
 
 on:
   schedule:
-    - cron: "17 */8 * * *"
+    # 02:30, 10:30, 18:30 UTC = 8 AM, 4 PM, midnight India time (GitHub cron is UTC only).
+    - cron: "30 2,10,18 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
