@@ -2990,6 +2990,129 @@ export type Database = {
           },
         ]
       }
+      two_factor_login_challenges: {
+        Row: {
+          attempts: number
+          burned_at: string | null
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          entity_id: string
+          expires_at: string
+          id: string
+          last_sent_at: string
+          send_count: number
+          session_hash: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          burned_at?: string | null
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          entity_id: string
+          expires_at: string
+          id?: string
+          last_sent_at?: string
+          send_count?: number
+          session_hash: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          burned_at?: string | null
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          entity_id?: string
+          expires_at?: string
+          id?: string
+          last_sent_at?: string
+          send_count?: number
+          session_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_login_challenges_user_fkey"
+            columns: ["entity_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
+      two_factor_remembered_devices: {
+        Row: {
+          created_at: string
+          device_hash: string
+          entity_id: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_hash: string
+          entity_id: string
+          expires_at: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_hash?: string
+          entity_id?: string
+          expires_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_remembered_devices_user_fkey"
+            columns: ["entity_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
+      two_factor_session_verifications: {
+        Row: {
+          created_at: string
+          entity_id: string
+          expires_at: string
+          id: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          expires_at: string
+          id?: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_session_verifications_user_fkey"
+            columns: ["entity_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["entity_id", "id"]
+          },
+        ]
+      }
       wage_periods: {
         Row: {
           branch_id: string
@@ -3115,6 +3238,26 @@ export type Database = {
       complete_password_change: {
         Args: never
         Returns: undefined
+      }
+      begin_totp_setup: {
+        Args: { p_secret_encrypted: string }
+        Returns: undefined
+      }
+      confirm_totp_setup: {
+        Args: never
+        Returns: undefined
+      }
+      disable_two_factor_self: {
+        Args: never
+        Returns: undefined
+      }
+      admin_reset_two_factor: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      consume_two_factor_login_attempt: {
+        Args: { p_challenge_id: string; p_max: number }
+        Returns: { attempts: number; code_hash: string; id: string }[]
       }
       consume_otp_attempt: {
         Args: { p_challenge_id: string; p_max: number }

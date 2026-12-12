@@ -398,6 +398,40 @@ export async function resetPasswordAction(
   };
 }
 
+// ---------------------------------------------------------------- reset two-factor (§5.7)
+
+/**
+ * Clears a user's two-factor setup entirely — authenticator secret,
+ * confirmation, backup codes, and the on/off flag — so they go through
+ * setup again from scratch. For someone who lost their phone, or whose
+ * authenticator app otherwise needs a clean slate.
+ *
+ * The write itself runs through `admin_reset_two_factor`, a SECURITY
+ * DEFINER function (20261212110000_two_factor_sign_in_part2.sql) rather than
+ * two separate RLS-protected calls: it touches both `users` and
+ * `two_factor_backup_codes` for a row that is not the caller's own, and the
+ * audit's clash decision on writes like that is one checked database
+ * function, not ad-hoc client calls. `users` already carries the audit
+ * trigger (20261115190000_activity_log_triggers.sql), so the resulting
+ * change to the target's two_factor_* columns is logged the same way any
+ * other admin edit to a user row is.
+ */
+export async function resetTwoFactorAction(userId: string): Promise<FormState> {
+  const actor = await requireManager();
+  if (isFormState(actor)) return actor;
+
+  if (userId === actor.userId) {
+    return { ok: false, error: "Reset your own two-factor setup from your profile, not here." };
+  }
+  if (!(await canManage(userId))) return { ok: false, error: OUTRANKED };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_reset_two_factor", { p_user_id: userId });
+  if (error) return { ok: false, error: explain(error, "Could not reset two-factor authentication") };
+
+  return { ok: true, message: "Two-factor authentication reset. They will set it up again the next time it's required." };
+}
+
 // ---------------------------------------------------------------- change username
 
 const usernameChangeSchema = z.object({ username });

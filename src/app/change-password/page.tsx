@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { signOut } from "@/lib/auth/sign-out";
 
 import { ChangePasswordForm } from "./change-password-form";
+import { TwoFactorSettings } from "./two-factor-settings";
 
 export const instant = false;
 
@@ -40,6 +41,13 @@ export default async function ChangePasswordPage() {
           </form>
         </CardContent>
       </Card>
+      <TwoFactorSettings
+        mode={user.twoFactor.mode}
+        on={user.twoFactor.on}
+        totpConfirmed={user.twoFactor.totpConfirmed}
+        selfCanDisable={user.twoFactor.selfCanDisable}
+        isEntityAdmin={user.isEntityAdmin}
+      />
       <div className="flex flex-col gap-2">
         <SupportLink />
       </div>

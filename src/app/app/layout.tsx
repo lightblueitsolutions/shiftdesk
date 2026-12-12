@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { SubscriptionBanner } from "@/components/app-shell/subscription-banner";
-import { canSelf, getCurrentUser } from "@/lib/auth/session";
+import { canSelf, getCurrentUser, requiresSecondFactor } from "@/lib/auth/session";
+import { secondFactorAlreadyCleared } from "@/lib/auth/two-factor";
 import { getSelectedBranchId } from "@/lib/branches/selection";
 import { ADMIN_MENU, NAV_MENU, visibleMenu, type NavMenu } from "@/lib/navigation";
 import { recentNotifications } from "@/lib/notifications/data";
@@ -39,6 +40,17 @@ export default async function AppLayout({
   // anything else. Enforced here, in the layout, so no module page can be
   // reached around it.
   if (user.mustChangePassword) redirect("/change-password");
+
+  // §5.7: a second factor that is not yet cleared for this sign-in blocks
+  // every module page the same way an unset password does, above — checked
+  // here so no route under /app can be reached around it, including one
+  // typed directly into the address bar. requiresSecondFactor is false for
+  // every user today (two_factor_on defaults to false, every role's
+  // two_factor_mode defaults to 'off'), so this is a no-op for the existing
+  // population.
+  if (requiresSecondFactor(user) && !(await secondFactorAlreadyCleared(user.userId))) {
+    redirect("/verify-2fa");
+  }
 
   // RLS already limits the branch list to the ones the user may see, so the
   // count is theirs rather than the entity's.

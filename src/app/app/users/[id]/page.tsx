@@ -9,6 +9,7 @@ import { getUser, listBranchOptions, listRoleOptions } from "@/lib/users/data";
 import { UserForm } from "../user-form";
 import { ChangeUsername } from "./change-username";
 import { ResetPassword } from "./reset-password";
+import { ResetTwoFactor } from "./reset-two-factor";
 
 export const instant = false;
 
@@ -59,6 +60,7 @@ export default async function EditUserPage({ params }: PageProps<"/app/users/[id
             <>
               <ChangeUsername userId={user.id} username={user.username} />
               <ResetPassword userId={user.id} />
+              <ResetTwoFactor userId={user.id} />
             </>
           )}
         </>
