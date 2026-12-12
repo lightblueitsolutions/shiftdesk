@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { PRODUCT_NAME, TAGLINE } from "@/lib/brand";
 
 import { SignInCard } from "./sign-in-card";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 /**
  * Session-dependent: this route reads the auth cookie, so it cannot be
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: `Login to ${PRODUCT_NAME}` };
  * back to this page, they see the identical plain sign-in screen.
  */
 export default async function SignInPage() {
-  if (await getCurrentUser()) redirect("/app");
+  if (await getCurrentUser()) redirect(await afterSignInPath());
 
   return (
     <main className="grid flex-1 lg:min-h-[calc(100dvh-80px)] lg:grid-cols-2">

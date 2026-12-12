@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { fieldErrors, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
+import { afterSignInPath } from "@/lib/auth/return-to";
 
 const schema = z
   .object({
@@ -61,5 +62,5 @@ export async function changePasswordAction(
     return { ok: false, error: `Your password was changed, but we could not record it: ${flagError.message}` };
   }
 
-  redirect("/app");
+  redirect(await afterSignInPath());
 }
