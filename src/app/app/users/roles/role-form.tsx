@@ -35,9 +35,13 @@ export function RoleForm({
   const failed = state && !state.ok ? state : null;
   const readOnly = Boolean(role?.isSystem);
   const chosen = new Set(
-    failed?.values ? echoedList(failed.values, "permissionCodes") : (role?.permissionCodes ?? copyFrom?.permissionCodes ?? []),
+    failed?.values ? echoedList(failed.values, "permissionCodes") : (role?.permissionCodes ?? copyFrom?.permissionCodes ?? ["mcp.use"]),
   );
   const canGrant = (code: string) => grantable === "all" || grantable.includes(code);
+  // MCP has its own card below, editable even on a template role, so it stays out of the grid.
+  const gridGroups = groups
+    .map((g) => ({ ...g, permissions: g.permissions.filter((p) => p.code !== "mcp.use") }))
+    .filter((g) => g.permissions.length > 0);
 
   // §5.7. The one part of a built-in template role a tenant may still edit —
   // same exception shape as PermissionGrid's own readOnly prop, just never
@@ -97,7 +101,29 @@ export function RoleForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <PermissionGrid groups={groups} initial={[...chosen]} canGrant={canGrant} readOnly={readOnly} />
+          <PermissionGrid groups={gridGroups} initial={[...chosen]} canGrant={canGrant} readOnly={readOnly} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">MCP</CardTitle>
+          <CardDescription>
+            Lets people in this role connect an AI app (Claude, ChatGPT and others) to their own login. The AI can only see what
+            this role can see.{readOnly ? " Can be set here directly, even on a built-in template role." : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="mcpUse"
+              defaultChecked={chosen.has("mcp.use")}
+              disabled={isPending || !canGrant("mcp.use")}
+              className="size-4 accent-primary"
+            />
+            <span className="font-medium">Allow MCP</span>
+          </label>
         </CardContent>
       </Card>
 

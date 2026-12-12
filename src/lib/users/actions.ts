@@ -499,7 +499,31 @@ const roleSchema = z.object({
   twoFactorMethods: z.array(z.enum(TWO_FACTOR_METHODS)).min(1, "Choose at least one method."),
   twoFactorRememberDays: z.coerce.number().int().min(0, "0-30 days.").max(30, "30 days is the platform cap."),
   twoFactorUserCanDisable: z.boolean(),
+  // Like two-factor, editable even on a built-in template role.
+  mcpUse: z.boolean(),
 });
+
+const MCP_PERMISSION = "mcp.use";
+
+function canGrantMcp(actor: CurrentUser): boolean {
+  return can(actor, MCP_PERMISSION);
+}
+
+/** Adds or removes a role's "MCP" grant on its own, for built-in template roles. */
+async function setMcpGrant(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  actor: CurrentUser,
+  roleId: string,
+  on: boolean,
+): Promise<{ message: string; code?: string } | null> {
+  if (!canGrantMcp(actor)) return null;
+  const { error } = on
+    ? await supabase
+        .from("role_permissions")
+        .upsert({ entity_id: actor.entity.id, role_id: roleId, permission_code: MCP_PERMISSION }, { onConflict: "role_id,permission_code", ignoreDuplicates: true })
+    : await supabase.from("role_permissions").delete().eq("role_id", roleId).eq("permission_code", MCP_PERMISSION);
+  return error;
+}
 
 export async function saveRoleAction(
   roleId: string | null,
@@ -521,6 +545,7 @@ export async function saveRoleAction(
     twoFactorMethods: formData.getAll("twoFactorMethods").map(String),
     twoFactorRememberDays: String(formData.get("twoFactorRememberDays") ?? "0"),
     twoFactorUserCanDisable: formData.get("twoFactorUserCanDisable") === "on",
+    mcpUse: formData.get("mcpUse") === "on",
   });
   if (!parsed.success) {
     return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error), values: echo };
@@ -549,6 +574,8 @@ export async function saveRoleAction(
     if (existing.is_system) {
       const { error } = await supabase.from("roles").update(twoFactorPatch).eq("id", id);
       if (error) return { ok: false, error: explain(error, "Could not save the two-factor settings"), values: echo };
+      const mcpError = await setMcpGrant(supabase, actor, id, v.mcpUse);
+      if (mcpError) return { ok: false, error: explain(mcpError, "Could not save the MCP setting"), values: echo };
       revalidatePath("/app/users", "layout");
       redirect("/app/users/roles");
     }
@@ -575,7 +602,9 @@ export async function saveRoleAction(
 
   const { data: current } = await supabase.from("role_permissions").select("permission_code").eq("role_id", id);
   const before = new Set((current ?? []).map((g) => g.permission_code));
-  const after = new Set(v.permissionCodes);
+  const after = new Set(v.permissionCodes.filter((c) => c !== MCP_PERMISSION));
+  // Someone who cannot grant MCP leaves it as it was rather than clearing it.
+  if (canGrantMcp(actor) ? v.mcpUse : before.has(MCP_PERMISSION)) after.add(MCP_PERMISSION);
   const removed = [...before].filter((c) => !after.has(c));
   const added = [...after].filter((c) => !before.has(c));
 
