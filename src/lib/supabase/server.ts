@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 import type { Database } from "@/types/database";
 
@@ -9,6 +10,11 @@ import type { Database } from "@/types/database";
  * only where privileged access is genuinely required.
  */
 export async function createClient() {
+  // supabase-js reads `Date.now()` on every query to check the session's
+  // expiry. A cookie read alone still lets Cache Components prerender the
+  // render (prefetch/runtime stage), where that read is an error, so wait
+  // for the actual request before any query can start.
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(
