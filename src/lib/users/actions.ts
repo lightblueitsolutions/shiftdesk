@@ -24,6 +24,13 @@ const userProfile = z.object({
   isEntityAdmin: z.boolean(),
   isApprover: z.boolean(),
   branchIds: z.array(z.string().uuid()),
+  // §5.7, creator-facing fields only (Part 1 — see the PR body). The actual
+  // meaning of these two booleans is finished server-side in
+  // applyTwoFactorPolicy, against the chosen role's two_factor_mode: a
+  // submitted value that fights the role's mode (e.g. off under a
+  // "mandatory" role) is never trusted as-is.
+  twoFactorOn: z.boolean(),
+  twoFactorLocked: z.boolean(),
 });
 
 function readProfile(formData: FormData) {
@@ -35,7 +42,28 @@ function readProfile(formData: FormData) {
     isEntityAdmin: formData.get("isEntityAdmin") === "on",
     isApprover: formData.get("isApprover") === "on",
     branchIds: formData.getAll("branchIds").map(String),
+    twoFactorOn: formData.get("twoFactorOn") === "on",
+    twoFactorLocked: formData.get("twoFactorLocked") === "on",
   };
+}
+
+/**
+ * §5.7's combination rules, enforced server-side rather than trusted from
+ * the form: under a "mandatory" role two-factor is always on and always
+ * locked; under "off" it is always off; only under "optional" does the
+ * creator's choice (on/off, and whether the user may turn it off) stand.
+ */
+async function applyTwoFactorPolicy(
+  roleId: string | null,
+  wanted: { twoFactorOn: boolean; twoFactorLocked: boolean },
+): Promise<{ two_factor_on: boolean; two_factor_locked: boolean }> {
+  if (!roleId) return { two_factor_on: false, two_factor_locked: false };
+  const supabase = await createClient();
+  const { data: role } = await supabase.from("roles").select("two_factor_mode").eq("id", roleId).maybeSingle();
+  const mode = role?.two_factor_mode ?? "off";
+  if (mode === "mandatory") return { two_factor_on: true, two_factor_locked: true };
+  if (mode === "off") return { two_factor_on: false, two_factor_locked: false };
+  return { two_factor_on: wanted.twoFactorOn, two_factor_locked: wanted.twoFactorLocked };
 }
 
 async function requireManager(): Promise<CurrentUser | FormState> {
@@ -174,6 +202,7 @@ export async function createUserAction(
   // The profile row is written as the signed-in admin, through RLS and the
   // guard trigger — the service role is used only for the auth account.
   const supabase = await createClient();
+  const twoFactor = await applyTwoFactorPolicy(v.roleId, v);
   const { data: row, error: insertError } = await supabase
     .from("users")
     .insert({
@@ -188,6 +217,7 @@ export async function createUserAction(
       is_entity_admin: v.isEntityAdmin,
       is_approver: v.isApprover,
       must_change_password: true,
+      ...twoFactor,
     })
     .select("id")
     .single();
@@ -256,6 +286,7 @@ export async function updateUserAction(
   const refError = await checkReferences(v.roleId, v.branchIds, target.role_id);
   if (refError) return { ok: false, error: "Check the highlighted fields.", fields: refError, values: echo };
 
+  const twoFactor = await applyTwoFactorPolicy(v.roleId, v);
   const { error } = await supabase
     .from("users")
     .update({
@@ -267,6 +298,7 @@ export async function updateUserAction(
       role_id: v.roleId,
       is_entity_admin: v.isEntityAdmin,
       is_active: v.isActive,
+      ...twoFactor,
     })
     .eq("id", userId);
 
@@ -420,10 +452,19 @@ export async function changeUsernameAction(
 
 // ---------------------------------------------------------------- roles
 
+const TWO_FACTOR_MODES = ["off", "optional", "mandatory"] as const;
+const TWO_FACTOR_METHODS = ["email", "authenticator"] as const;
+
 const roleSchema = z.object({
   name: z.string().trim().min(2, "Enter a role name.").max(60, "Keep it under 60 characters."),
   description: optionalText(300, "Keep the description under 300 characters."),
   permissionCodes: z.array(z.string()),
+  // §5.7. Validated and saved even on a built-in template role — see the
+  // isSystem branch below; everything else about a template role is locked.
+  twoFactorMode: z.enum(TWO_FACTOR_MODES),
+  twoFactorMethods: z.array(z.enum(TWO_FACTOR_METHODS)).min(1, "Choose at least one method."),
+  twoFactorRememberDays: z.coerce.number().int().min(0, "0-30 days.").max(30, "30 days is the platform cap."),
+  twoFactorUserCanDisable: z.boolean(),
 });
 
 export async function saveRoleAction(
@@ -442,6 +483,10 @@ export async function saveRoleAction(
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
     permissionCodes: formData.getAll("permissionCodes").map(String),
+    twoFactorMode: String(formData.get("twoFactorMode") ?? "off"),
+    twoFactorMethods: formData.getAll("twoFactorMethods").map(String),
+    twoFactorRememberDays: String(formData.get("twoFactorRememberDays") ?? "0"),
+    twoFactorUserCanDisable: formData.get("twoFactorUserCanDisable") === "on",
   });
   if (!parsed.success) {
     return { ok: false, error: "Check the highlighted fields.", fields: fieldErrors(parsed.error), values: echo };
@@ -449,16 +494,31 @@ export async function saveRoleAction(
   const v = parsed.data;
   const supabase = await createClient();
 
+  // §5.7's two-factor policy is saved whether or not the role is a locked
+  // built-in template — the one part of a template role a tenant may
+  // change, same shape as the existing lock on name/description/permissions
+  // below. Everything else about a template role still goes through
+  // copy-to-edit.
+  const twoFactorPatch = {
+    two_factor_mode: v.twoFactorMode,
+    two_factor_methods: v.twoFactorMethods,
+    two_factor_remember_days: v.twoFactorRememberDays,
+    // Not meaningful once mandatory, but saved as given: the UI hides the
+    // control in that case rather than the server silently rewriting it.
+    two_factor_user_can_disable: v.twoFactorUserCanDisable,
+  };
+
   let id = roleId;
   if (id) {
     const { data: existing } = await supabase.from("roles").select("is_system").eq("id", id).maybeSingle();
     if (!existing) return { ok: false, error: "That role no longer exists." };
-    if (existing.is_system) return { ok: false, error: "Built-in template roles can't be changed. Copy it to make your own version.", values: echo };
-    // A system role's name is load-bearing for provisioning; only its
-    // description and permissions are editable.
-    const patch = existing.is_system
-      ? { description: v.description }
-      : { name: v.name, description: v.description };
+    if (existing.is_system) {
+      const { error } = await supabase.from("roles").update(twoFactorPatch).eq("id", id);
+      if (error) return { ok: false, error: explain(error, "Could not save the two-factor settings"), values: echo };
+      revalidatePath("/app/users", "layout");
+      redirect("/app/users/roles");
+    }
+    const patch = { name: v.name, description: v.description, ...twoFactorPatch };
     const { error } = await supabase.from("roles").update(patch).eq("id", id);
     if (error) {
       return error.code === "23505"
@@ -468,7 +528,7 @@ export async function saveRoleAction(
   } else {
     const { data, error } = await supabase
       .from("roles")
-      .insert({ entity_id: actor.entity.id, name: v.name, description: v.description })
+      .insert({ entity_id: actor.entity.id, name: v.name, description: v.description, ...twoFactorPatch })
       .select("id")
       .single();
     if (error || !data) {
