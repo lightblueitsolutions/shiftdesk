@@ -7,7 +7,7 @@
 -- narrows it from Role Master or Settings. The AI still only ever acts as
 -- the connected login, under the same RLS, so this gate adds no reach.
 
-alter table entities add column mcp_enabled boolean not null default true;
+alter table entities add column if not exists mcp_enabled boolean not null default true;
 
 insert into permissions (code, module, label, description, sort_order) values
   ('mcp.use', 'MCP', 'MCP',
