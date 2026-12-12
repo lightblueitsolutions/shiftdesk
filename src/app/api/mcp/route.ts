@@ -7,7 +7,7 @@ import { runAsBearer } from "@/lib/supabase/bearer";
 /**
  * The AI connector: one URL for every tenant. A user pastes it into their AI
  * app, signs in through Supabase Auth's OAuth server (consent screen at
- * /oauth/consent), and every call then runs as that user — the token is what
+ * /connect-ai), and every call then runs as that user — the token is what
  * decides the tenant, never anything the AI sends.
  */
 const mcp = createMcpHandler(registerTools, { serverInfo: { name: "ShiftDesk", version: "1.0.0" } });
