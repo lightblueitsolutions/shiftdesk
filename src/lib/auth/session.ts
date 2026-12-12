@@ -19,6 +19,19 @@ export type CurrentUser = {
   mustChangePassword: boolean;
   /** Permission codes the user's role holds. Empty for an entity admin, who bypasses them. */
   permissions: ReadonlySet<string>;
+  /** §5.7, resolved from the role this user holds right now. A null role_id (e.g. some entity admins) behaves as "off" — the column default. */
+  twoFactor: {
+    mode: "off" | "optional" | "mandatory";
+    methods: string[];
+    rememberDays: number;
+    userCanDisable: boolean;
+    /** This user's own two_factor_on; only meaningful when mode is "optional". */
+    on: boolean;
+    /** Whether the user may turn their own two_factor_on off (role-level userCanDisable AND not individually locked). */
+    selfCanDisable: boolean;
+    /** Whether authenticator-app setup was ever completed — whatever two_factor_on holds now. */
+    totpConfirmed: boolean;
+  };
   entity: {
     id: string;
     name: string;
@@ -61,7 +74,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, two_factor_on, two_factor_locked, two_factor_totp_confirmed_at, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until), roles(two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -84,6 +97,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   ]);
   const permissions: ReadonlySet<string> = new Set(granted.map((row) => row.permission_code));
 
+  // A null role_id (some entity admins) behaves exactly like the "off"
+  // column default — never treat a missing role as a reason to require a
+  // second factor.
+  const mode = (data.roles?.two_factor_mode ?? "off") as "off" | "optional" | "mandatory";
+  const userCanDisable = data.roles?.two_factor_user_can_disable ?? false;
+
   return {
     userId: data.id,
     isApprover: data.is_approver,
@@ -94,6 +113,15 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     isEntityAdmin: data.is_entity_admin,
     mustChangePassword: data.must_change_password,
     permissions,
+    twoFactor: {
+      mode,
+      methods: data.roles?.two_factor_methods ?? ["email", "authenticator"],
+      rememberDays: data.roles?.two_factor_remember_days ?? 0,
+      userCanDisable,
+      on: data.two_factor_on,
+      selfCanDisable: mode === "optional" && userCanDisable && !data.two_factor_locked,
+      totpConfirmed: data.two_factor_totp_confirmed_at !== null,
+    },
     entity: {
       id: data.entity_id,
       name: data.entities.trade_name ?? data.entities.legal_name,
@@ -105,6 +133,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     },
   };
 });
+
+/** §5.7: whether this user must clear a second factor to use the app at all. */
+export function requiresSecondFactor(user: CurrentUser): boolean {
+  return user.twoFactor.mode === "mandatory" || (user.twoFactor.mode === "optional" && user.twoFactor.on);
+}
 
 /** Whether the user may see something gated by `code`. */
 export function can(user: CurrentUser, code: string): boolean {

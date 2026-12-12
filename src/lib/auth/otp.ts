@@ -7,6 +7,9 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { maskEmail, resolveSignInAccount } from "@/lib/auth/account-lookup";
+import { getCurrentUser, requiresSecondFactor } from "@/lib/auth/session";
+import { secondFactorAlreadyCleared } from "@/lib/auth/two-factor";
+import { setFirstFactorCookie } from "@/lib/auth/two-factor-policy";
 import { sendEmail } from "@/lib/email/resend";
 import { emailShell } from "@/lib/email/template";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -370,6 +373,20 @@ export async function verifyOtpAction(previous: OtpState, formData: FormData): P
 
   await auditSignInEvent(admin, "otp_verified", challenge.target_user_id);
   await clearChallengeCookie();
+
+  // §5.7: same gate as the password path (sign-in.ts), with one extra rule —
+  // an email code already got them here, so the second factor (when one is
+  // required) can only ever be the authenticator app, never another email
+  // code. secondFactorRequirement / allowedSecondFactorMethods (two-factor-
+  // verify.ts) enforce that by excluding "email" whenever firstFactor is
+  // "otp". For every user today this whole branch is unreachable the same
+  // way the password path's is: two_factor_on defaults to false and every
+  // role's two_factor_mode defaults to 'off'.
+  const signedInUser = await getCurrentUser();
+  if (signedInUser && requiresSecondFactor(signedInUser) && !(await secondFactorAlreadyCleared(signedInUser.userId))) {
+    await setFirstFactorCookie("otp");
+    redirect("/verify-2fa");
+  }
 
   redirect("/app");
 }
