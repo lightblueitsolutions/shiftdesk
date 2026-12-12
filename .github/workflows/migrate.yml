@@ -62,12 +62,15 @@ jobs:
 
       - name: Push migrations
         # GitHub-hosted runners have no IPv6 route, and the project's direct
-        # database host (db.<ref>.supabase.co) only resolves on IPv6 — confirmed
-        # by "IPv6 is not supported on your current network" from `--remote`
-        # (which resolves that host via the linked project ref). Supabase's
-        # session pooler is IPv4-reachable, so push through that host instead,
-        # passed as a URL straight to --remote rather than --project-ref.
-        run: supabase db push --remote="postgresql://postgres.jugzzxerlyqumpelmpco:${SUPABASE_DB_PASSWORD}@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" --yes
+        # database host (db.<ref>.supabase.co) only resolves on IPv6. Bare
+        # `--remote` on a token with the `database_pooling_config_read` scope
+        # resolves this automatically to the project's real pooler host (CLI
+        # docs: "db push --help" lists that scope as required "with --remote").
+        # A hardcoded "aws-0-<region>.pooler.supabase.com" guess fails with
+        # Supavisor's "tenant/user not found" — this project is not on that
+        # pooler cluster, and there is no fixed naming rule for which one it's
+        # on, so the CLI's own lookup is used instead of guessing.
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
