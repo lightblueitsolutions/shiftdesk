@@ -18,7 +18,7 @@ function authorizationId(formData: FormData): string {
  * come back to this exact request.
  */
 export async function continueSignIn(formData: FormData) {
-  await rememberReturnTo(`/connect-ai?authorization_id=${authorizationId(formData)}`);
+  await rememberReturnTo(`/mcp/connect?authorization_id=${authorizationId(formData)}`);
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (user.mustChangePassword) redirect("/change-password");
