@@ -25,6 +25,12 @@ export const lockoutKeys = {
   typed: (identity: string) => sha256(identity.trim().toLowerCase()),
   account: (userId: string) => sha256(`account:${userId}`),
   platform: (email: string) => sha256(`platform:${email.trim().toLowerCase()}`),
+  // §5.7: a separate budget from the password one above, keyed by account,
+  // for guessing an authenticator-app code or a backup code at the
+  // /verify-2fa gate (register_password_attempt is a generic keyed-attempt
+  // counter, despite the name — the email-code second factor has its own
+  // per-challenge cap instead, see two_factor_login_challenges.attempts).
+  twoFactor: (userId: string) => sha256(`2fa:${userId}`),
 };
 
 export async function clientIp(): Promise<string | null> {

@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 
 import { resolveSignInAccount } from "@/lib/auth/account-lookup";
 import { bookPasswordAttempt, clearPasswordAttempt, clientIp, LOCKOUT_MESSAGE, lockoutKeys } from "@/lib/auth/lockout";
+import { getCurrentUser, requiresSecondFactor } from "@/lib/auth/session";
+import { secondFactorAlreadyCleared } from "@/lib/auth/two-factor";
+import { setFirstFactorCookie } from "@/lib/auth/two-factor-policy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -84,6 +87,18 @@ export async function signInFormAction(
       invalidCredentials: result.error === GENERIC_SIGN_IN_FAILURE || result.error === LOCKOUT_MESSAGE,
       identity,
     };
+  }
+
+  // §5.7: the password just checked out and Supabase Auth has already
+  // minted a real session — exactly as before this feature existed. The
+  // only new thing is deciding where that session is allowed to land. For
+  // every user today (two_factor_on = false, every role's two_factor_mode =
+  // 'off') requiresSecondFactor is false and this is a no-op: straight to
+  // /app, unchanged.
+  const user = await getCurrentUser();
+  if (user && requiresSecondFactor(user) && !(await secondFactorAlreadyCleared(user.userId))) {
+    await setFirstFactorCookie("password");
+    redirect("/verify-2fa");
   }
 
   redirect("/app");
