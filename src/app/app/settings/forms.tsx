@@ -7,13 +7,15 @@ import { AutoCheckoutFields, RoundingFields } from "@/components/settings/attend
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import type { FormState } from "@/lib/forms";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
-import { saveAttendanceRulesAction, saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
+import { saveAttendanceRulesAction, saveMcpAction, saveOrganisationAction, saveRequestsAction, saveWageAction } from "@/lib/settings/actions";
+import { MCP_URL } from "@/lib/brand";
 import type { OrgSettings, RuleOverrides } from "@/lib/settings/data";
 
 function useForm(action: (p: FormState | null, f: FormData) => Promise<FormState>) {
@@ -237,6 +239,36 @@ function Toggle({ name, label, hint, defaultChecked, disabled }: { name: string;
         <span className="block text-muted-foreground">{hint}</span>
       </span>
     </label>
+  );
+}
+
+export function McpForm({ s }: { s: OrgSettings }) {
+  const { formAction, isPending, failed } = useForm(saveMcpAction);
+  return (
+    <form action={formAction} className="flex flex-col gap-6">
+      {failed ? <FormError>{failed.error}</FormError> : null}
+      <Card>
+        <CardContent className="flex flex-col gap-5 pt-6">
+          <h2 className="text-base font-semibold">MCP</h2>
+          <Toggle
+            name="mcpEnabled"
+            label="Allow MCP"
+            hint="Users can connect an AI app (Claude, ChatGPT and others) to their own login. The AI sees only what that login can see, read-only. Choose which roles may use it in Role Master."
+            defaultChecked={s.mcpEnabled}
+            disabled={isPending}
+          />
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">MCP link</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded-md border bg-muted/50 px-3 py-2 font-mono text-sm">{MCP_URL}</code>
+              <CopyButton text={MCP_URL} label="Copy link" />
+            </div>
+            <p className="text-sm text-muted-foreground">Users paste this into their AI app and sign in with their ShiftDesk login.</p>
+          </div>
+        </CardContent>
+      </Card>
+      <Save pending={isPending} />
+    </form>
   );
 }
 

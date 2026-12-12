@@ -12,7 +12,7 @@ import { countBranches, getOrgSettings, listRuleOverrides } from "@/lib/settings
 import { timeZones } from "@/lib/settings/zones";
 
 import { ApprovalRules } from "./approvals";
-import { AttendanceRulesForm, OrganisationForm, RequestsForm, WageForm } from "./forms";
+import { AttendanceRulesForm, McpForm, OrganisationForm, RequestsForm, WageForm } from "./forms";
 import { NotificationRules, NotificationTogglesForm, TestNotificationForm } from "./notifications";
 import { SubscriptionPanel } from "./subscription";
 
@@ -64,6 +64,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         {branchCount ? <SubscriptionPanel s={s} branches={branchCount} /> : null}
         {tab === "wage" ? <WageForm key={JSON.stringify(s)} s={s} /> : null}
         {overrides ? <AttendanceRulesForm key={JSON.stringify(s)} s={s} overrides={overrides} /> : null}
+        {tab === "mcp" ? <McpForm key={JSON.stringify(s)} s={s} /> : null}
         {tab === "requests" ? <RequestsForm key={JSON.stringify(s)} s={s} /> : null}
         {approvals ? <ApprovalRules rules={approvals[0]} choices={approvals[1]} /> : null}
         {notifications ? (

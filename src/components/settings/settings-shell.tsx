@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Bell,
+  Bot,
   Building,
   Building2,
   CalendarClock,
@@ -32,6 +33,7 @@ export const SETTINGS_TABS = [
   { value: "approvals", label: "Approval Rules" },
   { value: "attendance", label: "Attendance Rules" },
   { value: "notifications", label: "Notifications" },
+  { value: "mcp", label: "MCP" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
@@ -99,7 +101,10 @@ export const SETTINGS_SECTIONS: Section[] = [
         // "General" sub-label first: cross-cutting master switches.
         label: "General",
         icon: Bell,
-        items: [{ key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS }],
+        items: [
+          { key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS },
+          { key: "mcp", label: "MCP", icon: Bot, tab: "mcp", permission: ORG_SETTINGS },
+        ],
       },
       {
         label: "Attendance",

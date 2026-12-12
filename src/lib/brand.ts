@@ -20,6 +20,9 @@ export const HOMEDESK_URL = "https://www.homedesk.in";
 /** A second sibling product, also listed in the footer's "Other products" column. */
 export const QUDESK_URL = "https://qudesk.in";
 
+/** The AI connector link a user pastes into Claude, ChatGPT or another MCP app. Same for every tenant. */
+export const MCP_URL = "https://shiftdesk.in/api/mcp";
+
 /** ShiftDesk's own marketing site, linked from the "Other products" cards. */
 export const SHIFTDESK_URL = "https://www.shiftdesk.in";
 

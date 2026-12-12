@@ -32,6 +32,7 @@ export type OrgSettings = {
   defaultTdsRate: number;
   applyTdsToOncall: boolean;
   swapEnabled: boolean;
+  mcpEnabled: boolean;
   swapNeedsCounterparty: boolean;
   swapNeedsApprover: boolean;
   offerEnabled: boolean;
@@ -53,7 +54,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
   const { data: e } = await supabase
     .from("entities")
     .select(
-      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, currency_code, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, apply_tds_to_oncall, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, allow_delete_published_shifts, whatsapp_link_requires_published, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout",
+      "legal_name, trade_name, entity_type, cin_llpin, incorporation_date, pan, super_admin_email, super_admin_phone, support_email, support_phone, website, timezone, currency_code, org_id, subscription_tier, subscription_status, subscription_started_on, grace_until, default_tds_rate, apply_tds_to_oncall, shift_swap_enabled, shift_swap_requires_counterparty_approval, shift_swap_requires_approver_approval, shift_offer_enabled, shift_offer_initiator_mode, checkin_overdue_hours, backdate_max_days, checkin_window_minutes, allow_delete_published_shifts, whatsapp_link_requires_published, push_notifications_master_enabled, email_notifications_master_enabled, default_pay_type_note, rounding_rules, auto_checkout, mcp_enabled",
     )
     .eq("id", entityId)
     .maybeSingle();
@@ -80,6 +81,7 @@ export async function getOrgSettings(entityId: string): Promise<OrgSettings | nu
     defaultTdsRate: Number(e.default_tds_rate),
     applyTdsToOncall: e.apply_tds_to_oncall,
     swapEnabled: e.shift_swap_enabled,
+    mcpEnabled: e.mcp_enabled,
     swapNeedsCounterparty: e.shift_swap_requires_counterparty_approval,
     swapNeedsApprover: e.shift_swap_requires_approver_approval,
     offerEnabled: e.shift_offer_enabled,

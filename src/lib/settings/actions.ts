@@ -171,6 +171,12 @@ export async function saveRequestsAction(_p: FormState | null, formData: FormDat
   );
 }
 
+/** Settings > MCP: whether this organisation's users may connect AI apps at all. */
+export async function saveMcpAction(_p: FormState | null, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  return save({ mcp_enabled: formData.get("mcpEnabled") === "on" }, "mcp", user.entity.id);
+}
+
 /** Settings > Attendance Rules: the organisation's rounding and auto checkout defaults. */
 export async function saveAttendanceRulesAction(_p: FormState | null, formData: FormData): Promise<FormState> {
   const user = await requireAdmin();
