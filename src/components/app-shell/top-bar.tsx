@@ -1,12 +1,15 @@
 "use client";
 
-import { ChevronDown, LogOut, Menu, RotateCw, Settings } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, RotateCw, Settings } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useTransition } from "react";
 
 import { ShiftDeskWordmark } from "@/components/brand/shiftdesk-logo";
 import { signOut } from "@/lib/auth/sign-out";
+import { formatInstantDate } from "@/lib/dates";
 import type { NavMenu } from "@/lib/navigation";
+import type { NotificationItem, NotificationTone } from "@/lib/notifications/data";
 import { cn } from "@/lib/utils";
 
 import { BranchSelector, type BranchOption } from "./branch-selector";
@@ -24,10 +27,78 @@ export type TopBarProps = {
   branches: BranchOption[];
   selectedBranchId: string | null;
   canViewAllBranches: boolean;
+  /** Same feed as the dashboard's Notifications tile (§9.2): last 7 days, newest first. */
+  notifications: NotificationItem[];
+  timeZone: string;
   navOpen: boolean;
   navId: string;
   onOpenNav: () => void;
 };
+
+const DOT: Record<NotificationTone, string> = {
+  positive: "bg-[var(--green)]",
+  info: "bg-[var(--teal)]",
+  warning: "bg-[var(--amber)]",
+  danger: "bg-[var(--red)]",
+  neutral: "bg-[var(--track-off)]",
+};
+
+function when(iso: string, timeZone: string) {
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+  const at = new Date(iso);
+  const time = new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit" }).format(at);
+  if (day(at) === day(new Date())) return time;
+  return `${formatInstantDate(at, timeZone)}, ${time}`;
+}
+
+/**
+ * The top bar's bell: same feed as the dashboard's Notifications tile, just
+ * reachable from every authenticated page (§9.2). There is no read/unread
+ * tracking anywhere in the data model yet, so the badge is the count of
+ * updates from the last 7 days — identical to the number the tile itself
+ * shows next to its title — rather than a invented "unread" state.
+ */
+function NotificationsBell({ items, timeZone }: { items: NotificationItem[]; timeZone: string }) {
+  return (
+    <div className="group relative flex h-full items-center">
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-label={items.length ? `Notifications, ${items.length} recent` : "Notifications"}
+        className="relative flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted"
+      >
+        <Bell className="size-[18px]" />
+        {items.length ? (
+          <span className="absolute right-0.5 top-0.5 flex min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-[16px] text-primary-foreground">
+            {items.length > 9 ? "9+" : items.length}
+          </span>
+        ) : null}
+      </button>
+      <HoverPanel align="right" className="min-w-[280px] max-w-[340px] p-1">
+        <div className="px-2.5 pb-1.5 pt-1 text-xs font-semibold text-muted-foreground">Notifications</div>
+        {items.length ? (
+          <ul className="flex max-h-80 flex-col divide-y divide-border overflow-y-auto">
+            {items.map((n) => (
+              <li key={n.key}>
+                <Link href={n.href} className="flex items-start gap-2 rounded-md px-2.5 py-2 text-[13px] transition-colors hover:bg-muted/60">
+                  <span className={cn("mt-1 size-2 shrink-0 rounded-full", DOT[n.tone])} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{n.text}</span>
+                    <span className="text-xs text-muted-foreground" suppressHydrationWarning>
+                      {when(n.at, timeZone)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-2.5 py-2 text-sm text-muted-foreground">No updates in the last 7 days.</p>
+        )}
+      </HoverPanel>
+    </div>
+  );
+}
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -48,11 +119,15 @@ export function TopBar({
   branches,
   selectedBranchId,
   canViewAllBranches,
+  notifications,
+  timeZone,
   navOpen,
   navId,
   onOpenNav,
 }: TopBarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
   const adminActive = admin ? isMenuActive(admin, pathname) : false;
   const firstName = fullName.trim().split(/\s+/)[0] || fullName;
 
@@ -102,13 +177,16 @@ export function TopBar({
         */}
         <button
           type="button"
-          onClick={() => window.location.reload()}
-          aria-label="Refresh page"
+          onClick={() => startRefresh(() => router.refresh())}
+          aria-label="Refresh"
           title="Refresh"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted"
+          disabled={isRefreshing}
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:bg-muted disabled:cursor-wait disabled:opacity-70"
         >
-          <RotateCw className="size-[18px]" />
+          <RotateCw className={cn("size-[18px]", isRefreshing && "animate-spin")} />
         </button>
+
+        <NotificationsBell items={notifications} timeZone={timeZone} />
 
         <ClockPill />
 
