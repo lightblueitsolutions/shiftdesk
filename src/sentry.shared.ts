@@ -1,6 +1,10 @@
 // The DSN only lets a client send events, so Sentry treats it as public.
-export const SENTRY_DSN =
+// Shared LBIT names: SENTRY_DSN on the server, NEXT_PUBLIC_SENTRY_DSN in the browser.
+// The built-in address stays as a fallback until both are set in the hosting settings.
+const BUILT_IN_SENTRY_DSN =
   "https://465af810de76ed1088954f932409b13d@o4512356453318656.ingest.de.sentry.io/4512593922555984";
+export const SENTRY_DSN =
+  process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN || BUILT_IN_SENTRY_DSN;
 
 // Baked in by next.config.ts from VERCEL_ENV: production | preview | development.
 export const SENTRY_ENVIRONMENT =
