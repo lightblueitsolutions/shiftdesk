@@ -1,6 +1,5 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { appNameOf, authUserId, needsFreshSecondStep, openConnection, validAuthorizationId } from "@/lib/ai/connect-data";
@@ -24,14 +23,11 @@ export interface ConnectState {
 
 const EXPIRED = "This connection request has expired. Start again from your AI app.";
 
-/** The sign-in detour's return cookie is for this one request; clear it once it is decided. */
-async function forgetReturn() {
-  try {
-    (await cookies()).delete("sd_return_to");
-  } catch {
-    // Nothing to clear.
-  }
-}
+// Allow and Cancel must not write cookies. A cookie written by a Server Action makes Next.js
+// re-render the page in the same response; the page then reads the authorization again,
+// which Supabase refuses once it is decided, and the "expired" view replaced the Connected
+// screen before it could send the browser back to the AI app (13 Dec 2026). The sign-in
+// detour's return cookie is cleared when it is read (afterSignInPath) or after 10 minutes.
 
 /** Not fully signed in yet: finish whichever sign-in step is outstanding, then come back here. */
 export async function continueSignInAction(formData: FormData) {
@@ -67,7 +63,6 @@ export async function allowConnectAction(_: ConnectState, formData: FormData): P
     }
     return { error: EXPIRED };
   }
-  await forgetReturn();
   return { done: { url: approved.redirect_url, appName } };
 }
 
@@ -75,6 +70,5 @@ export async function cancelConnectAction(_: ConnectState, formData: FormData): 
   const aid = formData.get("authorization_id");
   if (!validAuthorizationId(aid)) return { error: EXPIRED };
   const { data } = await (await createClient()).auth.oauth.denyAuthorization(aid, { skipBrowserRedirect: true });
-  await forgetReturn();
   return { cancelled: data?.redirect_url ?? "" };
 }
