@@ -10,6 +10,7 @@ export const TABLE_LABEL: Record<string, string> = {
   branch_checkin_locations: "Check-in location",
   round_off_bands: "Round-off band",
   users: "User",
+  ai_connections: "AI connection",
   roles: "Role",
   role_permissions: "Role permission",
   user_branches: "User branch access",
@@ -42,6 +43,8 @@ export type ActivityRow = {
   oldValue: string | null;
   newValue: string | null;
   context: string | null;
+  /** LBIT v6.1 §22.7: the AI app's name when the change was made through an AI connection. */
+  viaAi: string | null;
 };
 
 export const PAGE_SIZE = 50;
@@ -51,7 +54,7 @@ export async function listRecordHistory(table: string, recordId: string, limit =
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("audit_logs")
-    .select("id, occurred_at, table_name, action, field_name, old_value, new_value, context, actor:users!audit_logs_actor_fkey(full_name)")
+    .select("id, occurred_at, table_name, action, field_name, old_value, new_value, context, via_ai, actor:users!audit_logs_actor_fkey(full_name)")
     .eq("table_name", table)
     .eq("record_id", recordId)
     .order("occurred_at", { ascending: true })
@@ -67,6 +70,7 @@ export async function listRecordHistory(table: string, recordId: string, limit =
     old_value: string | null;
     new_value: string | null;
     context: string | null;
+    via_ai: string | null;
     actor: { full_name: string } | null;
   }[];
   return raw.map((r) => ({
@@ -79,6 +83,7 @@ export async function listRecordHistory(table: string, recordId: string, limit =
     oldValue: r.old_value,
     newValue: r.new_value,
     context: r.context,
+    viaAi: r.via_ai,
   }));
 }
 
@@ -91,7 +96,7 @@ export async function listActivity(f: ActivityFilter): Promise<{ rows: ActivityR
   let query = supabase
     .from("audit_logs")
     .select(
-      "id, occurred_at, table_name, action, field_name, old_value, new_value, context, actor:users!audit_logs_actor_fkey(full_name)",
+      "id, occurred_at, table_name, action, field_name, old_value, new_value, context, via_ai, actor:users!audit_logs_actor_fkey(full_name)",
     )
     .order("occurred_at", { ascending: false })
     .order("id", { ascending: false })
@@ -112,6 +117,7 @@ export async function listActivity(f: ActivityFilter): Promise<{ rows: ActivityR
     old_value: string | null;
     new_value: string | null;
     context: string | null;
+    via_ai: string | null;
     actor: { full_name: string } | null;
   }[];
   return {
@@ -126,6 +132,7 @@ export async function listActivity(f: ActivityFilter): Promise<{ rows: ActivityR
       oldValue: r.old_value,
       newValue: r.new_value,
       context: r.context,
+      viaAi: r.via_ai,
     })),
   };
 }

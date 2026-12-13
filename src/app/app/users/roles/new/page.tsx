@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getRole, listPermissionGroups } from "@/lib/users/data";
 
+import { RoleAiAssistant } from "../role-ai-assistant";
 import { RoleForm } from "../role-form";
 
 export const instant = false;
@@ -26,7 +27,9 @@ export default async function NewRolePage({ searchParams }: PageProps<"/app/user
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <PageHeader title={source ? `Copy of ${source.name}` : "Add role"} backTo="/app/users/roles" backLabel="Roles" />
-      <RoleForm key={crypto.randomUUID()} role={null} copyFrom={source} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]} />
+      <RoleForm key={crypto.randomUUID()} role={null} copyFrom={source} groups={groups} grantable={user.isEntityAdmin ? "all" : [...user.permissions]}
+        aiCard={<RoleAiAssistant roleId={null} on={false} canEdit={false} tenantOn isSystem={false} canOpenSettings={false} />}
+      />
     </div>
   );
 }

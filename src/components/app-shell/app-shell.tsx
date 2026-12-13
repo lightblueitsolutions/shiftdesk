@@ -27,6 +27,7 @@ type AppShellProps = {
   canViewAllBranches: boolean;
   notifications: NotificationItem[];
   timeZone: string;
+  aiAssistant: boolean;
   children: React.ReactNode;
 };
 

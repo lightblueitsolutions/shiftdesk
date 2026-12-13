@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
  * Lets server code run as a user identified by an `Authorization: Bearer`
- * token (the AI connector at /api/mcp) instead of the session cookie.
+ * token (the AI connector at /connect-ai) instead of the session cookie.
  *
  * While `runAsBearer` is active, `createClient` from ./server sends that token
  * to Supabase, so every existing data function and `getCurrentUser` run under

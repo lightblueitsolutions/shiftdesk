@@ -8,6 +8,7 @@ import { addDays, todayIn } from "@/lib/dates";
 import { listLeave } from "@/lib/leave/data";
 import { doctorDays } from "@/lib/me/data";
 import { getWeek, listActiveBranches } from "@/lib/schedule/data";
+import { createClient } from "@/lib/supabase/server";
 import { getDay } from "@/lib/timesheets/data";
 
 /**
@@ -17,6 +18,10 @@ import { getDay } from "@/lib/timesheets/data";
  * in the app makes. Nothing here may use the admin client.
  *
  * Wage and pay figures are deliberately left out.
+ *
+ * LBIT v6.1 §22: before each call the database checks the AI gate and the rate limits
+ * (ai_tool_begin), and after it every call is written to AI Activity in plain words built
+ * from fixed templates here (ai_tool_log), never from the AI's own words.
  */
 
 const DENIED = "You do not have permission to perform this action.";
@@ -29,11 +34,41 @@ const fail = (message: string): ToolResult => ({ content: [{ type: "text", text:
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
-async function withUser(fn: (user: CurrentUser) => Promise<ToolResult>): Promise<ToolResult> {
+type Activity = { tool: string; action: (user: CurrentUser) => string; link?: string };
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+
+/**
+ * Runs one tool as the connected user: the AI gate and rate limits first, the tool, then one
+ * AI Activity row whether it was done or refused.
+ */
+async function withUser(activity: Activity, fn: (user: CurrentUser) => Promise<ToolResult>): Promise<ToolResult> {
+  const supabase = await createClient();
+  const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
+  const begin = await rpc("ai_tool_begin");
+  if (begin.error) return fail(begin.error.message || "This AI connection has ended. Connect again from ShiftDesk.");
+
   const user = await getCurrentUser();
   if (!user) return fail("This ShiftDesk login is not active. Reconnect the app and sign in again.");
-  if (user.mustChangePassword) return fail("Sign in to ShiftDesk in a browser and change your password first.");
-  return fn(user);
+  let result: ToolResult;
+  if (user.mustChangePassword) result = fail("Sign in to ShiftDesk in a browser and change your password first.");
+  else {
+    try {
+      result = await fn(user);
+    } catch {
+      result = fail("ShiftDesk could not answer that just now. Try again in a moment.");
+    }
+  }
+  await rpc("ai_tool_log", {
+    p_tool: activity.tool,
+    p_action: activity.action(user).slice(0, 200),
+    p_changed: false,
+    p_result: result.isError ? "refused" : "done",
+    p_record_type: null,
+    p_record_id: null,
+    p_link: activity.link ?? null,
+  });
+  return result;
 }
 
 function range(user: CurrentUser, from: string | undefined, days: number | undefined) {
@@ -51,7 +86,7 @@ export function registerTools(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     () =>
-      withUser(async (user) =>
+      withUser({ tool: "whoami", action: () => "Looked up your account and branches" }, async (user) =>
         ok({
           name: user.fullName,
           username: user.username,
@@ -74,7 +109,16 @@ export function registerTools(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     ({ from, days }) =>
-      withUser(async (user) => {
+      withUser(
+        {
+          tool: "my_schedule",
+          action: (user) => {
+            const r = range(user, from, days);
+            return `Viewed my schedule ${r.start} to ${r.end}`;
+          },
+          link: "/app/my-schedule",
+        },
+        async (user) => {
         if (!canSelf(user, "self.schedule")) return fail(DENIED);
         if (!user.doctorId) return fail("This login has no doctor record, so it has no schedule of its own.");
         const r = range(user, from, days);
@@ -96,7 +140,8 @@ export function registerTools(server: McpServer) {
             },
           })),
         );
-      }),
+        },
+      ),
   );
 
   server.registerTool(
@@ -109,7 +154,16 @@ export function registerTools(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     ({ from, days, branchId }) =>
-      withUser(async (user) => {
+      withUser(
+        {
+          tool: "roster",
+          action: (user) => {
+            const r = range(user, from, days);
+            return `Viewed roster ${r.start} to ${r.end}${branchId ? " for one branch" : ""}`;
+          },
+          link: "/app/schedule",
+        },
+        async (user) => {
         if (!can(user, "schedule.view")) return fail(DENIED);
         const r = range(user, from, days);
         const week = await getWeek(r.start, branchId ?? null, r.length);
@@ -125,7 +179,8 @@ export function registerTools(server: McpServer) {
             published: s.published,
           })),
         );
-      }),
+        },
+      ),
   );
 
   server.registerTool(
@@ -138,7 +193,13 @@ export function registerTools(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     ({ date, branchId }) =>
-      withUser(async (user) => {
+      withUser(
+        {
+          tool: "attendance",
+          action: (user) => `Viewed attendance for ${date ?? todayIn(user.entity.timezone)}${branchId ? " for one branch" : ""}`,
+          link: "/app/timesheets",
+        },
+        async (user) => {
         if (!can(user, "timesheets.view")) return fail(DENIED);
         const rows = await getDay(date ?? todayIn(user.entity.timezone), branchId ?? null);
         return ok(
@@ -152,7 +213,8 @@ export function registerTools(server: McpServer) {
             lateMinutes: t.record?.lateMinutes ?? null,
           })),
         );
-      }),
+        },
+      ),
   );
 
   server.registerTool(
@@ -168,7 +230,9 @@ export function registerTools(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     ({ status, page }) =>
-      withUser(async (user) => {
+      withUser(
+        { tool: "leave_requests", action: () => `Viewed leave requests (${status ?? "pending"})`, link: "/app/leave" },
+        async (user) => {
         if (!canSelf(user, "self.leave")) return fail(DENIED);
         const s = status ?? "pending";
         const { rows, more } = await listLeave(s === "all" ? null : s, null, page ?? 1);
@@ -186,6 +250,7 @@ export function registerTools(server: McpServer) {
             decisionNote: l.decisionNote,
           })),
         });
-      }),
+        },
+      ),
   );
 }

@@ -64,6 +64,26 @@ export async function secondFactorAlreadyCleared(userId: string): Promise<boolea
 }
 
 /**
+ * LBIT v6.1 §22.2: true only when this browser cleared a second factor for `userId` within the
+ * last `minutes` — a fresh step, as connecting an AI app needs. A remembered computer does not
+ * count.
+ */
+export async function secondFactorClearedWithin(userId: string, minutes: number): Promise<boolean> {
+  const jar = await cookies();
+  const sessionToken = jar.get(SESSION_COOKIE)?.value;
+  if (!sessionToken) return false;
+  const db = await admin();
+  const { data } = await db
+    .from("two_factor_session_verifications")
+    .select("user_id, created_at, expires_at")
+    .eq("token_hash", sha256(sessionToken))
+    .maybeSingle();
+  if (!data || data.user_id !== userId) return false;
+  const now = Date.now();
+  return new Date(data.expires_at).getTime() > now && now - new Date(data.created_at).getTime() < minutes * 60_000;
+}
+
+/**
  * Called once the second factor (TOTP code, email code, or backup code) has
  * just been verified. Always marks this sign-in as cleared; additionally
  * writes a long-lived remembered-device row when the user asked to be

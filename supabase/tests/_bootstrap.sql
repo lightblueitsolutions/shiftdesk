@@ -37,6 +37,20 @@ create table if not exists auth.sessions (
 );
 grant select on auth.users, auth.sessions to authenticated, service_role;
 
+-- Supabase's OAuth 2.1 server tables, as far as the AI assistant migration uses them.
+alter table auth.sessions add column if not exists oauth_client_id uuid;
+create table if not exists auth.oauth_clients (
+  id uuid primary key default gen_random_uuid(),
+  client_name text,
+  deleted_at timestamptz
+);
+create table if not exists auth.oauth_consents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete cascade,
+  client_id uuid references auth.oauth_clients (id) on delete cascade,
+  revoked_at timestamptz
+);
+
 create or replace function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(
     nullif(current_setting('request.jwt.claim', true), ''),
