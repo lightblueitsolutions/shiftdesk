@@ -27,24 +27,21 @@ const id = (formData: FormData) => {
   return /^[0-9a-f-]{36}$/i.test(v) ? v : null;
 };
 
-/** Settings, AI Assistant: the organisation switch. */
-export async function setAiAssistantAccessAction(_prev: FormState | null, formData: FormData): Promise<FormState> {
-  const value = on(formData);
-  return run("set_ai_assistant_access", { p_on: value }, value ? "AI assistant access is On." : "AI assistant access is Off. Every connection has ended.");
-}
-
-/** Role Master: may users of this role connect an AI assistant (§22.5). Saved on its own. */
+/**
+ * Role Master: the role's one AI item, "AI assistant (MCP)" (§22.5). Saved on its own. There is
+ * no organisation-wide switch: this tick, then each user's own switch, decide.
+ */
 export async function setRoleAiAssistantAction(_prev: FormState | null, formData: FormData): Promise<FormState> {
   const value = on(formData);
   const role = String(formData.get("role_id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(role)) return { ok: false, error: "That role no longer exists." };
-  return run("set_role_ai_assistant", { p_role_id: role, p_on: value }, value ? "Users on this role may connect an AI assistant." : "AI assistant is off for this role. Everyone on it has been disconnected.");
+  return run("set_role_ai_assistant", { p_role_id: role, p_on: value }, value ? "AI assistant (MCP) is on for this role. Each user switches it on for themselves." : "AI assistant (MCP) is off for this role. Everyone on it has been disconnected.");
 }
 
-/** The profile's AI Assistant page: the user's own My AI access. */
+/** The profile's AI Assistant page: the user's own switch, Off by default. */
 export async function setMyAiAccessAction(_prev: FormState | null, formData: FormData): Promise<FormState> {
   const value = on(formData);
-  return run("set_my_ai_access", { p_on: value }, value ? "My AI access is On." : "My AI access is Off. Every AI app has been disconnected.");
+  return run("set_my_ai_access", { p_on: value }, value ? "AI Assistant is On. Your link is below." : "AI Assistant is Off. Every AI app has been disconnected.");
 }
 
 /** One connection: the user's own, or anyone's for an administrator. */

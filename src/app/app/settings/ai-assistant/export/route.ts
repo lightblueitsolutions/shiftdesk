@@ -2,16 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { aiActivity, filtersFrom } from "@/lib/ai/data";
 import { activityText } from "@/lib/ai/view";
-import { can, getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { csvText } from "@/lib/csv";
 
 /**
- * Everyone's AI Activity as CSV, for the same filters the screen shows (§22.7). Needs
- * ai_assistant.view, the same as the screen; the database checks it again.
+ * Everyone's AI Activity as CSV, for the same filters the screen shows (§22.7). The Super
+ * Admin's, the same as the screen; the database checks it again.
  */
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user || !can(user, "ai_assistant.view")) return new NextResponse("Not found", { status: 404 });
+  if (!user || !user.isEntityAdmin) return new NextResponse("Not found", { status: 404 });
 
   const filters = filtersFrom(Object.fromEntries(request.nextUrl.searchParams.entries()));
   const { data, error } = await aiActivity(true, filters, user.entity.timezone, 1000);

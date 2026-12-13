@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button";
 import {
   disconnectAiAction,
   disconnectAllAiAction,
-  setAiAssistantAccessAction,
   setMyAiAccessAction,
   setRoleAiAssistantAction,
 } from "@/lib/ai/actions";
 import type { FormState } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 
-const ACTIONS = { tenant: setAiAssistantAccessAction, my: setMyAiAccessAction, role: setRoleAiAssistantAction } as const;
+const ACTIONS = { my: setMyAiAccessAction, role: setRoleAiAssistantAction } as const;
 
 function Status({ state }: { state: FormState | null }) {
   if (!state) return null;
@@ -72,8 +71,9 @@ export function SwitchControl({
 }
 
 /**
- * One AI switch that saves as soon as it is flipped: the organisation switch (§22.4), a role's
- * setting (§22.5) or My AI access (§22.6). Switching Off ends the matching connections at once.
+ * One AI switch that saves as soon as it is flipped: a role's AI assistant (MCP) setting (§22.5)
+ * or the user's own AI Assistant switch (§22.6). Switching Off ends the matching connections at
+ * once.
  */
 export function AiSwitch({
   kind,

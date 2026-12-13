@@ -21,6 +21,7 @@ import {
 
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/session";
+import { SUPER_ADMIN_ONLY } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { SettingsSearch } from "./settings-search";
@@ -101,8 +102,9 @@ export const SETTINGS_SECTIONS: Section[] = [
         label: "General",
         icon: Bell,
         items: [
-          // LBIT v6.1 §22.4: AI Assistant sits under Rule Settings, General.
-          { key: "ai-assistant", label: "AI Assistant", icon: Bot, href: "/app/settings/ai-assistant", permission: "ai_assistant.view" },
+          // LBIT v6.1 §22.4: AI Assistant sits under Rule Settings, General. The Super Admin's
+          // connections and AI Activity; who may use AI is the role tick in Role Master.
+          { key: "ai-assistant", label: "AI Assistant", icon: Bot, href: "/app/settings/ai-assistant", permission: SUPER_ADMIN_ONLY },
           { key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS },
         ],
       },
