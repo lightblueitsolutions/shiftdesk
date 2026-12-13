@@ -1,0 +1,7 @@
+# P1 M7: AI assistant (MCP) set per role only
+
+Recorded when Ibrahim merges this approval-only pull request. His merge is the approval.
+
+TC-P1M7-01 · Approved · 13 Dec 2026 · Ibrahim, by merging this pull request (asked on 13 Dec: "the tenant doesn't need a master switch ... If the tenant needs to turn it off, he'll go to the roles and turn off AI assistant") · database: drop entities.ai_assistant_on, set_ai_assistant_access and the entities_ai_changed trigger; the refusal list without tenant_off; the user's own switch Off by default (existing users Off unless they have a live AI connection; a role ticked where the organisation switch was Off back to No); the plan lock on set_role_ai_assistant (ai_not_in_plan); turning a role or a user's own switch off still ends their connections at once (PR 164)
+TC-P1M7-02 · Approved · 13 Dec 2026 · Ibrahim, by merging this pull request · permissions: Role Master's one AI item "AI assistant (MCP)", off for every role; the ai_assistant.view and ai_assistant.manage permissions and their grants removed, so Settings, AI Assistant (connections, Disconnect, everyone's AI Activity) is the Super Admin's (PR 164)
+TC-P1M7-03 · Approved · 13 Dec 2026 · Ibrahim, by merging this pull request · sign-in area: the account menu shows AI Assistant from the role tick alone (src/lib/auth/session.ts); the connect link and custom-connector steps only after the user switches their own AI Assistant On (PR 164)
