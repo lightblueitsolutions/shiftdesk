@@ -9,9 +9,11 @@ import { AiSwitch, DisconnectAllButton, DisconnectButton } from "@/components/ai
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { aiActivity, aiAssistantSettings, aiConnections, filtersFrom } from "@/lib/ai/data";
+import { connectLink } from "@/lib/ai/origin";
 import { formatWhen } from "@/lib/ai/view";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -35,12 +37,13 @@ export default async function AiAssistantSettingsPage({ searchParams }: PageProp
   const filters = filtersFrom(await searchParams);
 
   const db = await createClient();
-  const [settings, conns, activity, { data: people }, { data: roles }] = await Promise.all([
+  const [settings, conns, activity, { data: people }, { data: roles }, link] = await Promise.all([
     aiAssistantSettings(),
     aiConnections(),
     aiActivity(true, filters, tz),
     db.from("users").select("id, full_name").order("full_name").limit(1000),
     db.from("roles").select("id, name").order("name"),
+    connectLink(),
   ]);
   const on = settings.data?.on ?? false;
   const planOk = settings.data?.plan_ok ?? true;
@@ -89,6 +92,33 @@ export default async function AiAssistantSettingsPage({ searchParams }: PageProp
             </p>
           </CardContent>
         </Card>
+
+        {on && planOk ? (
+          <Card>
+            <CardHeader>
+              <CardTitle as="h2" className="text-base">
+                Link for your users
+              </CardTitle>
+              <CardDescription>
+                The same link for everyone. Each user pastes it into their own AI app and signs in with their own ShiftDesk login.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 text-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <code className="min-w-0 flex-1 break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{link}</code>
+                <CopyButton text={link} label="Copy the link" />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Users find it, with steps, under their name at the top right, then AI Assistant.{" "}
+                {user.aiAssistant ? (
+                  <Link href="/app/profile/ai-assistant" className="font-medium text-primary underline-offset-4 hover:underline">
+                    Open my AI Assistant
+                  </Link>
+                ) : null}
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
