@@ -13,15 +13,30 @@
 import { execFileSync } from "node:child_process";
 
 export const tierCPaths = [
-  // The automation, checks and CI themselves (owner, 13 Dec 2026: the same approval rule as
-  // HomeDesk, for automation files). App code is not gated here; the Sentry auto-fix keeps its
-  // own rules for sign-in, permission and money code.
+  // The same areas as HomeDesk (owner, 13 Dec 2026: "make all three of their safeties same"),
+  // mapped to ShiftDesk's folders.
+  // Database: schema, policies, tests, seed data, functions, config
+  /^supabase\//,
+  // The checks and CI themselves
   /^\.github\//,
   /^scripts\//,
   /^(playwright|vitest)(\.db)?\.config\./,
   /^eslint\.config\./,
   // Approvals themselves
   /^docs\/approvals\//,
+  // Logins, permissions, tenancy, platform admin
+  /^src\/lib\/(auth|supabase|provisioning|platform|users)\//,
+  /^src\/components\/auth\//,
+  /^src\/app\/(\(site\)\/login|platform|verify-2fa|change-password|connect-ai|k)\//,
+  /^src\/proxy\.ts$/,
+  // Money: wages, timesheets that feed pay, subscriptions
+  /^src\/lib\/(wage|timesheets)\//,
+  /^src\/app\/app\/(wage|timesheets)\//,
+  /^src\/lib\/subscription\.ts$/,
+  // Destructive and compliance areas
+  /storage.*polic/i,
+  /retention/i,
+  /(^|\/)exports?\//,
 ];
 
 export function isTierC(files) {
