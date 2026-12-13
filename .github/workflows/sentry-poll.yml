@@ -40,7 +40,7 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Open issues for repeated errors
         env:
-          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+          SENTRY_READ_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
         run: node .github/scripts/sentry-poll.mjs
