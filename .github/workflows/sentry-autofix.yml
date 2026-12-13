@@ -208,10 +208,10 @@ jobs:
             || HOLD="Claude rated its confidence LOW."
           SENSITIVE=$(echo "$CHANGED" | grep -E '^src/(proxy\.ts$|instrumentation|sentry\.|app/k/|app/platform/|lib/(auth|supabase|provisioning|platform|wage|timesheets|users|settings)/)' || true)
           [ -z "$SENSITIVE" ] || HOLD="It touches sign-in, tenant, permission or pay code: $(echo $SENSITIVE)"
-          # Automation and check files need the owner's approval card (Tier C marker), so a fix
-          # that touches them never merges itself.
-          GATED=$(echo "$CHANGED" | grep -E '^(scripts/|docs/approvals/|(playwright|vitest)(\.db)?\.config\.|eslint\.config\.)' || true)
-          [ -z "$GATED" ] || HOLD="It touches automation or check files that need your approval: $(echo $GATED)"
+          # Areas that need the owner's approval card (Tier C marker, the same areas as HomeDesk):
+          # a fix that touches them never merges itself.
+          GATED=$(echo "$CHANGED" | grep -iE '^(supabase/|scripts/|docs/approvals/|(playwright|vitest)(\.db)?\.config\.|eslint\.config\.|src/lib/(auth|supabase|provisioning|platform|users|wage|timesheets)/|src/components/auth/|src/app/(\(site\)/login|platform|verify-2fa|change-password|connect-ai|k)/|src/app/app/(wage|timesheets)/|src/lib/subscription\.ts$|src/proxy\.ts$)|storage.*polic|retention|(^|/)exports?/' || true)
+          [ -z "$GATED" ] || HOLD="It touches an area that needs your approval (database, sign-in, permissions, money or automation): $(echo $GATED)"
           CODE_FILES=$(echo "$CHANGED" | grep -vE '\.test\.tsx?$' | wc -l)
           CODE_LINES=$(git diff --cached --numstat -- . ':(exclude)*.test.ts' ':(exclude)*.test.tsx' | awk '{s+=$1+$2} END {print s+0}')
           [ "$CODE_FILES" -le 3 ] && [ "$CODE_LINES" -le 150 ] \
