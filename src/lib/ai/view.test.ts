@@ -4,8 +4,9 @@ import { activityText, AI_REFUSALS, dayStart, formatWhen, refusalText, statusLin
 
 describe("AI connector wording (LBIT v6.1 §22)", () => {
   it("says every refusal in plain words, and falls back to inactive", () => {
-    expect(refusalText("tenant_off")).toBe(AI_REFUSALS.tenant_off);
-    expect(refusalText("role_off")).toBe("Your role doesn't include AI assistant access.");
+    expect(Object.keys(AI_REFUSALS).sort()).toEqual(["inactive", "plan", "rate_limited", "role_off", "unknown_app", "user_off"]);
+    expect(refusalText("role_off")).toMatch(/^Your role doesn't include AI assistant access\. .*AI assistant \(MCP\).*Role Master/);
+    expect(refusalText("user_off")).toMatch(/AI Assistant switch is Off/);
     expect(refusalText("something_new")).toBe(AI_REFUSALS.inactive);
     expect(refusalText(null)).toBeNull();
   });
@@ -17,8 +18,15 @@ describe("AI connector wording (LBIT v6.1 §22)", () => {
 
   it("writes each AI Activity row as an action", () => {
     expect(activityText({ kind: "connected", reason: null, action: null, tool: null })).toBe("Connected");
+    expect(activityText({ kind: "disconnected", reason: "role_off", action: null, tool: null })).toBe(
+      "Disconnected: AI assistant (MCP) turned off for the role",
+    );
+    // Rows recorded while the organisation-wide switch existed still read in plain words.
     expect(activityText({ kind: "disconnected", reason: "tenant_off", action: null, tool: null })).toBe(
-      "Disconnected: AI assistant access switched off",
+      "Disconnected: AI assistant access switched off for the organisation",
+    );
+    expect(activityText({ kind: "refused", reason: "tenant_off", action: null, tool: null })).toBe(
+      "Refused: AI assistant access was switched off for the organisation",
     );
     expect(activityText({ kind: "disconnected", reason: "two_factor_reset", action: null, tool: null })).toBe(
       "Disconnected: two-factor sign-in was reset",

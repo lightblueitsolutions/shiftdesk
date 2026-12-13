@@ -7,6 +7,7 @@ import { Copy } from "lucide-react";
 import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { myAiState } from "@/lib/ai/data";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { getRole, listPermissionGroups } from "@/lib/users/data";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
   const { id } = await params;
   if (!UUID.test(id)) notFound();
 
-  const [role, groups] = await Promise.all([getRole(id), listPermissionGroups()]);
+  const [role, groups, aiState] = await Promise.all([getRole(id), listPermissionGroups(), myAiState()]);
   if (!role) notFound();
 
   const supabase = await createClient();
@@ -38,7 +39,6 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
     const { data } = await supabase.from("users").select("role_id").eq("id", user.userId).maybeSingle();
     ownRole = data?.role_id === role.id;
   }
-  const { data: entity } = await supabase.from("entities").select("ai_assistant_on").eq("id", user.entity.id).maybeSingle();
   const grantable = !can(user, "roles.manage") ? [] : user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions];
   // A role holding a permission you lack is above you (BUG-04): the database refuses it too.
   const withinYou = grantable === "all" || role.permissionCodes.every((c) => grantable.includes(c));
@@ -77,9 +77,8 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
             roleId={role.id}
             on={role.aiAssistant}
             canEdit={can(user, "roles.manage") && !ownRole && withinYou}
-            tenantOn={entity?.ai_assistant_on === true}
+            planOk={aiState.data?.plan_ok ?? true}
             isSystem={role.isSystem}
-            canOpenSettings={can(user, "ai_assistant.view")}
           />
         }
       />

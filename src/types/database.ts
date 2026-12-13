@@ -1142,7 +1142,6 @@ export type Database = {
       }
       entities: {
         Row: {
-          ai_assistant_on: boolean
           allow_delete_published_shifts: boolean
           apply_tds_to_oncall: boolean
           backdate_max_days: number
@@ -1189,7 +1188,6 @@ export type Database = {
           whatsapp_link_requires_published: boolean
         }
         Insert: {
-          ai_assistant_on?: boolean
           allow_delete_published_shifts?: boolean
           apply_tds_to_oncall?: boolean
           backdate_max_days?: number
@@ -1236,7 +1234,6 @@ export type Database = {
           whatsapp_link_requires_published?: boolean
         }
         Update: {
-          ai_assistant_on?: boolean
           allow_delete_published_shifts?: boolean
           apply_tds_to_oncall?: boolean
           backdate_max_days?: number
@@ -3269,7 +3266,6 @@ export type Database = {
         Returns: undefined
       }
       my_ai_state: { Args: never; Returns: Json }
-      set_ai_assistant_access: { Args: { p_on: boolean }; Returns: Json }
       set_my_ai_access: { Args: { p_on: boolean }; Returns: Json }
       set_role_ai_assistant: {
         Args: { p_on: boolean; p_role_id: string }

@@ -1,16 +1,18 @@
 -- §22 AI connector: defaults, connecting, the gate on every statement, tenant walls, every
 -- way access ends, the "via AI assistant" audit mark, own vs all AI Activity, two apps.
+-- Since 20261213200000 there is no organisation switch: a role's one "AI assistant (MCP)" tick
+-- and the user's own switch (Off by default) decide, with the plan lock on the role tick.
 begin;
 
 -- Two registered AI apps and a second organisation with one user.
 insert into auth.oauth_clients (id, client_name) values
   ('c0000000-0000-0000-0000-000000000001', 'Claude'),
   ('c0000000-0000-0000-0000-000000000002', 'ChatGPT');
-insert into public.entities (id, legal_name, shiftdesk_company_id, super_admin_email, timezone, org_id, subscription_tier, ai_assistant_on)
-values ('e0000000-0000-0000-0000-000000000002', 'Other Clinic LLP', 'TEST-002', 'b@test.invalid', 'Asia/Kolkata', 1000000002, 'campus', true);
+insert into public.entities (id, legal_name, shiftdesk_company_id, super_admin_email, timezone, org_id, subscription_tier)
+values ('e0000000-0000-0000-0000-000000000002', 'Other Clinic LLP', 'TEST-002', 'b@test.invalid', 'Asia/Kolkata', 1000000002, 'campus');
 insert into auth.users (id, email) values ('a0000000-0000-0000-0000-000000000091', 'u91@test.invalid');
-insert into public.users (id, entity_id, auth_user_id, username, email, full_name, is_entity_admin)
-values ('10000000-0000-0000-0000-000000000091', 'e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000091', 'otheradmin', 'u91@test.invalid', 'Other Admin', true);
+insert into public.users (id, entity_id, auth_user_id, username, email, full_name, is_entity_admin, ai_access_on)
+values ('10000000-0000-0000-0000-000000000091', 'e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000091', 'otheradmin', 'u91@test.invalid', 'Other Admin', true, true);
 
 -- An AI token: the user's auth id, a live Supabase session for that app, and its client_id.
 create or replace function pg_temp.as_ai(p_suffix text, p_client text) returns void language plpgsql as $$
@@ -44,48 +46,61 @@ grant execute on function pg_temp.hint_of(text) to authenticated;
 
 -- ------------------------------------------------------------ defaults
 do $$ begin
-  assert not (select ai_assistant_on from public.entities where id = 'e0000000-0000-0000-0000-000000000001'), 'organisation switch starts Off';
-  assert not (select ai_assistant_on from public.entities where id = 'e0000000-0000-0000-0000-000000000002'), 'Off even when inserted On';
+  assert not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'entities'
+                     and column_name = 'ai_assistant_on'), 'there is no organisation switch';
+  assert to_regprocedure('public.set_ai_assistant_access(boolean)') is null, 'nor its function';
   assert not exists (select 1 from public.roles where ai_assistant), 'every role starts at No';
-  assert not exists (select 1 from public.users where not ai_access_on), 'every user''s own switch starts On';
-  assert (select count(*) from public.permissions where code in ('ai_assistant.view', 'ai_assistant.manage')) = 2, 'permission keys exist';
+  assert not exists (select 1 from public.users where ai_access_on), 'every user''s own switch starts Off, even when inserted On';
+  assert not exists (select 1 from public.permissions where module = 'AI Assistant' or code like 'ai\_%' or code like 'mcp.%'),
+    'Role Master''s permission list has no AI entry: the role''s own tick is the only one';
 end $$;
 insert into public.roles (id, entity_id, name, ai_assistant)
 values ('70000000-0000-0000-0000-000000000099', 'e0000000-0000-0000-0000-000000000001', 'Copied', true);
 do $$ begin
   assert not (select ai_assistant from public.roles where id = '70000000-0000-0000-0000-000000000099'), 'a new or copied role starts at No';
 end $$;
--- Second organisation On for the wall test below (as the service, like a migration would).
-update public.entities set ai_assistant_on = true where id = 'e0000000-0000-0000-0000-000000000002';
+-- The other organisation's Super Admin switches their own on (for the wall test below).
+update public.users set ai_access_on = true where id = '10000000-0000-0000-0000-000000000091';
 
 -- The switches cannot be written directly, even by the Super Admin.
 select test.as_user('01');
 do $$ begin
-  assert test.sqlstate_of($q$update public.entities set ai_assistant_on = true where id = 'e0000000-0000-0000-0000-000000000001'$q$) = '42501', 'organisation switch only through its function';
   assert test.sqlstate_of($q$update public.roles set ai_assistant = true where id = '70000000-0000-0000-0000-000000000004'$q$) = '42501', 'role switch only through its function';
-  assert test.sqlstate_of($q$update public.users set ai_access_on = false where id = '10000000-0000-0000-0000-000000000004'$q$) = '42501', 'nobody switches another person''s My AI access';
+  assert test.sqlstate_of($q$update public.users set ai_access_on = true where id = '10000000-0000-0000-0000-000000000004'$q$) = '42501', 'nobody switches another person''s own AI switch';
 end $$;
 
--- ------------------------------------------------------------ connecting is refused until every switch allows it
-select test.as_service();
-do $$ begin
-  assert public.ai_connection_open('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000001') ->> 'reason' = 'tenant_off', 'organisation Off refuses';
-  assert exists (select 1 from app.ai_activity where user_id = '10000000-0000-0000-0000-000000000004' and kind = 'refused' and reason = 'tenant_off'), 'a refusal is recorded';
-end $$;
-
-select test.as_user('04');
-do $$ begin
-  assert pg_temp.hint_of('select public.set_ai_assistant_access(true)') = 'forbidden', 'needs ai_assistant.manage';
-end $$;
-select test.as_user('01');
-select public.set_ai_assistant_access(true);
-
+-- ------------------------------------------------------------ connecting is refused until the role and the user's own switch allow it
 select test.as_service();
 do $$ begin
   assert public.ai_connection_open('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000001') ->> 'reason' = 'role_off', 'role No refuses';
-  assert (public.ai_connection_open('a0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001') ->> 'ok')::boolean, 'the Super Admin may always connect';
+  assert exists (select 1 from app.ai_activity where user_id = '10000000-0000-0000-0000-000000000004' and kind = 'refused' and reason = 'role_off'), 'a refusal is recorded';
   assert public.ai_connection_open('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000009') ->> 'reason' = 'role_off', 'refusal order: role before app';
+  assert public.ai_connection_open('a0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001') ->> 'reason' = 'user_off',
+    'the Super Admin has it by role, but their own switch starts Off';
 end $$;
+select test.as_user('01');
+do $$ declare s jsonb := public.my_ai_state(); begin
+  assert (s ->> 'role_ok')::boolean and not (s ->> 'user_on')::boolean and s ->> 'refusal' = 'user_off', 'the Super Admin sees their own switch, Off';
+  assert not s ? 'tenant_on';
+end $$;
+select public.set_my_ai_access(true);
+select test.as_service();
+do $$ begin
+  assert (public.ai_connection_open('a0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001') ->> 'ok')::boolean, 'the Super Admin may always connect once their own switch is On';
+end $$;
+
+-- The plan lock sits on the role tick (§22.4): refused when the plan lacks AI, and nobody connects.
+update public.plans set ai_assistant = false where tier = (select subscription_tier from public.entities where id = 'e0000000-0000-0000-0000-000000000001');
+select test.as_user('01');
+do $$ begin
+  assert pg_temp.hint_of($q$select public.set_role_ai_assistant('70000000-0000-0000-0000-000000000004', true)$q$) = 'ai_not_in_plan', 'the plan lock refuses the tick';
+  assert not (public.ai_assistant_settings() ->> 'plan_ok')::boolean;
+end $$;
+select test.as_service();
+do $$ begin
+  assert public.ai_connection_open('a0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002') ->> 'reason' = 'plan', 'a plan without AI refuses even the Super Admin';
+end $$;
+update public.plans set ai_assistant = true where tier = (select subscription_tier from public.entities where id = 'e0000000-0000-0000-0000-000000000001');
 
 select test.as_user('04');
 do $$ begin
@@ -95,6 +110,15 @@ end $$;
 select test.as_user('01');
 select public.set_role_ai_assistant('70000000-0000-0000-0000-000000000004', true);
 select public.set_role_ai_assistant('70000000-0000-0000-0000-000000000003', true);
+
+select test.as_service();
+do $$ begin
+  assert public.ai_connection_open('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000001') ->> 'reason' = 'user_off', 'role ticked, own switch still Off';
+end $$;
+select test.as_user('04');
+select public.set_my_ai_access(true);
+select test.as_user('03');
+select public.set_my_ai_access(true);
 
 select test.as_service();
 do $$ begin
@@ -154,8 +178,9 @@ do $$ declare s jsonb := public.my_ai_state(); begin
   assert s ->> 'refusal' is null;
   assert (select bool_and(x ->> 'user_id' = '10000000-0000-0000-0000-000000000004') from jsonb_array_elements(public.ai_activity()) x), 'own AI Activity only';
   assert exists (select 1 from jsonb_array_elements(public.ai_activity()) x where x ->> 'kind' = 'tool_called' and x ->> 'tool' = 'roster');
-  assert pg_temp.hint_of('select public.ai_activity(true)') = 'forbidden', 'everyone''s needs ai_assistant.view';
+  assert pg_temp.hint_of('select public.ai_activity(true)') = 'forbidden', 'everyone''s is the Super Admin''s';
   assert pg_temp.hint_of('select public.ai_connections_list()') = 'forbidden';
+  assert pg_temp.hint_of('select public.ai_assistant_settings()') = 'forbidden';
 end $$;
 select test.as_user('01');
 do $$ begin
@@ -238,7 +263,7 @@ select set_config('t.cid', public.ai_connection_open('a0000000-0000-0000-0000-00
 select test.as_user('04');
 do $$ begin
   assert pg_temp.hint_of($q$select public.ai_disconnect(current_setting('t.cid')::uuid)$q$) = 'forbidden',
-    'no Disconnect of someone else''s without ai_assistant.manage';
+    'no Disconnect of someone else''s unless Super Admin';
 end $$;
 select test.as_user('01');
 select public.ai_disconnect(current_setting('t.cid')::uuid);
@@ -249,20 +274,17 @@ do $$ begin
                  and by_user_id = '10000000-0000-0000-0000-000000000001'), 'shows who disconnected it';
 end $$;
 
--- 8. Organisation switched Off ends everyone's, and On again brings none back.
+-- 8. Disconnect all by the Super Admin ends everyone's in the organisation, and no other.
 select test.as_user('01');
-select public.set_ai_assistant_access(false);
+select public.ai_disconnect(null, 'all');
 select pg_temp.as_ai('01', '1');
-do $$ begin assert app.current_user_id() is null, 'organisation Off stops even the Super Admin''s'; end $$;
+do $$ begin assert app.current_user_id() is null, 'Disconnect all stops even the Super Admin''s'; end $$;
 select test.as_service();
 do $$ begin
   assert not exists (select 1 from app.ai_connections where entity_id = 'e0000000-0000-0000-0000-000000000001' and ended_at is null);
-  assert (select ended_reason from app.ai_connections where user_id = '10000000-0000-0000-0000-000000000001') = 'tenant_off';
+  assert (select ended_reason from app.ai_connections where user_id = '10000000-0000-0000-0000-000000000001') = 'admin_all';
   assert exists (select 1 from app.ai_connections where entity_id = 'e0000000-0000-0000-0000-000000000002' and ended_at is null), 'the other organisation is untouched';
 end $$;
-select test.as_user('01');
-select public.set_ai_assistant_access(true);
-do $$ begin assert jsonb_array_length(public.ai_connections_list()) = 0, 'switching On brings none back'; end $$;
 
 -- ------------------------------------------------------------ AI Activity is append-only; connecting is rate limited
 select test.as_service();

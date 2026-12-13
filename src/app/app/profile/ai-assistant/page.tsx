@@ -18,11 +18,11 @@ export const instant = false;
 export const metadata: Metadata = { title: "AI Assistant" };
 
 /**
- * My profile, AI Assistant (LBIT v6.1 §22.6): the user's own status, My AI access switch, the
- * link to paste into an AI app with short steps, every connected AI app with Disconnect, and
- * the user's own AI Activity. Shown in the account menu only when the organisation switch is
- * On and the user's role allows it; opening the address otherwise shows why it is not
- * available.
+ * My profile, AI Assistant (LBIT v6.1 §22.6): the user's own AI Assistant switch (Off by
+ * default), and only once it is On the link to paste into an AI app as a custom connector with
+ * numbered steps; every connected AI app with Disconnect, and the user's own AI Activity. Shown
+ * in the account menu only when the user's role has the AI assistant (MCP) tick in Role Master
+ * (the Super Admin always has it); opening the address otherwise shows why it is not available.
  */
 export default async function MyAiAssistantPage({ searchParams }: PageProps<"/app/profile/ai-assistant">) {
   const user = await getCurrentUser();
@@ -33,8 +33,8 @@ export default async function MyAiAssistantPage({ searchParams }: PageProps<"/ap
   const s = state.data;
   const rows = s?.connections ?? [];
   const acts = activity.data ?? [];
-  const available = !!s && s.tenant_on && s.plan_ok && s.role_ok;
-  const why = refusalText(s?.refusal ?? (s && !s.tenant_on ? "tenant_off" : s && !s.role_ok ? "role_off" : s && !s.plan_ok ? "plan" : "inactive"));
+  const available = !!s && s.plan_ok && s.role_ok;
+  const why = refusalText(s?.refusal ?? (s && !s.plan_ok ? "plan" : s && !s.role_ok ? "role_off" : "inactive"));
   const apps = [...new Set([...rows.map((r) => r.ai_app), ...acts.map((a) => a.ai_app ?? "").filter(Boolean)])].sort();
 
   return (
@@ -46,17 +46,22 @@ export default async function MyAiAssistantPage({ searchParams }: PageProps<"/ap
           <CardTitle as="h2" className="text-base">
             AI Assistant
           </CardTitle>
-          <CardDescription>{available ? statusLine(rows) : "Not available"}</CardDescription>
+          <CardDescription>{!available ? "Not available" : s?.user_on ? statusLine(rows) : "Off"}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {available ? (
-            <AiSwitch
-              key={String(s?.user_on)}
-              kind="my"
-              checked={!!s?.user_on}
-              label="My AI access"
-              help="Switch Off to stop every AI app at once. Switching On again does not reconnect them."
-            />
+            <>
+              <AiSwitch
+                key={String(s?.user_on)}
+                kind="my"
+                checked={!!s?.user_on}
+                label="AI Assistant"
+                help="Off until you switch it On. Then your connect link appears below. Switching Off stops every AI app at once; switching On again does not reconnect them."
+              />
+              {!s?.user_on ? (
+                <p className="text-sm text-muted-foreground">Switch it On to see your link and the steps to add it to your AI app.</p>
+              ) : null}
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">{why}</p>
           )}
@@ -69,7 +74,7 @@ export default async function MyAiAssistantPage({ searchParams }: PageProps<"/ap
             <CardTitle as="h2" className="text-base">
               Connect an AI app
             </CardTitle>
-            <CardDescription>Paste this link into your AI app</CardDescription>
+            <CardDescription>Add ShiftDesk to your AI app as a custom connector, using this link</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -77,11 +82,18 @@ export default async function MyAiAssistantPage({ searchParams }: PageProps<"/ap
               <CopyButton text={link} label="Copy the link" />
             </div>
             <ol className="ml-5 list-decimal space-y-1.5 text-muted-foreground">
-              <li>In Claude: Settings, Connectors, Add custom connector. In ChatGPT: Settings, Connectors (developer mode), Create.</li>
-              <li>Paste the link above and save.</li>
-              <li>Sign in with your ShiftDesk account when asked, then press Allow.</li>
+              <li>Copy the link above.</li>
+              <li>
+                Open your AI app&rsquo;s connector settings. In Claude: Settings, then Connectors, then Add custom connector. In
+                ChatGPT: Settings, then Connectors (turn on developer mode), then Create.
+              </li>
+              <li>Give it a name, for example ShiftDesk, paste the link and save.</li>
+              <li>Press Connect. Sign in with your own ShiftDesk username and password when asked, then press Allow.</li>
               <li>Go back to the AI app and ask it something, for example &ldquo;Who is on duty tomorrow?&rdquo;</li>
             </ol>
+            <p className="text-xs text-muted-foreground">
+              The link is the same for everyone. Your AI app only gets your account, after you sign in.
+            </p>
           </CardContent>
         </Card>
       ) : null}

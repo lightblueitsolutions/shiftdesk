@@ -151,6 +151,14 @@ export const NAV_MENU: readonly NavMenu[] = [
   },
 ];
 
+/**
+ * A code that is not in the permissions catalogue, so no role can hold it: `can()` is true only
+ * for the Entity Super Admin. Used for Settings, AI Assistant (LBIT v6.1 §22.7: every
+ * connection and everyone's AI Activity), whose old ai_assistant.* permissions were removed so
+ * that Role Master shows one AI item only.
+ */
+export const SUPER_ADMIN_ONLY = "super_admin.only";
+
 /** The settings gear's menu: set up once, visited rarely. */
 export const ADMIN_MENU: NavMenu = {
   label: "Settings",
@@ -163,7 +171,7 @@ export const ADMIN_MENU: NavMenu = {
     { label: "Users", href: "/app/users", permission: "users.view" },
     { label: "Roles & Permissions", href: "/app/users/roles", permission: "roles.manage" },
     { label: "Message Templates", href: "/app/settings/templates", permission: "templates.view" },
-    { label: "AI Assistant", href: "/app/settings/ai-assistant", permission: "ai_assistant.view" },
+    { label: "AI Assistant", href: "/app/settings/ai-assistant", permission: SUPER_ADMIN_ONLY },
     { label: "Activity Log", href: "/app/activity", permission: "activity_log.view" },
   ],
 };

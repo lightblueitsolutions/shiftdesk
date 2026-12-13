@@ -10,7 +10,6 @@ export interface MyAiState {
   username: string;
   role_name: string | null;
   organisation: string;
-  tenant_on: boolean;
   plan_ok: boolean;
   role_ok: boolean;
   user_on: boolean;
@@ -34,8 +33,9 @@ export function myAiState() {
   return call<MyAiState>("my_ai_state");
 }
 
+/** The Super Admin's Settings, AI Assistant screen: whether the plan includes AI. */
 export function aiAssistantSettings() {
-  return call<{ on: boolean; plan_ok: boolean }>("ai_assistant_settings");
+  return call<{ plan_ok: boolean }>("ai_assistant_settings");
 }
 
 export function aiConnections() {
