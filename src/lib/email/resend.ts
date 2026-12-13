@@ -9,7 +9,8 @@ export type EmailMessage = { to: string; subject: string; html: string };
  * dependency, so the same call works from a Vercel Edge Function later too.
  *
  * No-ops (with a server log, not a thrown error) when RESEND_API_KEY or
- * RESEND_FROM_EMAIL isn't set, which is the state until the Resend
+ * EMAIL_FROM isn't set (RESEND_FROM_EMAIL is still read as a fallback while
+ * the hosting settings move to the shared LBIT name), which is the state until the Resend
  * integration is installed from the Vercel Marketplace (spec §15). Every
  * notification call site fires unconditionally rather than checking first,
  * and starts sending the moment those env vars are set — no code change
@@ -17,7 +18,7 @@ export type EmailMessage = { to: string; subject: string; html: string };
  */
 export async function sendEmail(message: EmailMessage): Promise<{ ok: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL;
+  const from = process.env.EMAIL_FROM || process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) {
     console.warn(`[email] Resend is not configured — skipped "${message.subject}" to ${message.to}.`);
     return { ok: false, error: "not_configured" };

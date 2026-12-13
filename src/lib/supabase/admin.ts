@@ -26,11 +26,12 @@ import type { Database } from "@/types/database";
  * build error rather than a leaked service key.
  */
 export function createAdminClient() {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // SUPABASE_SECRET_KEY is the shared LBIT name; SUPABASE_SERVICE_ROLE_KEY is the old one, kept as a fallback.
+  const serviceRoleKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!serviceRoleKey) {
     throw new Error(
-      "SUPABASE_SERVICE_ROLE_KEY is not set. It is required for sign-in and tenant provisioning.",
+      "SUPABASE_SECRET_KEY (or the older SUPABASE_SERVICE_ROLE_KEY) is not set. It is required for sign-in and tenant provisioning.",
     );
   }
 
