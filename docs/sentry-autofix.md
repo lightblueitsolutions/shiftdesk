@@ -117,7 +117,7 @@ These need an owner's login, so the bot cannot do them. Do them in order.
    Settings → Personal Tokens → Create New Token. Give it only these scopes:
    `event:read`, `project:read`, `org:read`. In GitHub, go to the repo →
    Settings → Secrets and variables → Actions → New repository secret. Name it
-   `SENTRY_READ_TOKEN` and paste the token.
+   `SENTRY_AUTH_TOKEN` and paste the token.
 2. **(Done in the setup walkthrough.)** Sentry's GitHub integration is
    installed. It is only needed for linking commits to errors, not for this flow.
 3. **Add the Claude token.** On a computer with Claude Code signed in to your
