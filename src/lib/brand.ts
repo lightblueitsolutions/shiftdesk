@@ -31,6 +31,8 @@ export const SHIFTDESK_URL = "https://www.shiftdesk.in";
  * the primary domain and only falls back to `VERCEL_URL` for previews.
  */
 export const APP_URL =
+  // NEXT_PUBLIC_SITE_URL is the shared LBIT name; NEXT_PUBLIC_APP_URL is the old one, kept as a fallback.
+  process.env.NEXT_PUBLIC_SITE_URL ??
   process.env.NEXT_PUBLIC_APP_URL ??
   (process.env.VERCEL_ENV === "production"
     ? "https://app.shiftdesk.in"
