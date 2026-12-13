@@ -205,6 +205,8 @@ export type RoleDetail = {
   twoFactorMethods: TwoFactorMethod[];
   twoFactorRememberDays: number;
   twoFactorUserCanDisable: boolean;
+  /** LBIT v6.1 §22.5: users of this role may connect an AI assistant. */
+  aiAssistant: boolean;
 };
 
 export type PermissionGroup = {
@@ -243,7 +245,7 @@ export async function getRole(id: string): Promise<RoleDetail | null> {
     supabase
       .from("roles")
       .select(
-        "id, name, description, is_system, two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable",
+        "id, name, description, is_system, two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable, ai_assistant",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -262,6 +264,7 @@ export async function getRole(id: string): Promise<RoleDetail | null> {
     twoFactorMethods: (role.two_factor_methods ?? []) as TwoFactorMethod[],
     twoFactorRememberDays: role.two_factor_remember_days,
     twoFactorUserCanDisable: role.two_factor_user_can_disable,
+    aiAssistant: role.ai_assistant,
   };
 }
 

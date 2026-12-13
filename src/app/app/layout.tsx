@@ -78,6 +78,7 @@ export default async function AppLayout({
       canViewAllBranches={canViewAllBranches}
       notifications={notifications}
       timeZone={user.entity.timezone}
+      aiAssistant={user.aiAssistant}
     >
       <SubscriptionBanner status={user.entity.subscriptionStatus} graceUntil={user.entity.graceUntil} />
       {children}

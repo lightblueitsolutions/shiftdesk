@@ -18,6 +18,11 @@ export type CurrentUser = {
   /** The doctor record this login belongs to, when the user is a doctor. */
   doctorId: string | null;
   mustChangePassword: boolean;
+  /**
+   * LBIT v6.1 §22: whether the account menu shows "AI Assistant" — the organisation switch is
+   * On and the user's role allows it (the Entity Super Admin always may).
+   */
+  aiAssistant: boolean;
   /** Permission codes the user's role holds. Empty for an entity admin, who bypasses them. */
   permissions: ReadonlySet<string>;
   /** §5.7, resolved from the role this user holds right now. A null role_id (e.g. some entity admins) behaves as "off" — the column default. */
@@ -77,7 +82,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, two_factor_on, two_factor_locked, two_factor_totp_confirmed_at, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until), roles(two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable)",
+      "id, username, full_name, employee_id, is_entity_admin, is_approver, must_change_password, entity_id, role_id, two_factor_on, two_factor_locked, two_factor_totp_confirmed_at, entities(legal_name, trade_name, org_id, timezone, currency_code, subscription_status, grace_until, ai_assistant_on), roles(two_factor_mode, two_factor_methods, two_factor_remember_days, two_factor_user_can_disable, ai_assistant)",
     )
     .eq("auth_user_id", authUserId)
     .eq("is_active", true)
@@ -115,6 +120,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     employeeId: data.employee_id,
     isEntityAdmin: data.is_entity_admin,
     mustChangePassword: data.must_change_password,
+    aiAssistant: data.entities.ai_assistant_on && (data.is_entity_admin || (data.roles?.ai_assistant ?? false)),
     permissions,
     twoFactor: {
       mode,

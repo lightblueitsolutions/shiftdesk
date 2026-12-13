@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Bell,
+  Bot,
   Building,
   Building2,
   CalendarClock,
@@ -99,7 +100,11 @@ export const SETTINGS_SECTIONS: Section[] = [
         // "General" sub-label first: cross-cutting master switches.
         label: "General",
         icon: Bell,
-        items: [{ key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS }],
+        items: [
+          // LBIT v6.1 §22.4: AI Assistant sits under Rule Settings, General.
+          { key: "ai-assistant", label: "AI Assistant", icon: Bot, href: "/app/settings/ai-assistant", permission: "ai_assistant.view" },
+          { key: "notifications", label: "Notifications", icon: Bell, tab: "notifications", permission: ORG_SETTINGS },
+        ],
       },
       {
         label: "Attendance",

@@ -10,6 +10,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listActivity, TABLE_LABEL, type ActivityRow } from "@/lib/activity/data";
+import { viaAiLabel } from "@/lib/ai/view";
 import { can, getCurrentUser } from "@/lib/auth/session";
 import { isIsoDate } from "@/lib/dates";
 
@@ -133,7 +134,10 @@ export default async function ActivityPage({ searchParams }: PageProps<"/app/act
                 {rows.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{when.format(new Date(r.occurredAt))}</TableCell>
-                    <TableCell>{r.actorName ?? <span className="text-muted-foreground">System</span>}</TableCell>
+                    <TableCell>
+                      {r.actorName ?? <span className="text-muted-foreground">System</span>}
+                      {r.viaAi ? <div className="text-xs text-muted-foreground">{viaAiLabel(r.viaAi)}</div> : null}
+                    </TableCell>
                     <TableCell>
                       <div className="font-medium">{TABLE_LABEL[r.table] ?? r.table}</div>
                       {r.context ? <div className="text-xs text-muted-foreground">{r.context}</div> : null}

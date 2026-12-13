@@ -11,6 +11,7 @@ import { can, getCurrentUser } from "@/lib/auth/session";
 import { getRole, listPermissionGroups } from "@/lib/users/data";
 import { createClient } from "@/lib/supabase/server";
 
+import { RoleAiAssistant } from "../role-ai-assistant";
 import { RoleForm } from "../role-form";
 
 export const instant = false;
@@ -30,13 +31,17 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
   const [role, groups] = await Promise.all([getRole(id), listPermissionGroups()]);
   if (!role) notFound();
 
+  const supabase = await createClient();
   // Mirrors the database guard: you cannot edit the role you hold yourself.
   let ownRole = false;
   if (!user.isEntityAdmin) {
-    const supabase = await createClient();
     const { data } = await supabase.from("users").select("role_id").eq("id", user.userId).maybeSingle();
     ownRole = data?.role_id === role.id;
   }
+  const { data: entity } = await supabase.from("entities").select("ai_assistant_on").eq("id", user.entity.id).maybeSingle();
+  const grantable = !can(user, "roles.manage") ? [] : user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions];
+  // A role holding a permission you lack is above you (BUG-04): the database refuses it too.
+  const withinYou = grantable === "all" || role.permissionCodes.every((c) => grantable.includes(c));
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -66,7 +71,17 @@ export default async function EditRolePage({ params }: PageProps<"/app/users/rol
         key={JSON.stringify(role)}
         role={role}
         groups={groups}
-        grantable={!can(user, "roles.manage") ? [] : user.isEntityAdmin ? "all" : ownRole ? [] : [...user.permissions]}
+        grantable={grantable}
+        aiCard={
+          <RoleAiAssistant
+            roleId={role.id}
+            on={role.aiAssistant}
+            canEdit={can(user, "roles.manage") && !ownRole && withinYou}
+            tenantOn={entity?.ai_assistant_on === true}
+            isSystem={role.isSystem}
+            canOpenSettings={can(user, "ai_assistant.view")}
+          />
+        }
       />
     </div>
   );

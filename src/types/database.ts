@@ -237,6 +237,7 @@ export type Database = {
       }
       plans: {
         Row: {
+          ai_assistant: boolean
           list_price_inr: number | null
           name: string
           sort_order: number
@@ -244,6 +245,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_assistant?: boolean
           list_price_inr?: number | null
           name: string
           sort_order: number
@@ -251,6 +253,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_assistant?: boolean
           list_price_inr?: number | null
           name?: string
           sort_order?: number
@@ -502,6 +505,7 @@ export type Database = {
           old_value: string | null
           record_id: string | null
           table_name: string
+          via_ai: string | null
         }
         Insert: {
           action: Database["public"]["Enums"]["audit_action"]
@@ -515,6 +519,7 @@ export type Database = {
           old_value?: string | null
           record_id?: string | null
           table_name: string
+          via_ai?: string | null
         }
         Update: {
           action?: Database["public"]["Enums"]["audit_action"]
@@ -528,6 +533,7 @@ export type Database = {
           old_value?: string | null
           record_id?: string | null
           table_name?: string
+          via_ai?: string | null
         }
         Relationships: [
           {
@@ -1136,6 +1142,7 @@ export type Database = {
       }
       entities: {
         Row: {
+          ai_assistant_on: boolean
           allow_delete_published_shifts: boolean
           apply_tds_to_oncall: boolean
           backdate_max_days: number
@@ -1182,6 +1189,7 @@ export type Database = {
           whatsapp_link_requires_published: boolean
         }
         Insert: {
+          ai_assistant_on?: boolean
           allow_delete_published_shifts?: boolean
           apply_tds_to_oncall?: boolean
           backdate_max_days?: number
@@ -1228,6 +1236,7 @@ export type Database = {
           whatsapp_link_requires_published?: boolean
         }
         Update: {
+          ai_assistant_on?: boolean
           allow_delete_published_shifts?: boolean
           apply_tds_to_oncall?: boolean
           backdate_max_days?: number
@@ -2137,6 +2146,7 @@ export type Database = {
       }
       roles: {
         Row: {
+          ai_assistant: boolean
           created_at: string
           description: string | null
           entity_id: string
@@ -2150,6 +2160,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_assistant?: boolean
           created_at?: string
           description?: string | null
           entity_id: string
@@ -2163,6 +2174,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_assistant?: boolean
           created_at?: string
           description?: string | null
           entity_id?: string
@@ -2873,6 +2885,7 @@ export type Database = {
       }
       users: {
         Row: {
+          ai_access_on: boolean
           auth_user_id: string | null
           created_at: string
           email: string
@@ -2895,6 +2908,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          ai_access_on?: boolean
           auth_user_id?: string | null
           created_at?: string
           email: string
@@ -2917,6 +2931,7 @@ export type Database = {
           username: string
         }
         Update: {
+          ai_access_on?: boolean
           auth_user_id?: string | null
           created_at?: string
           email?: string
@@ -3216,6 +3231,50 @@ export type Database = {
       }
     }
     Functions: {
+      ai_activity: {
+        Args: {
+          p_ai_app?: string | null
+          p_all?: boolean
+          p_from?: string | null
+          p_kind?: string | null
+          p_limit?: number
+          p_offset?: number
+          p_role?: string | null
+          p_to?: string | null
+          p_user?: string | null
+        }
+        Returns: Json
+      }
+      ai_assistant_settings: { Args: never; Returns: Json }
+      ai_connection_open: {
+        Args: { p_auth_user: string; p_client: string; p_commit?: boolean }
+        Returns: Json
+      }
+      ai_connections_list: { Args: never; Returns: Json }
+      ai_disconnect: {
+        Args: { p_id?: string | null; p_scope?: string | null }
+        Returns: Json
+      }
+      ai_tool_begin: { Args: never; Returns: Json }
+      ai_tool_log: {
+        Args: {
+          p_action: string
+          p_changed: boolean
+          p_link?: string | null
+          p_record_id?: string | null
+          p_record_type?: string | null
+          p_result: string
+          p_tool: string
+        }
+        Returns: undefined
+      }
+      my_ai_state: { Args: never; Returns: Json }
+      set_ai_assistant_access: { Args: { p_on: boolean }; Returns: Json }
+      set_my_ai_access: { Args: { p_on: boolean }; Returns: Json }
+      set_role_ai_assistant: {
+        Args: { p_on: boolean; p_role_id: string }
+        Returns: Json
+      }
       provision_tenant: {
         Args: {
           p_admin_email: string

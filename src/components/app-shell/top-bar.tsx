@@ -30,6 +30,8 @@ export type TopBarProps = {
   /** Same feed as the dashboard's Notifications tile (§9.2): last 7 days, newest first. */
   notifications: NotificationItem[];
   timeZone: string;
+  /** LBIT v6.1 §22.6: show "AI Assistant" in the account menu. */
+  aiAssistant: boolean;
   navOpen: boolean;
   navId: string;
   onOpenNav: () => void;
@@ -121,6 +123,7 @@ export function TopBar({
   canViewAllBranches,
   notifications,
   timeZone,
+  aiAssistant,
   navOpen,
   navId,
   onOpenNav,
@@ -225,11 +228,14 @@ export function TopBar({
               <div className="mt-1 truncate text-xs text-muted-foreground">{entityName}</div>
             </div>
             <div className="mx-1 my-1 h-px bg-border" />
+            {aiAssistant ? (
+              <PanelLink link={{ label: "AI Assistant", href: "/app/profile/ai-assistant", permission: "" }} pathname={pathname} />
+            ) : null}
             <PanelLink link={{ label: "Change Password", href: "/change-password", permission: "" }} pathname={pathname} />
             {/* Without organisation settings the gear lands on Branches; say so rather than "Settings" (audit 2.20). */}
             {admin ? (
               <PanelLink
-                link={{ label: admin.href === "/app/settings" ? "Settings" : "Branches & Users", href: admin.href, permission: "" }}
+                link={{ label: admin.href.startsWith("/app/settings") ? "Settings" : "Branches & Users", href: admin.href, permission: "" }}
                 pathname={pathname}
               />
             ) : null}
