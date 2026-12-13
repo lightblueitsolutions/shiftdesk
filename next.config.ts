@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
 
 export default withSentryConfig(nextConfig, {
   org: "light-blue-it-solutions",
-  project: "homedesk1",
+  project: "shiftdesk",
   // Without this token the build still succeeds; stack traces just stay minified.
   authToken: process.env.SENTRY_AUTH_TOKEN,
   widenClientFileUpload: true,

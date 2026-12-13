@@ -93,7 +93,7 @@ poller does the same job on GitHub's free Actions runners. The alert rule
 "ShiftDesk auto-fix: repeated production error" still exists and only emails.
 
 - **Threshold.** 3+ events in total, or 2+ users affected. Production only,
-  unresolved errors, project `homedesk1`.
+  unresolved errors, project `shiftdesk`.
 - **One issue per Sentry issue.** Each GitHub issue carries a hidden marker with
   the Sentry issue id, so a Sentry issue is never opened twice, even after the
   GitHub issue is closed.
@@ -172,5 +172,7 @@ Instant Rollback. Then revert the commit named in the issue's audit comment.
 - **Performance issues.** Performance issues (for example N+1 queries) can
   also meet the threshold. To limit the bot to errors, add the filter "issue
   category is Error" to the alert rule.
-- **Project name.** The Sentry project is named `homedesk1`. You can rename it
-  in Sentry. If you do, update `project` in `next.config.ts`.
+- **Project name.** The Sentry project is named `shiftdesk` (renamed from
+  `homedesk1` on 2026-12-13). If you rename it again in Sentry, update
+  `project` in `next.config.ts` and `SENTRY_PROJECT`'s fallback in
+  `.github/scripts/sentry-poll.mjs`.
