@@ -1,6 +1,6 @@
 // The DSN only lets a client send events, so Sentry treats it as public.
 export const SENTRY_DSN =
-  "https://79cb17e4543a1565b1e0f80fab4750e0@o4512356453318656.ingest.de.sentry.io/4512356580720720";
+  "https://465af810de76ed1088954f932409b13d@o4512356453318656.ingest.de.sentry.io/4512593922555984";
 
 // Baked in by next.config.ts from VERCEL_ENV: production | preview | development.
 export const SENTRY_ENVIRONMENT =

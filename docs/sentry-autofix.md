@@ -173,6 +173,8 @@ Instant Rollback. Then revert the commit named in the issue's audit comment.
   also meet the threshold. To limit the bot to errors, add the filter "issue
   category is Error" to the alert rule.
 - **Project name.** The Sentry project is named `shiftdesk` (renamed from
-  `homedesk1` on 2026-12-13). If you rename it again in Sentry, update
-  `project` in `next.config.ts` and `SENTRY_PROJECT`'s fallback in
-  `.github/scripts/sentry-poll.mjs`.
+  `homedesk1` on 2026-12-13, then accidentally deleted and recreated under
+  the same slug the same day — the DSN changed when that happened). If you
+  rename or recreate it again in Sentry, update `project` in `next.config.ts`,
+  `SENTRY_PROJECT`'s fallback in `.github/scripts/sentry-poll.mjs`, and
+  `SENTRY_DSN` in `src/sentry.shared.ts`.
