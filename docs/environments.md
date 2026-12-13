@@ -26,7 +26,8 @@ Secret *values* are never written in this file — only which secret names exist
 | Secret name | Configured in |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Vercel project environment variables (all environments) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel project environment variables (all environments) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Vercel project environment variables (Production and Preview) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Old name, read only as a fallback; remove once the publishable key is confirmed |
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel project environment variables (production/preview, server-only) |
 | Supabase database connection string (for CI-applied migrations, §19.2) | GitHub Actions secrets (repo level), once the migrations-on-merge workflow is wired up |
 
