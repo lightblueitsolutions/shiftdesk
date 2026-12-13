@@ -29,6 +29,8 @@ Secret *values* are never written in this file — only which secret names exist
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Vercel project environment variables (Production and Preview) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Old name, read only as a fallback; remove once the publishable key is confirmed |
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel project environment variables (production/preview, server-only) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Vercel project environment variables (Production and Preview; key sensitive). The app's own Resend key and sender, used for every ShiftDesk email, Supabase Auth emails included |
+| `SEND_EMAIL_HOOK_SECRET` | Vercel project environment variables (Production and Preview; sensitive) and Supabase, Authentication, Hooks, Send Email hook. Checked by `/api/auth/send-email` (decision #10) |
 | Supabase database connection string (for CI-applied migrations, §19.2) | GitHub Actions secrets (repo level), once the migrations-on-merge workflow is wired up |
 
 If a secret name above is missing or renamed in the actual Vercel/GitHub configuration, update this table to match — this file is meant to track reality, not prescribe it.
